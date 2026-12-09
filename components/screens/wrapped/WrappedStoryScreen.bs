@@ -1,0 +1,294 @@
+import "pkg:/source/utils/Wrapped.bs"
+import "pkg:/source/utils/ImageUrl.bs"
+import "pkg:/source/utils/AppSettings.bs"
+
+' Sashimi Wrapped's story. The clock, the cards and every line of copy live in
+' Wrapped.bs; this screen applies them to nodes. Virtual focus: the Group keeps
+' focus and onKeyEvent routes the remote (decision 7). Back is left to
+' MainScene, which pops the screen from any card.
+
+const CONTENT_MIN_TOP = 140
+const BLOCK_GAP = 24
+const LIST_ROW = 72
+const STAT_ROW = 104
+
+sub init()
+    m.bg = m.top.findNode("bg")
+    m.bars = m.top.findNode("bars")
+    m.pausedLabel = m.top.findNode("pausedLabel")
+    m.content = m.top.findNode("content")
+    m.lead = m.top.findNode("lead")
+    m.headline = m.top.findNode("headline")
+    m.lines = []
+    for i = 0 to 2
+        m.lines.push(m.top.findNode("line" + i.ToStr()))
+    end for
+    m.list = m.top.findNode("list")
+    m.rows = []
+    for i = 0 to 4
+        n = i.ToStr()
+        m.rows.push({
+            group: m.top.findNode("row" + n)
+            rank: m.top.findNode("rank" + n)
+            name: m.top.findNode("name" + n)
+            detail: m.top.findNode("detail" + n)
+        })
+    end for
+    m.stats = m.top.findNode("stats")
+    m.statRows = []
+    for i = 0 to 4
+        n = i.ToStr()
+        m.statRows.push({
+            group: m.top.findNode("stat" + n)
+            label: m.top.findNode("statLabel" + n)
+            value: m.top.findNode("statValue" + n)
+        })
+    end for
+    m.posterMask = m.top.findNode("posterMask")
+    m.poster = m.top.findNode("poster")
+    m.poster.observeFieldScoped("loadStatus", "onPosterStatus")
+    m.tile = m.top.findNode("tile")
+    m.tileName = m.top.findNode("tileName")
+    m.hint = m.top.findNode("hint")
+    m.tick = m.top.findNode("tick")
+    m.tick.observeFieldScoped("fire", "onTick")
+    m.fadeIn = m.top.findNode("fadeIn")
+
+    m.cards = []
+    m.s = invalid
+    m.fills = []
+    m.posterId = ""
+    m.use24 = false
+    m.barWidth = 0
+end sub
+
+sub onViewSet()
+    view = m.top.view
+    if view = invalid then return
+    m.use24 = AppSettings.use24HourTime()
+    m.cards = Wrapped.cards(view)
+    m.s = Wrapped.storyStart(m.cards.count())
+    buildBars()
+    render()
+    m.tick.control = "start"
+end sub
+
+sub buildBars()
+    m.bars.removeChildrenIndex(m.bars.getChildCount(), 0)
+    m.fills = []
+    count = m.cards.count()
+    w = Wrapped.barWidth(count)
+    for i = 0 to count - 1
+        x = Wrapped.barX(count, i)
+        track = m.bars.createChild("Rectangle")
+        track.width = w
+        track.height = 6
+        track.color = "#FFFFFF40"
+        track.translation = [x, 0]
+        fill = m.bars.createChild("Rectangle")
+        fill.width = 0
+        fill.height = 6
+        fill.translation = [x, 0]
+        m.fills.push(fill)
+    end for
+    m.barWidth = w
+end sub
+
+' Sets every node on every call, so nothing from an earlier card survives.
+sub render()
+    if m.s = invalid or m.cards.count() = 0 then return
+    m.shownIndex = m.s.index
+    card = Wrapped.cardModel(m.top.view, m.cards[m.s.index], m.use24)
+
+    m.bg.color = card.bg
+    for each fill in m.fills
+        fill.color = card.text
+    end for
+    m.pausedLabel.color = card.secondary
+    m.hint.color = card.secondary
+    m.hint.text = card.hint
+
+    heights = []
+    blocks = []
+
+    m.lead.color = card.secondary
+    m.lead.text = card.lead
+    m.lead.visible = card.lead <> ""
+    if m.lead.visible
+        blocks.push(m.lead)
+        heights.push(44)
+    end if
+
+    m.headline.color = card.text
+    m.headline.text = card.headline
+    m.headline.visible = card.headline <> ""
+    if m.headline.visible
+        blocks.push(m.headline)
+        heights.push(Int(m.headline.boundingRect().height))
+    end if
+
+    for i = 0 to m.lines.count() - 1
+        lbl = m.lines[i]
+        lbl.color = card.secondary
+        if i < card.lines.count()
+            lbl.text = card.lines[i]
+        else
+            lbl.text = ""
+        end if
+        lbl.visible = lbl.text <> ""
+        if lbl.visible
+            blocks.push(lbl)
+            heights.push(44)
+        end if
+    end for
+
+    for i = 0 to m.rows.count() - 1
+        row = m.rows[i]
+        row.rank.color = card.secondary
+        row.name.color = card.text
+        row.detail.color = card.secondary
+        if i < card.list.count()
+            e = card.list[i]
+            row.rank.text = e.rank
+            row.name.text = e.name
+            row.detail.text = e.detail
+            row.group.visible = true
+        else
+            row.rank.text = ""
+            row.name.text = ""
+            row.detail.text = ""
+            row.group.visible = false
+        end if
+    end for
+    m.list.visible = card.list.count() > 0
+    if m.list.visible
+        blocks.push(m.list)
+        heights.push(card.list.count() * LIST_ROW)
+    end if
+
+    for i = 0 to m.statRows.count() - 1
+        st = m.statRows[i]
+        st.label.color = card.secondary
+        st.value.color = card.text
+        if i < card.stats.count()
+            st.label.text = card.stats[i].label
+            st.value.text = card.stats[i].value
+            st.group.visible = true
+        else
+            st.label.text = ""
+            st.value.text = ""
+            st.group.visible = false
+        end if
+    end for
+    m.stats.visible = card.stats.count() > 0
+    if m.stats.visible
+        blocks.push(m.stats)
+        heights.push(card.stats.count() * STAT_ROW)
+    end if
+
+    tops = Wrapped.stackTops(heights, BLOCK_GAP, 1080, CONTENT_MIN_TOP)
+    for i = 0 to blocks.count() - 1
+        blocks[i].translation = [0, tops[i]]
+    end for
+
+    applyPoster(card)
+    m.pausedLabel.visible = m.s.paused
+    updateBars()
+    m.content.opacity = 0
+    m.fadeIn.control = "start"
+end sub
+
+sub applyPoster(card as object)
+    m.tile.color = card.text
+    m.tileName.color = card.text
+    if card.poster = invalid
+        m.posterMask.visible = false
+        m.posterId = ""
+        m.poster.uri = ""
+        m.tileName.text = ""
+        return
+    end if
+    m.posterMask.visible = true
+    m.posterId = card.poster.id
+    m.tileName.text = card.poster.name
+    if m.posterId <> ""
+        m.poster.uri = ImageUrl.primary(m.posterId, 400)
+    else
+        m.poster.uri = ""
+    end if
+    ' A uri that did not change keeps its old loadStatus without firing, so
+    ' read it now as well as on change.
+    updateTile()
+end sub
+
+sub onPosterStatus()
+    updateTile()
+end sub
+
+sub updateTile()
+    show = Wrapped.showsTile(m.posterId, m.poster.loadStatus)
+    m.tile.visible = show
+    m.tileName.visible = show
+end sub
+
+sub updateBars()
+    if m.s = invalid then return
+    for i = 0 to m.fills.count() - 1
+        m.fills[i].width = Int(m.barWidth * Wrapped.barFill(m.s, i))
+    end for
+end sub
+
+sub onTick()
+    ' Popped by Back: nothing else stops the timer once the screen is gone.
+    if m.s = invalid or m.top.getParent() = invalid
+        m.tick.control = "stop"
+        return
+    end if
+    before = m.s.index
+    Wrapped.storyTick(m.s, 0.1)
+    if m.s.index <> before
+        render()
+    else
+        updateBars()
+    end if
+end sub
+
+sub move(key as string)
+    before = m.s.index
+    if key = "next"
+        Wrapped.storyNext(m.s)
+    else if key = "prev"
+        Wrapped.storyPrev(m.s)
+    else
+        Wrapped.storyTogglePause(m.s)
+    end if
+    if m.s.done
+        m.tick.control = "stop"
+        m.top.closed = true
+        return
+    end if
+    if m.s.index <> before
+        render()
+    else
+        m.pausedLabel.visible = m.s.paused
+        updateBars()
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or m.s = invalid then return false
+    ' Play belongs to a showing reminder (MainScene tunes it).
+    if key = "play" and m.global.reminderShowing = true then return false
+    if key = "right" or key = "OK" or key = "fastforward"
+        move("next")
+        return true
+    else if key = "left" or key = "rewind"
+        move("prev")
+        return true
+    else if key = "play"
+        move("pause")
+        return true
+    end if
+    ' Back bubbles to MainScene, which pops this screen; Options has no menu here.
+    return false
+end function

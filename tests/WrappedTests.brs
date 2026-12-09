@@ -25,6 +25,7 @@ sub main()
     testClockAdvance(t)
     testClockEnds(t)
     testClockPause(t)
+    testStoryLayout(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -363,4 +364,24 @@ sub testClockPause(t as object)
     Wrapped_storyTogglePause(s)
     Wrapped_storyNext(s) : eq(t, "move resumes", s.paused, false) : eq(t, "moved", s.index, 1)
     Wrapped_storyTogglePause(s) : Wrapped_storyPrev(s) : eq(t, "prev resumes", s.paused, false)
+end sub
+
+sub testStoryLayout(t as object)
+    eq(t, "bar width 8", Wrapped_barWidth(8), 205)
+    eq(t, "bar x 8 last", Wrapped_barX(8, 7), 1519)
+    eq(t, "bar width 1", Wrapped_barWidth(1), 1728)
+    eq(t, "bar width 0", Wrapped_barWidth(0), 1728)
+    tops = Wrapped_stackTops([40, 200, 50], 20, 1080, 120)
+    eq(t, "stack count", tops.count(), 3)
+    eq(t, "stack centred", tops[0], 375)
+    eq(t, "stack second", tops[1], 435)
+    eq(t, "stack third", tops[2], 655)
+    tall = Wrapped_stackTops([600, 600], 20, 1080, 120)
+    eq(t, "stack clamps to min", tall[0], 120)
+    eq(t, "stack empty", Wrapped_stackTops([], 20, 1080, 120).count(), 0)
+    eq(t, "tile no id", Wrapped_showsTile("", "ready"), true)
+    eq(t, "tile loading", Wrapped_showsTile("x", "loading"), true)
+    eq(t, "tile failed", Wrapped_showsTile("x", "failed"), true)
+    eq(t, "tile none yet", Wrapped_showsTile("x", "none"), true)
+    eq(t, "tile ready", Wrapped_showsTile("x", "ready"), false)
 end sub

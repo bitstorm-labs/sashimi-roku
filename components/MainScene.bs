@@ -4,6 +4,7 @@ import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/SeerrStore.bs"
+import "pkg:/source/utils/Wrapped.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -1030,6 +1031,22 @@ sub onOpenWatchlist()
     observeWatchlist(screen)
     screen.observeFieldScoped("closed", "onListClosed")
     pushScreen(screen)
+end sub
+
+'' Sashimi Wrapped's story, from Home's tile or Settings' row (their
+'' openWrapped fields are observed with this).
+sub onOpenWrapped()
+    showWrappedStory()
+end sub
+
+sub showWrappedStory()
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    if view = invalid then return
+    screen = createObject("roSGNode", "WrappedStoryScreen")
+    if screen = invalid then return
+    screen.observeFieldScoped("closed", "onListClosed")
+    pushScreen(screen)
+    screen.view = view
 end sub
 
 sub observeWatchlist(screen as object)

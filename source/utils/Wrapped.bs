@@ -492,4 +492,43 @@ namespace Wrapped
         return s.elapsed / SECONDS_PER_CARD
     end function
 
+    ' ---- Story layout (the screen only applies these numbers) ----
+
+    const BARS_WIDTH = 1728
+    const BARS_GAP = 12
+
+    ' One progress bar per card across BARS_WIDTH with BARS_GAP between them.
+    function barWidth(count as integer) as integer
+        if count < 1 then return BARS_WIDTH
+        return Int((BARS_WIDTH - BARS_GAP * (count - 1)) / count)
+    end function
+
+    function barX(count as integer, i as integer) as integer
+        return i * (barWidth(count) + BARS_GAP)
+    end function
+
+    ' Tops for a column of blocks of these heights, gap apart, centred in
+    ' areaH but never above minTop (the progress bars sit there).
+    function stackTops(heights as object, gap as integer, areaH as integer, minTop as integer) as object
+        total = 0
+        for each h in heights
+            total = total + h
+        end for
+        if heights.count() > 1 then total = total + gap * (heights.count() - 1)
+        y = Int((areaH - total) / 2)
+        if y < minTop then y = minTop
+        tops = []
+        for each h in heights
+            tops.push(y)
+            y = y + h + gap
+        end for
+        return tops
+    end function
+
+    ' Decision 6: the palette tile with the name stands in for a missing id
+    ' and for a poster until it is ready, so a failed load keeps the tile.
+    function showsTile(posterId as string, loadStatus as string) as boolean
+        return posterId = "" or loadStatus <> "ready"
+    end function
+
 end namespace
