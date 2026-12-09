@@ -2015,7 +2015,8 @@ sub onOptionsButton()
     ' yanking the remote away from pushed screens (detail felt frozen).
     if m.top.isInFocusChain()
         if m.startOnRows and m.rowList.visible
-            ' Default landing: first Continue Watching card (hero via Up)
+            ' Default landing: the Wrapped tile when it shows, else the first
+            ' Continue Watching card (hero via Up)
             collapseHero()
             m.rowList.setFocus(true)
         else

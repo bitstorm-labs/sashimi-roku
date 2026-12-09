@@ -176,6 +176,7 @@ end sub
 
 sub testHomeTile(t as object)
     eq(t, "tile title", Wrapped_tileTitle(2026), "Your 2026, wrapped")
+    eq(t, "settings title", Wrapped_settingsTitle(2026), "Your 2026 Wrapped")
     eq(t, "tile caption", Wrapped_TILE_CAPTION(), "See your year on Sashimi")
     eq(t, "hide label", Wrapped_HIDE_LABEL(), "Hide Wrapped")
     eq(t, "tile options", Wrapped_optionsButtons().join(","), "Hide Wrapped,Refresh")

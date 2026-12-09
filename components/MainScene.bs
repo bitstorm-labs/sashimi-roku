@@ -874,6 +874,7 @@ function getOrCreateRootScreen(choice as object) as object
         screen.observeFieldScoped("signOut", "onSignOut")
         screen.observeFieldScoped("openSeerr", "onOpenSeerr")
         screen.observeFieldScoped("connectPlex", "onConnectPlex")
+        screen.observeFieldScoped("openWrapped", "onOpenWrapped")
     else if kind = "requests"
         screen = createObject("roSGNode", "RequestsScreen")
         screen.observeFieldScoped("selectedItem", "onItemSelected")

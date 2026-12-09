@@ -188,6 +188,10 @@ namespace Wrapped
         return "Your " + year.ToStr() + ", wrapped"
     end function
 
+    function settingsTitle(year as integer) as string
+        return "Your " + year.ToStr() + " Wrapped"
+    end function
+
     function TILE_CAPTION() as string
         return "See your year on Sashimi"
     end function

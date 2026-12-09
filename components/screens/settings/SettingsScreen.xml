@@ -7,6 +7,8 @@
         <!-- Plex row (the Watchlist's Plex sync): MainScene pushes the
              Connect Plex code screen. -->
         <field id="connectPlex" type="boolean" alwaysNotify="true" />
+        <!-- "Your <year> Wrapped" row: MainScene opens the story. -->
+        <field id="openWrapped" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
         <!-- Background gradient (matches Home) -->
