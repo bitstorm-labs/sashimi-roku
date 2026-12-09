@@ -279,8 +279,8 @@ end sub
 ' ---------- Sashimi Wrapped ----------
 
 ' The plugin computes the wrap on every request, so Home asks once per
-' server+user per 30 minutes (Wrapped.needsFetch) instead of on each
-' 20-second refresh, and everyone else reads m.global.wrapped.
+' server+user per 30 minutes (5 after a failure; Wrapped.needsFetch) instead
+' of on each 20-second refresh, and everyone else reads m.global.wrapped.
 ' A cached answer needs nothing here: loadHomeData is building a new set of
 ' rows, and showRows places the tile on them.
 sub loadWrapped()
@@ -309,31 +309,62 @@ sub onWrappedResponse()
     r = m.wrappedTask.response
     if r = invalid or r.action <> "wrapped" then return
     if r.key = m.wrappedPending then m.wrappedPending = ""
-    cache = Wrapped.cacheAfterFetch(r, m.wrappedKey, CreateObject("roDateTime").AsSeconds())
+    cache = Wrapped.cacheAfterFetch(r, m.wrappedKey, CreateObject("roDateTime").AsSeconds(), m.global.wrapped)
     if cache = invalid then return
     m.global.wrapped = cache
     ' Mid-load, showRows places it on the new rows instead.
     if m.chainBusy or m.rowContent = invalid or m.rowContent.getChildCount() = 0 then return
-    had = removeWrappedRow()
+    ' Most answers change nothing on screen (a refresh of the same year):
+    ' leave the rows, and the viewer's place in them, alone.
+    idx = wrappedRowIndex()
+    onScreen = 0
+    if idx >= 0 then onScreen = m.rowContent.getChild(idx).wrappedYear
+    wanted = wrappedTileYear()
+    if wanted = onScreen then return
+    ' The tile row goes in (or out) at the top, above the focused row: move
+    ' focus with it so the viewer stays on the row they were reading.
+    focused = invalid
+    if m.pendingRowContent = invalid and m.rowList.isInFocusChain() then focused = m.rowList.rowItemFocused
+    removeWrappedRow()
     placeWrappedRow()
-    if had or wrappedRowIndex() >= 0 then relayoutRows()
+    relayoutRows()
+    if focused = invalid or focused.count() < 2 then return
+    row = focused[0]
+    col = focused[1]
+    if onScreen = 0
+        row = row + 1
+    else if wanted = 0
+        if row = idx
+            col = 0
+        else if row > idx
+            row = row - 1
+        end if
+    end if
+    if row <> focused[0] or col <> focused[1] then m.rowList.jumpToRowItem = [row, col]
 end sub
 
-' The tile's one-card row, pinned first (applyRowOrder): drawn while the
-' server says the window is open and this viewer is eligible, unless this
-' device hid this year's tile from the * menu.
+' The year whose tile Home should show, or 0 for none: the server says the
+' window is open and this viewer is eligible, and this device has not hidden
+' this year's tile from the * menu.
+function wrappedTileYear() as integer
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    if view = invalid then return 0
+    dismissed = (Registry.read(Wrapped.REGISTRY_SECTION, Wrapped.dismissKey(view.year)) = "true")
+    if not Wrapped.showsBanner(view, dismissed) then return 0
+    return view.year
+end function
+
+' The tile's one-card row, pinned first (applyRowOrder), for wrappedTileYear.
 sub placeWrappedRow()
     removeWrappedRow()
     if m.rowContent = invalid then return
-    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
-    if view = invalid then return
-    dismissed = (Registry.read(Wrapped.REGISTRY_SECTION, Wrapped.dismissKey(view.year)) = "true")
-    if not Wrapped.showsBanner(view, dismissed) then return
+    year = wrappedTileYear()
+    if year = 0 then return
     row = CreateObject("roSGNode", "ContentNode")
     row.title = ""
-    row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: view.year })
+    row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: year })
     child = row.createChild("ContentNode")
-    child.title = Wrapped.tileTitle(view.year)
+    child.title = Wrapped.tileTitle(year)
     child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION() })
     m.rowContent.insertChild(row, 0)
 end sub

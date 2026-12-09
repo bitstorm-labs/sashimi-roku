@@ -23,6 +23,9 @@ sub main()
     testCardShowUnmatched(t)
     testCardMovieUnmatched(t)
     testCardMissingData(t)
+    testTopShowsCap(t)
+    testCardGenreOnlyWithShow(t)
+    testFailedCache(t)
     testClockAdvance(t)
     testClockEnds(t)
     testClockPause(t)
@@ -135,7 +138,9 @@ sub testCache(t as object)
     eq(t, "stale", Wrapped_needsFetch(c, "s|u1", 2800), true)
     eq(t, "other key", Wrapped_needsFetch(c, "s|u2", 1001), true)
     eq(t, "no cache", Wrapped_needsFetch(invalid, "s|u1", 1001), true)
-    eq(t, "failed refetches", Wrapped_needsFetch({ key: "s|u1", fetchedAt: 1000, view: Wrapped_fromResponse(500, invalid) }, "s|u1", 1001), true)
+    failed = { key: "s|u1", fetchedAt: 1000, view: Wrapped_fromResponse(500, invalid) }
+    eq(t, "failed held 5 min", Wrapped_needsFetch(failed, "s|u1", 1299), false)
+    eq(t, "failed refetches after 5 min", Wrapped_needsFetch(failed, "s|u1", 1300), true)
     eq(t, "cache key", Wrapped_cacheKey("s", "u1"), "s|u1")
 end sub
 
@@ -147,8 +152,8 @@ sub testEntryForOtherKey(t as object)
 end sub
 
 ' Home's answer handler: a reply for another server or user (a switch while
-' the request was out) is dropped, a failed fetch is never cached, and a 404
-' is (the plugin stays missing for 30 minutes, not one request per refresh).
+' the request was out) is dropped, and a 404 is cached (the plugin stays
+' missing for 30 minutes, not one request per refresh).
 sub testCacheAfterFetch(t as object)
     ok = Wrapped_fromResponse(200, fullWire())
     c = Wrapped_cacheAfterFetch({ key: "s|u1", view: ok }, "s|u1", 5000)
@@ -157,7 +162,6 @@ sub testCacheAfterFetch(t as object)
     eq(t, "fetch cached view", c.view.year, 2026)
     eq(t, "fetch then fresh", Wrapped_needsFetch(c, "s|u1", 5001), false)
     eq(t, "stale key dropped", Wrapped_cacheAfterFetch({ key: "s|u1", view: ok }, "s|u2", 5000), invalid)
-    eq(t, "failed not cached", Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(500, invalid) }, "s|u1", 5000), invalid)
     eq(t, "no view not cached", Wrapped_cacheAfterFetch({ key: "s|u1", view: invalid }, "s|u1", 5000), invalid)
     eq(t, "no response", Wrapped_cacheAfterFetch(invalid, "s|u1", 5000), invalid)
     miss = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(404, invalid) }, "s|u1", 5000)
@@ -395,4 +399,61 @@ sub testStoryLayout(t as object)
     eq(t, "tile failed", Wrapped_showsTile("x", "failed"), true)
     eq(t, "tile none yet", Wrapped_showsTile("x", "none"), true)
     eq(t, "tile ready", Wrapped_showsTile("x", "ready"), false)
+end sub
+
+' A 5xx or a timeout is held for 5 minutes (not re-asked on every Home
+' reload) and never shown.
+sub testFailedCache(t as object)
+    c = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(500, invalid) }, "s|u1", 5000)
+    eq(t, "failed cached", c <> invalid, true)
+    if c = invalid then return
+    eq(t, "failed cached at", c.fetchedAt, 5000)
+    eq(t, "failed fresh for 5 min", Wrapped_needsFetch(c, "s|u1", 5299), false)
+    eq(t, "failed asks again at 5 min", Wrapped_needsFetch(c, "s|u1", 5300), true)
+    eq(t, "failed never shown", Wrapped_entryFor(c, "s|u1"), invalid)
+    miss = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(404, invalid) }, "s|u1", 5000)
+    eq(t, "404 still 30 min", Wrapped_needsFetch(miss, "s|u1", 5300), false)
+    eq(t, "404 asks again at 30 min", Wrapped_needsFetch(miss, "s|u1", 6800), true)
+    ' A refresh that fails keeps the last good answer on Home (the tile does
+    ' not vanish on a blip) and is still asked again 5 minutes later.
+    good = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(200, fullWire()) }, "s|u1", 1000)
+    kept = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(500, invalid) }, "s|u1", 2800, good)
+    eq(t, "blip keeps good view", Wrapped_entryFor(kept, "s|u1") <> invalid, true)
+    eq(t, "blip held 5 min", Wrapped_needsFetch(kept, "s|u1", 3099), false)
+    eq(t, "blip asks again at 5 min", Wrapped_needsFetch(kept, "s|u1", 3100), true)
+    back = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(200, fullWire()) }, "s|u1", 3100, kept)
+    eq(t, "success clears the hold", Wrapped_needsFetch(back, "s|u1", 4899), false)
+    eq(t, "success back to 30 min", Wrapped_needsFetch(back, "s|u1", 4900), true)
+    other = Wrapped_cacheAfterFetch({ key: "s|u2", view: Wrapped_fromResponse(500, invalid) }, "s|u2", 2800, good)
+    eq(t, "blip never keeps another user's view", Wrapped_entryFor(other, "s|u2"), invalid)
+    lost = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(404, invalid) }, "s|u1", 2800, good)
+    eq(t, "404 drops the good view", Wrapped_entryFor(lost, "s|u1"), invalid)
+end sub
+
+' The story's list holds five rows, so the count and the list stop there.
+sub testTopShowsCap(t as object)
+    w = fullWire()
+    w.topShows = []
+    for i = 1 to 7
+        w.topShows.push({ id: "s" + i.ToStr(), name: "Show " + i.ToStr(), seconds: 100000 - i * 1000 })
+    end for
+    v = Wrapped_fromResponse(200, w)
+    eq(t, "top shows capped", v.topShows.count(), 5)
+    eq(t, "cap keeps order", v.topShows[4].name, "Show 5")
+    c = Wrapped_cardModel(v, "topShows", false)
+    eq(t, "top 5 lead", c.lead, "Your top 5 shows")
+    eq(t, "top 5 rows", c.list.count(), 5)
+end sub
+
+' A show of the year with a top genre but no movie: the movies card plays
+' genre-only.
+sub testCardGenreOnlyWithShow(t as object)
+    w = fullWire() : w.movieOfYear = invalid : w.movies = 0
+    v = Wrapped_fromResponse(200, w)
+    eq(t, "show+genre cards", Wrapped_cards(v).join(","), "intro,time,count,showOfYear,topShows,movies,habits,summary")
+    c = Wrapped_cardModel(v, "movies", false)
+    eq(t, "show+genre lead", c.lead, "Top genre")
+    eq(t, "show+genre headline", c.headline, "Drama")
+    eq(t, "show+genre no poster", c.poster, invalid)
+    eq(t, "show+genre no stats", c.stats.count(), 0)
 end sub

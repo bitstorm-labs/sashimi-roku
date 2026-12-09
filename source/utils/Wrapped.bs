@@ -11,6 +11,10 @@ namespace Wrapped
     const PATH = "/SashimiLists/Wrapped"
     const REGISTRY_SECTION = "wrapped"
     const CACHE_SECONDS = 1800
+    ' A 5xx or a timeout is asked again after 5 minutes, not on every reload.
+    const FAILED_CACHE_SECONDS = 300
+    ' The story's top-shows list has five rows.
+    const TOP_SHOWS_MAX = 5
 
     ' The server's answer as one view. 404 = plugin without Wrapped (not a
     ' failure); any other non-2xx or a body that is not an object is.
@@ -39,6 +43,7 @@ namespace Wrapped
         end if
         if type(data.topShows) = "roArray"
             for each e in data.topShows
+                if v.topShows.count() >= TOP_SHOWS_MAX then exit for
                 if isAA(e) then v.topShows.push({ id: toStr(e.id), name: toStr(e.name), seconds: toInt(e.seconds, 0) })
             end for
         end if
@@ -143,7 +148,11 @@ namespace Wrapped
     function needsFetch(cache as dynamic, key as string, now as integer) as boolean
         if not isAA(cache) then return true
         if toStr(cache.key) <> key then return true
-        if cache.view = invalid or cache.view.failed then return true
+        if not isAA(cache.view) then return true
+        if type(cache.failedAt) = "roInt" or type(cache.failedAt) = "Integer"
+            return now - cache.failedAt >= FAILED_CACHE_SECONDS
+        end if
+        if cache.view.failed then return now - cache.fetchedAt >= FAILED_CACHE_SECONDS
         return now - cache.fetchedAt >= CACHE_SECONDS
     end function
 
@@ -156,14 +165,21 @@ namespace Wrapped
 
     ' What Home writes to m.global.wrapped for a task answer { key, view }, or
     ' invalid to write nothing: an answer for another server or user (a switch
-    ' while it was out), or a failed fetch, which is never cached. A 404 is
-    ' cached, so a server without the plugin is asked once per 30 minutes.
-    function cacheAfterFetch(response as dynamic, currentKey as string, now as integer) as dynamic
+    ' while it was out). A 404 is cached, so a server without the plugin is
+    ' asked once per 30 minutes. A failed fetch (5xx, timeout) is held for 5
+    ' (failedAt) so a struggling server is not asked on every Home reload; it
+    ' keeps this key's last good answer (previous) on screen rather than
+    ' dropping the tile on a blip, and a failed view itself is never shown.
+    function cacheAfterFetch(response as dynamic, currentKey as string, now as integer, previous = invalid as dynamic) as dynamic
         if not isAA(response) then return invalid
         if toStr(response.key) <> currentKey then return invalid
         view = response.view
-        if not isAA(view) or view.failed then return invalid
-        return { key: currentKey, fetchedAt: now, view: view }
+        if not isAA(view) then return invalid
+        if not view.failed then return { key: currentKey, fetchedAt: now, view: view }
+        if isAA(previous) and toStr(previous.key) = currentKey and isAA(previous.view) and not previous.view.failed
+            return { key: currentKey, fetchedAt: previous.fetchedAt, failedAt: now, view: previous.view }
+        end if
+        return { key: currentKey, fetchedAt: now, failedAt: now, view: view }
     end function
 
     ' Wrapped leads Home's rows when present.
