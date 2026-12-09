@@ -232,9 +232,9 @@ namespace ChannelManagement
     end function
 
     function clock(minutes as integer) as string
-        wrapped = ((minutes MOD 1440) + 1440) MOD 1440
-        h = Int(wrapped / 60)
-        mm = wrapped MOD 60
+        dayMinutes = ((minutes MOD 1440) + 1440) MOD 1440
+        h = Int(dayMinutes / 60)
+        mm = dayMinutes MOD 60
         return Right("0" + h.toStr(), 2) + ":" + Right("0" + mm.toStr(), 2)
     end function
 

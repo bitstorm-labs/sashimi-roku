@@ -1,0 +1,193 @@
+' Sashimi Wrapped (the year-in-review): the plugin's /SashimiLists/Wrapped
+' wire parsed into one view, when Home's entry shows, the Roku zone name to
+' IANA, and the cache rules. Pure functions only, so tests/WrappedTests.brs
+' can run them off-device.
+'
+' Decision 1: the viewer's Roku zone is sent as ?tz= only when it maps to a
+' real IANA name; anything else is omitted and the server uses its own zone.
+' A 404 or any failure hides Wrapped silently, never an error on Home.
+namespace Wrapped
+
+    const PATH = "/SashimiLists/Wrapped"
+    const REGISTRY_SECTION = "wrapped"
+    const CACHE_SECONDS = 1800
+
+    ' The server's answer as one view. 404 = plugin without Wrapped (not a
+    ' failure); any other non-2xx or a body that is not an object is.
+    function fromResponse(code as integer, data as dynamic) as object
+        v = emptyView()
+        if code = 404
+            return v
+        end if
+        if code < 200 or code > 299 or not isAA(data)
+            v.failed = true
+            return v
+        end if
+        v.available = true
+        v.year = toInt(data.year, 0)
+        win = data.window
+        if isAA(win) and type(win.open) = "Boolean" then v.windowOpen = win.open
+        if type(data.preview) = "Boolean" then v.preview = data.preview
+        if type(data.eligible) = "Boolean" then v.eligible = data.eligible
+        v.since = toStr(data.since)
+        v.totalSeconds = toInt(data.totalSeconds, 0)
+        v.episodes = toInt(data.episodes, 0)
+        v.movies = toInt(data.movies, 0)
+        s = data.showOfYear
+        if isAA(s)
+            v.showOfYear = { id: toStr(s.id), name: toStr(s.name), seconds: toInt(s.seconds, 0), episodes: toInt(s.episodes, 0) }
+        end if
+        if type(data.topShows) = "roArray"
+            for each e in data.topShows
+                if isAA(e) then v.topShows.push({ id: toStr(e.id), name: toStr(e.name), seconds: toInt(e.seconds, 0) })
+            end for
+        end if
+        m = data.movieOfYear
+        if isAA(m)
+            v.movieOfYear = { id: toStr(m.id), name: toStr(m.name), plays: toInt(m.plays, 0) }
+        end if
+        v.topGenre = toStr(data.topGenre)
+        v.viewerType = toStr(data.viewerType)
+        v.peakHour = toInt(data.peakHour, -1)
+        d = data.biggestDay
+        if isAA(d)
+            v.biggestDay = { date: toStr(d.date), seconds: toInt(d.seconds, 0) }
+        end if
+        v.longestStreakDays = toInt(data.longestStreakDays, 0)
+        return v
+    end function
+
+    function emptyView() as object
+        return {
+            available: false
+            failed: false
+            year: 0
+            windowOpen: false
+            preview: false
+            eligible: false
+            since: ""
+            totalSeconds: 0
+            episodes: 0
+            movies: 0
+            showOfYear: invalid
+            topShows: []
+            movieOfYear: invalid
+            topGenre: ""
+            viewerType: ""
+            peakHour: -1
+            biggestDay: invalid
+            longestStreakDays: 0
+        }
+    end function
+
+    function showsEntry(view as dynamic) as boolean
+        return view <> invalid and view.available and view.windowOpen and view.eligible
+    end function
+
+    function dismissKey(year as integer) as string
+        return "dismissed_" + year.ToStr()
+    end function
+
+    function showsBanner(view as dynamic, dismissed as boolean) as boolean
+        return showsEntry(view) and not dismissed
+    end function
+
+    ' Roku's zone list is not IANA ("US/Mountain", "Canada/Central Standard").
+    function ianaZone(rokuZone as dynamic) as string
+        if type(rokuZone) <> "roString" and type(rokuZone) <> "String" then return ""
+        z = rokuZone.trim()
+        table = {
+            "US/Puerto Rico-Virgin Islands": "America/Puerto_Rico"
+            "US/Guam": "Pacific/Guam"
+            "US/Samoa": "Pacific/Pago_Pago"
+            "US/Hawaii": "Pacific/Honolulu"
+            "US/Aleutian": "America/Adak"
+            "US/Alaska": "America/Anchorage"
+            "US/Pacific": "America/Los_Angeles"
+            "US/Arizona": "America/Phoenix"
+            "US/Mountain": "America/Denver"
+            "US/Central": "America/Chicago"
+            "US/Eastern": "America/New_York"
+            "Canada/Pacific": "America/Vancouver"
+            "Canada/Mountain": "America/Edmonton"
+            "Canada/Central Standard": "America/Regina"
+            "Canada/Central": "America/Winnipeg"
+            "Canada/Eastern": "America/Toronto"
+            "Canada/Atlantic": "America/Halifax"
+            "Canada/Newfoundland": "America/St_Johns"
+            "Europe/Iceland": "Atlantic/Reykjavik"
+            "Europe/Ireland": "Europe/Dublin"
+            "Europe/United Kingdom": "Europe/London"
+            "Europe/Portugal": "Europe/Lisbon"
+            "Europe/Central European Time": "Europe/Berlin"
+            "Europe/Greece/Finland": "Europe/Athens"
+        }
+        if table.doesExist(z) then return table[z]
+        if z.instr(" ") >= 0 then return ""
+        for each p in ["America/", "Europe/", "Asia/", "Africa/", "Australia/", "Pacific/", "Atlantic/", "Indian/", "Antarctica/", "Etc/"]
+            if z.len() > p.len() and z.left(p.len()) = p then return z
+        end for
+        return ""
+    end function
+
+    function requestPath(tz as string) as string
+        if tz = "" then return PATH
+        enc = tz.replace("/", "%2F").replace("+", "%2B")
+        return PATH + "?tz=" + enc
+    end function
+
+    function cacheKey(serverUrl as string, userId as string) as string
+        return serverUrl + "|" + userId
+    end function
+
+    function needsFetch(cache as dynamic, key as string, now as integer) as boolean
+        if not isAA(cache) then return true
+        if cache.key <> key then return true
+        if cache.view = invalid or cache.view.failed then return true
+        return now - cache.fetchedAt >= CACHE_SECONDS
+    end function
+
+    function entryFor(cache as dynamic, key as string) as dynamic
+        if not isAA(cache) then return invalid
+        if cache.key <> key then return invalid
+        if showsEntry(cache.view) then return cache.view
+        return invalid
+    end function
+
+    ' Wrapped leads Home's rows when present.
+    function pinFirst(keys as object) as object
+        out = []
+        found = false
+        for each k in keys
+            if k = "wrapped"
+                found = true
+            end if
+        end for
+        if found then out.push("wrapped")
+        for each k in keys
+            if k <> "wrapped" then out.push(k)
+        end for
+        return out
+    end function
+
+    function isAA(v as dynamic) as boolean
+        return type(v) = "roAssociativeArray"
+    end function
+
+    function toStr(v as dynamic) as string
+        t = type(v)
+        if t = "roString" or t = "String" then return v
+        return ""
+    end function
+
+    ' Integer, LongInteger, Float or Double (JSON numbers arrive as any).
+    function toInt(v as dynamic, fallback as integer) as integer
+        t = type(v)
+        if t = "roInt" or t = "Integer" then return v
+        if t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger"
+            return Int(v + 0.5)
+        end if
+        return fallback
+    end function
+
+end namespace
