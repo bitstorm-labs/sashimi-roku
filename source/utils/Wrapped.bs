@@ -182,6 +182,26 @@ namespace Wrapped
         return out
     end function
 
+    ' ---- Home's tile and its * menu (decision 2).
+
+    function tileTitle(year as integer) as string
+        return "Your " + year.ToStr() + ", wrapped"
+    end function
+
+    function TILE_CAPTION() as string
+        return "See your year on Sashimi"
+    end function
+
+    function HIDE_LABEL() as string
+        return "Hide Wrapped"
+    end function
+
+    ' Hiding is undone from Settings, so it is not a destructive action and
+    ' needs no Cancel-first confirmation (Confirm.bs); Back closes the menu.
+    function optionsButtons() as object
+        return [HIDE_LABEL(), "Refresh"]
+    end function
+
     ' ---- Card copy. Rounding is half up; sentence case, no exclamation marks.
 
     function thousands(n as integer) as string
@@ -344,7 +364,7 @@ namespace Wrapped
         }
         yr = view.year.ToStr()
         if cardId = "intro"
-            card.headline = "Your " + yr + ", wrapped"
+            card.headline = tileTitle(view.year)
             since = sinceLine(view.since)
             if since <> "" then card.lines.push(since)
         else if cardId = "time"

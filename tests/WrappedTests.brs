@@ -15,6 +15,7 @@ sub main()
     testEntryForOtherKey(t)
     testCacheAfterFetch(t)
     testPinFirst(t)
+    testHomeTile(t)
     testFormat(t)
     testCardsFull(t)
     testCardsSkipped(t)
@@ -170,6 +171,15 @@ end sub
 sub testPinFirst(t as object)
     eq(t, "pinned", Wrapped_pinFirst(["cw", "lib1", "wrapped", "requests"]).join(","), "wrapped,cw,lib1,requests")
     eq(t, "absent unchanged", Wrapped_pinFirst(["cw", "lib1"]).join(","), "cw,lib1")
+    eq(t, "pinned once", Wrapped_pinFirst(["wrapped"]).join(","), "wrapped")
+end sub
+
+sub testHomeTile(t as object)
+    eq(t, "tile title", Wrapped_tileTitle(2026), "Your 2026, wrapped")
+    eq(t, "tile caption", Wrapped_TILE_CAPTION(), "See your year on Sashimi")
+    eq(t, "hide label", Wrapped_HIDE_LABEL(), "Hide Wrapped")
+    eq(t, "tile options", Wrapped_optionsButtons().join(","), "Hide Wrapped,Refresh")
+    eq(t, "dismissed key", Wrapped_dismissKey(2026), "dismissed_2026")
 end sub
 
 sub testFormat(t as object)

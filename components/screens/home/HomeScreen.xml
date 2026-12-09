@@ -7,6 +7,8 @@
         <field id="playItem" type="assocarray" alwaysNotify="true" />
         <!-- { listId }: "Open List" from a subscribed list's row (* menu). -->
         <field id="openList" type="assocarray" alwaysNotify="true" />
+        <!-- The Sashimi Wrapped tile was chosen: MainScene opens the story. -->
+        <field id="openWrapped" type="boolean" alwaysNotify="true" />
         <!-- Called by MainScene under memory pressure; no-op while on screen. -->
         <function name="releaseArtwork" />
     </interface>

@@ -179,5 +179,23 @@
         >
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
         </Label>
+        <!-- Sashimi Wrapped's Home tile (intro purple). Sized in layoutWrapped;
+             shown only for content.isWrapped, when everything above is hidden.
+             Its ring is the same 9-patch as focusRing, but its own node:
+             focusRing lives in scaleGroup, which the tile hides. -->
+        <Group id="wrappedCard" visible="false">
+            <Poster id="wrappedBg" uri="pkg:/images/card_r16.9.png" blendColor="#26215C"
+                    width="900" height="180" />
+            <Label id="wrappedTitle" text="" color="#EEEDFE" width="804" maxLines="1"
+                   ellipsizeOnBoundary="true" translation="[48, 40]">
+                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
+            </Label>
+            <Label id="wrappedCaption" text="" color="#AFA9EC" width="804" maxLines="1"
+                   ellipsizeOnBoundary="true" translation="[48, 104]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
+            </Label>
+            <Poster id="wrappedRing" uri="pkg:/images/focus_ring_r16.9.png"
+                    width="900" height="180" opacity="0.0" />
+        </Group>
     </children>
 </component>

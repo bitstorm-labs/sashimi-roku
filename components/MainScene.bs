@@ -850,6 +850,7 @@ function getOrCreateRootScreen(choice as object) as object
         screen.observeFieldScoped("selectedItem", "onItemSelected")
         screen.observeFieldScoped("playItem", "onPlayItem")
         screen.observeFieldScoped("openList", "onOpenList")
+        screen.observeFieldScoped("openWrapped", "onOpenWrapped")
     else if kind = "lists"
         screen = createObject("roSGNode", "ListsScreen")
         screen.observeFieldScoped("openList", "onOpenList")
