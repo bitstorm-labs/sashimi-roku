@@ -170,6 +170,114 @@ namespace Wrapped
         return out
     end function
 
+    ' ---- Card copy. Rounding is half up; sentence case, no exclamation marks.
+
+    function thousands(n as integer) as string
+        s = n.ToStr()
+        neg = false
+        if n < 0
+            neg = true
+            s = s.mid(1)
+        end if
+        out = ""
+        while s.len() > 3
+            out = "," + s.right(3) + out
+            s = s.left(s.len() - 3)
+        end while
+        out = s + out
+        if neg then out = "-" + out
+        return out
+    end function
+
+    function plural(n as integer, one as string, many as string) as string
+        if n = 1 then return thousands(n) + " " + one
+        return thousands(n) + " " + many
+    end function
+
+    function minutesOf(seconds as integer) as integer
+        mins = Int(seconds / 60 + 0.5)
+        if mins < 1 then mins = 1
+        return mins
+    end function
+
+    function hours(seconds as integer) as string
+        if seconds < 3600 then return plural(minutesOf(seconds), "minute", "minutes")
+        return plural(Int(seconds / 3600 + 0.5), "hour", "hours")
+    end function
+
+    function daysLine(seconds as integer) as string
+        if seconds < 86400 then return ""
+        return "That's " + plural(Int(seconds / 86400 + 0.5), "day", "days") + " of watching"
+    end function
+
+    function countLine(episodes as integer, movies as integer) as string
+        eps = ""
+        mov = ""
+        if episodes > 0 then eps = plural(episodes, "episode", "episodes")
+        if movies > 0 then mov = plural(movies, "movie", "movies")
+        if eps <> "" and mov <> "" then return eps + ", plus " + mov
+        return eps + mov
+    end function
+
+    function shortHours(seconds as integer) as string
+        if seconds < 3600 then return minutesOf(seconds).ToStr() + " min"
+        return thousands(Int(seconds / 3600 + 0.5)) + " h"
+    end function
+
+    function showLine(seconds as integer, episodes as integer) as string
+        line = shortHours(seconds)
+        if episodes > 0 then line = line + " " + Chr(183) + " " + plural(episodes, "episode", "episodes")
+        return line
+    end function
+
+    function playsLine(plays as integer) as string
+        if plays = 1 then return "Watched once"
+        return "Watched " + thousands(plays) + " times"
+    end function
+
+    function viewerLabel(viewerType as string) as string
+        labels = {
+            "early_bird": "Early bird"
+            "daytime": "Daytime viewer"
+            "prime_time": "Prime-time viewer"
+            "night_owl": "Night owl"
+        }
+        if labels.doesExist(viewerType) then return labels[viewerType]
+        return ""
+    end function
+
+    function hourOfDay(hour as integer, use24 as boolean) as string
+        if use24
+            h = hour.ToStr()
+            if hour < 10 then h = "0" + h
+            return h + ":00"
+        end if
+        h12 = hour mod 12
+        if h12 = 0 then h12 = 12
+        suffix = " AM"
+        if hour >= 12 then suffix = " PM"
+        return h12.ToStr() + suffix
+    end function
+
+    function monthDay(isoDate as string) as string
+        if isoDate.len() < 10 then return ""
+        mo = Val(isoDate.mid(5, 2))
+        d = Val(isoDate.mid(8, 2))
+        names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        if isoDate.mid(4, 1) <> "-" or isoDate.mid(7, 1) <> "-" or mo < 1 or mo > 12 or d < 1 or d > 31 then return ""
+        return names[mo - 1] + " " + Int(d).ToStr()
+    end function
+
+    function sinceLine(isoDate as string) as string
+        md = monthDay(isoDate)
+        if md = "" then return ""
+        return "Since " + md
+    end function
+
+    function streak(days as integer) as string
+        return plural(days, "day", "days")
+    end function
+
     function isAA(v as dynamic) as boolean
         return type(v) = "roAssociativeArray"
     end function
