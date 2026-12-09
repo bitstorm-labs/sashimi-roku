@@ -42,9 +42,9 @@ namespace Wrapped
                 if isAA(e) then v.topShows.push({ id: toStr(e.id), name: toStr(e.name), seconds: toInt(e.seconds, 0) })
             end for
         end if
-        m = data.movieOfYear
-        if isAA(m)
-            v.movieOfYear = { id: toStr(m.id), name: toStr(m.name), plays: toInt(m.plays, 0) }
+        mv = data.movieOfYear
+        if isAA(mv)
+            v.movieOfYear = { id: toStr(mv.id), name: toStr(mv.name), plays: toInt(mv.plays, 0) }
         end if
         v.topGenre = toStr(data.topGenre)
         v.viewerType = toStr(data.viewerType)
@@ -277,6 +277,130 @@ namespace Wrapped
     function streak(days as integer) as string
         return plural(days, "day", "days")
     end function
+
+    ' ---- Story cards (decision 5): which play, in order, and what each says.
+
+    function cards(view as object) as object
+        out = ["intro", "time"]
+        if view.episodes > 0 or view.movies > 0 then out.push("count")
+        movieLeads = false
+        if view.showOfYear <> invalid
+            out.push("showOfYear")
+        else if view.movieOfYear <> invalid
+            out.push("movieOfYear")
+            movieLeads = true
+        end if
+        if view.topShows.count() >= 2 then out.push("topShows")
+        if view.topGenre <> "" or (view.movieOfYear <> invalid and not movieLeads) then out.push("movies")
+        if viewerLabel(view.viewerType) <> "" or view.biggestDay <> invalid or view.longestStreakDays >= 2 then out.push("habits")
+        out.push("summary")
+        return out
+    end function
+
+    ' Fixed per card id, so a skipped card never shifts the colours.
+    function palette(cardId as string) as object
+        purple = { bg: "#26215C", text: "#EEEDFE", secondary: "#AFA9EC" }
+        table = {
+            intro: purple
+            summary: purple
+            time: { bg: "#04342C", text: "#E1F5EE", secondary: "#9FE1CB" }
+            count: { bg: "#4A1B0C", text: "#FAECE7", secondary: "#F5C4B3" }
+            showOfYear: { bg: "#042C53", text: "#E6F1FB", secondary: "#B5D4F4" }
+            movieOfYear: { bg: "#042C53", text: "#E6F1FB", secondary: "#B5D4F4" }
+            topShows: { bg: "#2C2C2A", text: "#F1EFE8", secondary: "#B4B2A9" }
+            movies: { bg: "#4B1528", text: "#FBEAF0", secondary: "#F4C0D1" }
+            habits: { bg: "#412402", text: "#FAEEDA", secondary: "#FAC775" }
+        }
+        if table.doesExist(cardId) then return table[cardId]
+        return purple
+    end function
+
+    function cardModel(view as object, cardId as string, use24 as boolean) as object
+        pal = palette(cardId)
+        card = {
+            id: cardId
+            bg: pal.bg
+            text: pal.text
+            secondary: pal.secondary
+            lead: ""
+            headline: ""
+            lines: []
+            poster: invalid
+            list: []
+            stats: []
+            hint: ""
+        }
+        yr = view.year.ToStr()
+        if cardId = "intro"
+            card.headline = "Your " + yr + ", wrapped"
+            since = sinceLine(view.since)
+            if since <> "" then card.lines.push(since)
+        else if cardId = "time"
+            card.lead = "You watched for"
+            card.headline = hours(view.totalSeconds)
+            days = daysLine(view.totalSeconds)
+            if days <> "" then card.lines.push(days)
+        else if cardId = "count"
+            card.lead = "You watched"
+            card.headline = countLine(view.episodes, view.movies)
+        else if cardId = "showOfYear" and view.showOfYear <> invalid
+            card.lead = "Show of the year"
+            card.headline = view.showOfYear.name
+            card.lines.push(showLine(view.showOfYear.seconds, view.showOfYear.episodes))
+            card.poster = { id: view.showOfYear.id, name: view.showOfYear.name }
+        else if cardId = "movieOfYear" and view.movieOfYear <> invalid
+            fillMovie(card, view.movieOfYear)
+        else if cardId = "topShows"
+            shown = view.topShows
+            card.lead = "Your top " + shown.count().ToStr() + " shows"
+            rank = 0
+            for each e in shown
+                rank = rank + 1
+                card.list.push({ rank: rank.ToStr(), name: e.name, detail: shortHours(e.seconds) })
+            end for
+        else if cardId = "movies"
+            if view.movieOfYear <> invalid and view.showOfYear <> invalid
+                fillMovie(card, view.movieOfYear)
+                if view.topGenre <> "" then card.stats.push({ label: "Top genre", value: view.topGenre })
+            else
+                card.lead = "Top genre"
+                card.headline = view.topGenre
+            end if
+        else if cardId = "habits"
+            card.lead = "Your viewing style"
+            card.headline = viewerLabel(view.viewerType)
+            if view.peakHour >= 0 then card.lines.push("Most of it around " + hourOfDay(view.peakHour, use24))
+            if view.biggestDay <> invalid
+                day = monthDay(view.biggestDay.date)
+                if day <> ""
+                    card.stats.push({ label: "Biggest day", value: day + " " + Chr(183) + " " + hours(view.biggestDay.seconds) })
+                end if
+            end if
+            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
+        else if cardId = "summary"
+            card.lead = "Your " + yr + " on Sashimi"
+            card.stats.push({ label: "Watched", value: hours(view.totalSeconds) })
+            if view.episodes > 0 then card.stats.push({ label: "Episodes", value: thousands(view.episodes) })
+            if view.movies > 0 then card.stats.push({ label: "Movies", value: thousands(view.movies) })
+            top = ""
+            if view.showOfYear <> invalid
+                top = view.showOfYear.name
+            else if view.movieOfYear <> invalid
+                top = view.movieOfYear.name
+            end if
+            if top <> "" then card.stats.push({ label: "Show of the year", value: top })
+            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
+            card.hint = "Press OK to close"
+        end if
+        return card
+    end function
+
+    sub fillMovie(card as object, movie as object)
+        card.lead = "Movie of the year"
+        card.headline = movie.name
+        card.lines.push(playsLine(movie.plays))
+        card.poster = { id: movie.id, name: movie.name }
+    end sub
 
     function isAA(v as dynamic) as boolean
         return type(v) = "roAssociativeArray"

@@ -15,6 +15,12 @@ sub main()
     testEntryForOtherKey(t)
     testPinFirst(t)
     testFormat(t)
+    testCardsFull(t)
+    testCardsSkipped(t)
+    testCardModels(t)
+    testCardShowUnmatched(t)
+    testCardMovieUnmatched(t)
+    testCardMissingData(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -183,4 +189,118 @@ sub testFormat(t as object)
     eq(t, "since empty", Wrapped_sinceLine(""), "")
     eq(t, "streak", Wrapped_streak(12), "12 days")
     eq(t, "streak one", Wrapped_streak(1), "1 day")
+end sub
+
+function statsText(stats as object) as string
+    parts = []
+    for each s in stats
+        parts.push(s.label + "=" + s.value)
+    end for
+    return parts.join("|")
+end function
+
+sub testCardsFull(t as object)
+    eq(t, "full", Wrapped_cards(Wrapped_fromResponse(200, fullWire())).join(","), "intro,time,count,showOfYear,topShows,movies,habits,summary")
+end sub
+
+sub testCardsSkipped(t as object)
+    w = fullWire() : w.showOfYear = invalid : w.topShows = [] : w.topGenre = invalid
+    eq(t, "no shows: movie in slot 4, no genre card", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,count,movieOfYear,habits,summary")
+    w = fullWire() : w.showOfYear = invalid : w.topShows = []
+    eq(t, "no shows with genre", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,count,movieOfYear,movies,habits,summary")
+    w = fullWire() : w.movieOfYear = invalid : w.movies = 0 : w.topGenre = invalid
+    eq(t, "no movies", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,count,showOfYear,topShows,habits,summary")
+    w = fullWire() : w.topShows = [w.topShows[0]]
+    eq(t, "one top show: no list", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,count,showOfYear,movies,habits,summary")
+    w = fullWire() : w.viewerType = invalid : w.biggestDay = invalid : w.longestStreakDays = 1
+    eq(t, "no habits", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,count,showOfYear,topShows,movies,summary")
+    w = fullWire() : w.episodes = 0 : w.movies = 0
+    eq(t, "no count", Wrapped_cards(Wrapped_fromResponse(200, w)).join(","), "intro,time,showOfYear,topShows,movies,habits,summary")
+end sub
+
+sub testCardModels(t as object)
+    v = Wrapped_fromResponse(200, fullWire())
+    c = Wrapped_cardModel(v, "intro", false)
+    eq(t, "intro headline", c.headline, "Your 2026, wrapped")
+    eq(t, "intro since", c.lines[0], "Since Jan 26")
+    eq(t, "intro bg", c.bg, "#26215C")
+    c = Wrapped_cardModel(v, "time", false)
+    eq(t, "time lead", c.lead, "You watched for")
+    eq(t, "time headline", c.headline, "789 hours")
+    eq(t, "time days", c.lines[0], "That's 33 days of watching")
+    eq(t, "time bg", c.bg, "#04342C")
+    c = Wrapped_cardModel(v, "count", false)
+    eq(t, "count lead", c.lead, "You watched")
+    eq(t, "count headline", c.headline, "2,237 episodes, plus 20 movies")
+    eq(t, "count bg", c.bg, "#4A1B0C")
+    c = Wrapped_cardModel(v, "showOfYear", false)
+    eq(t, "show lead", c.lead, "Show of the year")
+    eq(t, "show headline", c.headline, "Doctor Who")
+    eq(t, "show line", c.lines[0], "70 h " + Chr(183) + " 214 episodes")
+    eq(t, "show poster id", c.poster.id, "abc")
+    eq(t, "show bg navy", c.bg, "#042C53")
+    c = Wrapped_cardModel(v, "topShows", false)
+    eq(t, "top lead", c.lead, "Your top 3 shows")
+    eq(t, "top row 2", c.list[1].rank + " " + c.list[1].name + " " + c.list[1].detail, "2 Taskmaster 50 h")
+    eq(t, "top bg", c.bg, "#2C2C2A")
+    c = Wrapped_cardModel(v, "movies", false)
+    eq(t, "movie lead", c.lead, "Movie of the year")
+    eq(t, "movie headline", c.headline, "The King's Speech")
+    eq(t, "movie line", c.lines[0], "Watched 11 times")
+    eq(t, "genre stat", c.stats[0].label + "=" + c.stats[0].value, "Top genre=Drama")
+    eq(t, "movie bg", c.bg, "#4B1528")
+    c = Wrapped_cardModel(v, "habits", false)
+    eq(t, "habits lead", c.lead, "Your viewing style")
+    eq(t, "habits headline", c.headline, "Night owl")
+    eq(t, "peak", c.lines[0], "Most of it around 10 PM")
+    eq(t, "biggest day", c.stats[0].label + "=" + c.stats[0].value, "Biggest day=Mar 20 " + Chr(183) + " 9 hours")
+    eq(t, "streak", c.stats[1].label + "=" + c.stats[1].value, "Longest streak=12 days")
+    eq(t, "habits bg", c.bg, "#412402")
+    c = Wrapped_cardModel(v, "summary", false)
+    eq(t, "summary lead", c.lead, "Your 2026 on Sashimi")
+    eq(t, "summary stats", statsText(c.stats), "Watched=789 hours|Episodes=2,237|Movies=20|Show of the year=Doctor Who|Longest streak=12 days")
+    eq(t, "summary hint", c.hint, "Press OK to close")
+    eq(t, "summary bg", c.bg, "#26215C")
+    c = Wrapped_cardModel(v, "habits", true)
+    eq(t, "peak 24h", c.lines[0], "Most of it around 22:00")
+end sub
+
+sub testCardShowUnmatched(t as object)
+    w = fullWire() : w.showOfYear.id = invalid
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "showOfYear", false)
+    eq(t, "tile id empty", c.poster.id, "")
+    eq(t, "tile name", c.poster.name, "Doctor Who")
+end sub
+
+sub testCardMovieUnmatched(t as object)
+    w = fullWire() : w.showOfYear = invalid : w.topShows = [] : w.movieOfYear.id = invalid
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "movieOfYear", false)
+    eq(t, "slot-4 movie lead", c.lead, "Movie of the year")
+    eq(t, "slot-4 movie navy", c.bg, "#042C53")
+    eq(t, "slot-4 movie tile", c.poster.id + "|" + c.poster.name, "|The King's Speech")
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "movies", false)
+    eq(t, "genre-only lead", c.lead, "Top genre")
+    eq(t, "genre-only headline", c.headline, "Drama")
+    eq(t, "genre-only no poster", c.poster, invalid)
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "summary", false)
+    eq(t, "summary uses movie when no show", statsText(c.stats), "Watched=789 hours|Episodes=2,237|Movies=20|Show of the year=The King's Speech|Longest streak=12 days")
+end sub
+
+sub testCardMissingData(t as object)
+    w = fullWire() : w.since = ""
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "intro", false)
+    eq(t, "intro no since line", c.lines.count(), 0)
+    w = fullWire() : w.peakHour = invalid
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "habits", false)
+    eq(t, "no peak line", c.lines.count(), 0)
+    w = fullWire() : w.biggestDay = invalid : w.longestStreakDays = 1
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "habits", false)
+    eq(t, "no habit stats", c.stats.count(), 0)
+    w = fullWire() : w.episodes = 0 : w.movies = 0 : w.showOfYear = invalid : w.movieOfYear = invalid : w.longestStreakDays = 1
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, w), "summary", false)
+    eq(t, "summary bare", statsText(c.stats), "Watched=789 hours")
+    c = Wrapped_cardModel(Wrapped_fromResponse(200, fullWire()), "intro", false)
+    eq(t, "all keys present", c.poster = invalid and c.list.count() = 0 and c.stats.count() = 0 and c.hint = "" and c.lead = "", true)
+    eq(t, "palette text", Wrapped_palette("time").text, "#E1F5EE")
+    eq(t, "palette secondary", Wrapped_palette("movieOfYear").secondary, "#B5D4F4")
 end sub
