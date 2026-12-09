@@ -142,16 +142,28 @@ namespace Wrapped
 
     function needsFetch(cache as dynamic, key as string, now as integer) as boolean
         if not isAA(cache) then return true
-        if cache.key <> key then return true
+        if toStr(cache.key) <> key then return true
         if cache.view = invalid or cache.view.failed then return true
         return now - cache.fetchedAt >= CACHE_SECONDS
     end function
 
     function entryFor(cache as dynamic, key as string) as dynamic
         if not isAA(cache) then return invalid
-        if cache.key <> key then return invalid
+        if toStr(cache.key) <> key then return invalid
         if showsEntry(cache.view) then return cache.view
         return invalid
+    end function
+
+    ' What Home writes to m.global.wrapped for a task answer { key, view }, or
+    ' invalid to write nothing: an answer for another server or user (a switch
+    ' while it was out), or a failed fetch, which is never cached. A 404 is
+    ' cached, so a server without the plugin is asked once per 30 minutes.
+    function cacheAfterFetch(response as dynamic, currentKey as string, now as integer) as dynamic
+        if not isAA(response) then return invalid
+        if toStr(response.key) <> currentKey then return invalid
+        view = response.view
+        if not isAA(view) or view.failed then return invalid
+        return { key: currentKey, fetchedAt: now, view: view }
     end function
 
     ' Wrapped leads Home's rows when present.

@@ -9,6 +9,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
+import "pkg:/source/utils/Wrapped.bs"
 
 sub init()
     m.rowList = m.top.findNode("rowList")
@@ -58,6 +59,13 @@ sub init()
     ' the row reloads (an expired account drops it at once).
     m.global.observeFieldScoped("seerrState", "loadRequestsRow")
     m.global.observeFieldScoped("seerrVersion", "loadRequestsRow")
+
+    ' Sashimi Wrapped. m.wrappedKey is the server+user the latest request was
+    ' for; an answer for any other is dropped.
+    m.wrappedTask = m.top.findNode("wrappedTask")
+    m.wrappedTask.observeFieldScoped("response", "onWrappedResponse")
+    m.wrappedTask.control = "RUN"
+    m.wrappedKey = ""
 
     ' Hero banner
     m.heroBanner = m.top.findNode("heroBanner")
@@ -261,6 +269,41 @@ sub loadHomeData()
     m.rowsSeen = m.global.homeRowsVersion
     m.listsTask.request = { action: "lists", op: "home", context: m.listsGen.ToStr() }
     loadRequestsRow()
+    loadWrapped()
+end sub
+
+' ---------- Sashimi Wrapped ----------
+
+' The plugin computes the wrap on every request, so Home asks once per
+' server+user per 30 minutes (Wrapped.needsFetch) instead of on each
+' 20-second refresh, and everyone else reads m.global.wrapped.
+sub loadWrapped()
+    key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
+    m.wrappedKey = key
+    now = CreateObject("roDateTime").AsSeconds()
+    if not Wrapped.needsFetch(m.global.wrapped, key, now)
+        placeWrappedRow()
+        return
+    end if
+    rokuZone = CreateObject("roDeviceInfo").GetTimeZone()
+    tz = Wrapped.ianaZone(rokuZone)
+    #if DEBUG
+        print "[Wrapped] zone " + rokuZone + " -> " + tz
+    #end if
+    m.wrappedTask.request = { action: "wrapped", key: key, tz: tz }
+end sub
+
+sub onWrappedResponse()
+    r = m.wrappedTask.response
+    if r = invalid or r.action <> "wrapped" then return
+    cache = Wrapped.cacheAfterFetch(r, m.wrappedKey, CreateObject("roDateTime").AsSeconds())
+    if cache = invalid then return
+    m.global.wrapped = cache
+    placeWrappedRow()
+end sub
+
+' The Wrapped tile's row (Task 7 fills this in).
+sub placeWrappedRow()
 end sub
 
 ' ---------- The Seerr requests row ----------

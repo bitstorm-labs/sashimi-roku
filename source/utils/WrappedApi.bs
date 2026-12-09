@@ -1,0 +1,15 @@
+import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/Wrapped.bs"
+
+' Sashimi Wrapped's plugin call, over Http.send against the active server.
+' Runs on Home's own JellyfinApi task (wrappedTask); every decision about the
+' answer is Wrapped's (tested off-device).
+namespace WrappedApi
+
+    ' tz: an IANA name from Wrapped.ianaZone, or "" to let the server's zone apply.
+    function fetch(tz as string) as object
+        r = Http.send("GET", Wrapped.requestPath(tz))
+        return Wrapped.fromResponse(r.code, r.data)
+    end function
+
+end namespace

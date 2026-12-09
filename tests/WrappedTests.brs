@@ -13,6 +13,7 @@ sub main()
     testIanaZone(t)
     testCache(t)
     testEntryForOtherKey(t)
+    testCacheAfterFetch(t)
     testPinFirst(t)
     testFormat(t)
     testCardsFull(t)
@@ -141,6 +142,28 @@ sub testEntryForOtherKey(t as object)
     eq(t, "own key", Wrapped_entryFor(c, "s|u1") <> invalid, true)
     eq(t, "other user never sees it", Wrapped_entryFor(c, "s|u2"), invalid)
     eq(t, "other server never sees it", Wrapped_entryFor(c, "t|u1"), invalid)
+end sub
+
+' Home's answer handler: a reply for another server or user (a switch while
+' the request was out) is dropped, a failed fetch is never cached, and a 404
+' is (the plugin stays missing for 30 minutes, not one request per refresh).
+sub testCacheAfterFetch(t as object)
+    ok = Wrapped_fromResponse(200, fullWire())
+    c = Wrapped_cacheAfterFetch({ key: "s|u1", view: ok }, "s|u1", 5000)
+    eq(t, "fetch cached key", c.key, "s|u1")
+    eq(t, "fetch cached at", c.fetchedAt, 5000)
+    eq(t, "fetch cached view", c.view.year, 2026)
+    eq(t, "fetch then fresh", Wrapped_needsFetch(c, "s|u1", 5001), false)
+    eq(t, "stale key dropped", Wrapped_cacheAfterFetch({ key: "s|u1", view: ok }, "s|u2", 5000), invalid)
+    eq(t, "failed not cached", Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(500, invalid) }, "s|u1", 5000), invalid)
+    eq(t, "no view not cached", Wrapped_cacheAfterFetch({ key: "s|u1", view: invalid }, "s|u1", 5000), invalid)
+    eq(t, "no response", Wrapped_cacheAfterFetch(invalid, "s|u1", 5000), invalid)
+    miss = Wrapped_cacheAfterFetch({ key: "s|u1", view: Wrapped_fromResponse(404, invalid) }, "s|u1", 5000)
+    eq(t, "404 cached", miss <> invalid, true)
+    eq(t, "404 hides", Wrapped_entryFor(miss, "s|u1"), invalid)
+    ' m.global.wrapped is an assocarray field: it starts as {}, not invalid.
+    eq(t, "empty global fetches", Wrapped_needsFetch({}, "s|u1", 5000), true)
+    eq(t, "empty global no entry", Wrapped_entryFor({}, "s|u1"), invalid)
 end sub
 
 sub testPinFirst(t as object)

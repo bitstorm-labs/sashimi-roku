@@ -8,6 +8,7 @@ import "pkg:/source/utils/Throughput.bs"
 import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
 import "pkg:/source/utils/ListsApi.bs"
+import "pkg:/source/utils/WrappedApi.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -168,6 +169,8 @@ sub processRequest()
         doRemoveFavorite(request)
     else if action = "lists"
         doLists(request)
+    else if action = "wrapped"
+        doWrapped(request)
     else
         #if DEBUG
             print "[API] Unknown action: " + action
@@ -2234,6 +2237,14 @@ sub doLists(request as object)
         if request.DoesExist(k) and not resp.DoesExist(k) then resp[k] = request[k]
     end for
     m.top.response = resp
+end sub
+
+' The key comes back untouched so Home can drop an answer meant for another
+' server or user.
+sub doWrapped(request as object)
+    tz = ""
+    if request.tz <> invalid then tz = request.tz
+    m.top.response = { action: "wrapped", key: request.key, view: WrappedApi.fetch(tz) }
 end sub
 
 function isOkStatus(code as integer) as boolean

@@ -45,6 +45,9 @@ sub init()
     ' Shared lists: bumped by any change to a list or a subscription, so Home
     ' and the Lists page reload when they come back to the front.
     m.global.addFields({ listsVersion: 0 })
+    ' Sashimi Wrapped: { key, fetchedAt, view }, written only by Home (one
+    ' fetch per server+user per 30 minutes). Read through Wrapped.entryFor.
+    m.global.addField("wrapped", "assocarray", false)
     ' The active server's Policy.IsAdministrator. Gates every SashimiTV
     ' channel-management entry point and the side menu's Dashboard. Added
     ' before the Sidebar exists, so its init can observe it.
