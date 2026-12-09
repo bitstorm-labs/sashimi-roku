@@ -119,6 +119,10 @@ sub init()
     ' is open and this viewer is eligible. Never dismissible.
     m.wrappedRow = invalid
     m.global.observeFieldScoped("wrapped", "onWrappedChanged")
+    ' The row is per server and user: a switch while Settings is up must
+    ' recompute it, not keep the last account's year.
+    m.global.observeFieldScoped("serverUrl", "onWrappedChanged")
+    m.global.observeFieldScoped("userId", "onWrappedChanged")
     onWrappedChanged()
     m.top.observeField("focusedChild", "onFocusGained")
     ' The Requests row says who is signed in to Seerr.
@@ -144,10 +148,15 @@ end function
 
 ' ---------- Plex (the Watchlist's sync) ----------
 
+' Home rewrites m.global.wrapped on every fetch; rebuilding the list each
+' time would reset the viewer's place in it, so only a changed row does.
 sub onWrappedChanged()
     view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
-    m.wrappedRow = invalid
-    if view <> invalid then m.wrappedRow = Wrapped.settingsTitle(view.year)
+    ' "" is no row; invalid (init) is not built yet, so the first call always applies.
+    row = ""
+    if view <> invalid then row = Wrapped.settingsTitle(view.year)
+    if m.wrappedRow <> invalid and m.wrappedRow = row then return
+    m.wrappedRow = row
     applyItems()
 end sub
 
@@ -181,7 +190,7 @@ sub applyItems()
     focused = invalid
     if m.focusIndex < m.items.count() then focused = m.items[m.focusIndex]
     items = []
-    if m.wrappedRow <> invalid then items.push({ key: "", title: m.wrappedRow, kind: "wrapped" })
+    if m.wrappedRow <> invalid and m.wrappedRow <> "" then items.push({ key: "", title: m.wrappedRow, kind: "wrapped" })
     for each it in m.allItems
         items.push(it)
         if it.kind = "seerr" and m.plexRow <> invalid then items.push({ key: "", title: m.plexRow.title, kind: "plex" })
