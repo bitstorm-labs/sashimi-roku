@@ -4,6 +4,7 @@ import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/SeerrStore.bs"
+import "pkg:/source/utils/Wrapped.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -45,6 +46,9 @@ sub init()
     ' Shared lists: bumped by any change to a list or a subscription, so Home
     ' and the Lists page reload when they come back to the front.
     m.global.addFields({ listsVersion: 0 })
+    ' Sashimi Wrapped: { key, fetchedAt, view }, written only by Home (one
+    ' fetch per server+user per 30 minutes). Read through Wrapped.entryFor.
+    m.global.addField("wrapped", "assocarray", false)
     ' The active server's Policy.IsAdministrator. Gates every SashimiTV
     ' channel-management entry point and the side menu's Dashboard. Added
     ' before the Sidebar exists, so its init can observe it.
@@ -846,6 +850,7 @@ function getOrCreateRootScreen(choice as object) as object
         screen.observeFieldScoped("selectedItem", "onItemSelected")
         screen.observeFieldScoped("playItem", "onPlayItem")
         screen.observeFieldScoped("openList", "onOpenList")
+        screen.observeFieldScoped("openWrapped", "onOpenWrapped")
     else if kind = "lists"
         screen = createObject("roSGNode", "ListsScreen")
         screen.observeFieldScoped("openList", "onOpenList")
@@ -869,6 +874,7 @@ function getOrCreateRootScreen(choice as object) as object
         screen.observeFieldScoped("signOut", "onSignOut")
         screen.observeFieldScoped("openSeerr", "onOpenSeerr")
         screen.observeFieldScoped("connectPlex", "onConnectPlex")
+        screen.observeFieldScoped("openWrapped", "onOpenWrapped")
     else if kind = "requests"
         screen = createObject("roSGNode", "RequestsScreen")
         screen.observeFieldScoped("selectedItem", "onItemSelected")
@@ -1027,6 +1033,22 @@ sub onOpenWatchlist()
     observeWatchlist(screen)
     screen.observeFieldScoped("closed", "onListClosed")
     pushScreen(screen)
+end sub
+
+'' Sashimi Wrapped's story, from Home's tile or Settings' row (their
+'' openWrapped fields are observed with this).
+sub onOpenWrapped()
+    showWrappedStory()
+end sub
+
+sub showWrappedStory()
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    if view = invalid then return
+    screen = createObject("roSGNode", "WrappedStoryScreen")
+    if screen = invalid then return
+    screen.observeFieldScoped("closed", "onListClosed")
+    pushScreen(screen)
+    screen.view = view
 end sub
 
 sub observeWatchlist(screen as object)

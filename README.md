@@ -65,6 +65,8 @@ repositories.
 - **Home.** A rotating hero banner, **Continue Watching**, a **Stations** row if
   you have channels, and **Recently Added** per library. Reorder or hide rows in
   *Settings → Home & Side Menu*.
+- **Sashimi Wrapped.** A year-in-review story, from a Home tile and the first
+  Settings row while it is open. Needs the Sashimi Lists plugin 0.4.0 or later.
 - **Continue Watching** merges in-progress items with Next Up, so a finished
   episode surfaces its successor, newest activity first, one entry per series.
 - **Library grid** with sort (Name, Date Added, Release Date, Rating, Runtime),

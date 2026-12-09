@@ -10,6 +10,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
+import "pkg:/source/utils/Wrapped.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -114,6 +115,15 @@ sub init()
     m.wlTask.observeFieldScoped("response", "onWatchlistResponse")
     m.wlTask.control = "RUN"
     loadPlex()
+    ' The first row, "Your <year> Wrapped", while the server says the window
+    ' is open and this viewer is eligible. Never dismissible.
+    m.wrappedRow = invalid
+    m.global.observeFieldScoped("wrapped", "onWrappedChanged")
+    ' The row is per server and user: a switch while Settings is up must
+    ' recompute it, not keep the last account's year.
+    m.global.observeFieldScoped("serverUrl", "onWrappedChanged")
+    m.global.observeFieldScoped("userId", "onWrappedChanged")
+    onWrappedChanged()
     m.top.observeField("focusedChild", "onFocusGained")
     ' The Requests row says who is signed in to Seerr.
     m.global.observeFieldScoped("seerrState", "onSeerrChanged")
@@ -137,6 +147,18 @@ function pickerIndex(item as object) as integer
 end function
 
 ' ---------- Plex (the Watchlist's sync) ----------
+
+' Home rewrites m.global.wrapped on every fetch; rebuilding the list each
+' time would reset the viewer's place in it, so only a changed row does.
+sub onWrappedChanged()
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    ' "" is no row; invalid (init) is not built yet, so the first call always applies.
+    row = ""
+    if view <> invalid then row = Wrapped.settingsTitle(view.year)
+    if m.wrappedRow <> invalid and m.wrappedRow = row then return
+    m.wrappedRow = row
+    applyItems()
+end sub
 
 sub loadPlex()
     m.plexVersion = m.global.listsVersion
@@ -168,6 +190,7 @@ sub applyItems()
     focused = invalid
     if m.focusIndex < m.items.count() then focused = m.items[m.focusIndex]
     items = []
+    if m.wrappedRow <> invalid and m.wrappedRow <> "" then items.push({ key: "", title: m.wrappedRow, kind: "wrapped" })
     for each it in m.allItems
         items.push(it)
         if it.kind = "seerr" and m.plexRow <> invalid then items.push({ key: "", title: m.plexRow.title, kind: "plex" })
@@ -405,6 +428,8 @@ sub activateRow(index as integer)
         m.top.openSeerr = true
     else if item.kind = "plex"
         showPlexDialog()
+    else if item.kind = "wrapped"
+        m.top.openWrapped = true
     else if item.kind = "signout"
         showSignOutDialog()
     else if item.kind = "info"

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Sashimi Wrapped: the year as full-screen story cards. Everything it shows
+     comes from Wrapped.cardModel; the screen Group keeps focus and routes the
+     remote itself (no real focus on any child). Nothing here plays media. -->
+<component name="WrappedStoryScreen" extends="Group">
+    <interface>
+        <!-- A Wrapped view (Wrapped.fromResponse) that passed entryFor. -->
+        <field id="view" type="assocarray" onChange="onViewSet" />
+        <!-- Set when Next on the summary card ends the story; MainScene pops. -->
+        <field id="closed" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle id="bg" width="1920" height="1080" color="#26215C" />
+
+        <!-- Tracks and fills are built per card in code. -->
+        <Group id="bars" translation="[96, 48]" />
+
+        <Label id="pausedLabel" text="Paused" visible="false" width="400" horizAlign="right"
+               translation="[1424, 76]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+        </Label>
+
+        <Group id="content" translation="[160, 0]">
+        <Label id="lead" width="960" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="36" />
+        </Label>
+        <Label id="headline" width="960" maxLines="2" wrap="true">
+            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="88" />
+        </Label>
+        <Label id="line0" width="960" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="36" />
+        </Label>
+        <Label id="line1" width="960" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="36" />
+        </Label>
+        <Label id="line2" width="960" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="36" />
+        </Label>
+        <Group id="list">
+            <Group id="row0" translation="[0, 0]">
+                <Label id="rank0" width="64">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="name0" width="760" maxLines="1" translation="[80, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="detail0" width="240" horizAlign="right" translation="[860, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="row1" translation="[0, 72]">
+                <Label id="rank1" width="64">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="name1" width="760" maxLines="1" translation="[80, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="detail1" width="240" horizAlign="right" translation="[860, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="row2" translation="[0, 144]">
+                <Label id="rank2" width="64">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="name2" width="760" maxLines="1" translation="[80, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="detail2" width="240" horizAlign="right" translation="[860, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="row3" translation="[0, 216]">
+                <Label id="rank3" width="64">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="name3" width="760" maxLines="1" translation="[80, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="detail3" width="240" horizAlign="right" translation="[860, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="row4" translation="[0, 288]">
+                <Label id="rank4" width="64">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="name4" width="760" maxLines="1" translation="[80, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Label id="detail4" width="240" horizAlign="right" translation="[860, 0]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+        </Group>
+        <Group id="stats">
+            <Group id="stat0" translation="[0, 0]">
+                <Label id="statLabel0" width="960" maxLines="1">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+                </Label>
+                <Label id="statValue0" width="960" maxLines="1" translation="[0, 36]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="stat1" translation="[0, 104]">
+                <Label id="statLabel1" width="960" maxLines="1">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+                </Label>
+                <Label id="statValue1" width="960" maxLines="1" translation="[0, 36]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="stat2" translation="[0, 208]">
+                <Label id="statLabel2" width="960" maxLines="1">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+                </Label>
+                <Label id="statValue2" width="960" maxLines="1" translation="[0, 36]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="stat3" translation="[0, 312]">
+                <Label id="statLabel3" width="960" maxLines="1">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+                </Label>
+                <Label id="statValue3" width="960" maxLines="1" translation="[0, 36]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+            <Group id="stat4" translation="[0, 416]">
+                <Label id="statLabel4" width="960" maxLines="1">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+                </Label>
+                <Label id="statValue4" width="960" maxLines="1" translation="[0, 36]">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+            </Group>
+        </Group>
+        </Group>
+
+        <!-- Cards 4 and 6 (decision 6). The tile stays under the name until the
+             poster is ready, and for good when there is no id or it fails. -->
+        <MaskGroup id="posterMask" maskUri="pkg:/images/poster_mask_r12.png" maskSize="[400, 600]"
+                   translation="[1280, 240]">
+            <Poster id="poster" width="400" height="600" loadWidth="400" loadHeight="600"
+                    loadDisplayMode="scaleToZoom" />
+            <!-- Below opacity 1: an opaque fill inside a MaskGroup draws unmasked. -->
+            <Rectangle id="tile" width="400" height="600" opacity="0.16" />
+            <Label id="tileName" width="352" height="600" translation="[24, 0]" wrap="true" maxLines="4"
+                   horizAlign="center" vertAlign="center">
+                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
+            </Label>
+        </MaskGroup>
+
+        <Label id="hint" width="1600" horizAlign="left" translation="[160, 976]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+        </Label>
+
+        <Timer id="tick" duration="0.1" repeat="true" />
+        <Animation id="fadeIn" duration="0.25" easeFunction="outQuad" repeat="false">
+            <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="content.opacity" />
+        </Animation>
+    </children>
+</component>

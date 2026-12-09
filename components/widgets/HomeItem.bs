@@ -34,6 +34,12 @@ sub init()
     m.synopsisLabel = m.top.findNode("synopsisLabel")
     m.countdownLabel = m.top.findNode("countdownLabel")
     m.nextLabel = m.top.findNode("nextLabel")
+    m.wrappedCard = m.top.findNode("wrappedCard")
+    m.wrappedBg = m.top.findNode("wrappedBg")
+    m.wrappedTitle = m.top.findNode("wrappedTitle")
+    m.wrappedCaption = m.top.findNode("wrappedCaption")
+    m.wrappedRing = m.top.findNode("wrappedRing")
+    m.isWrapped = false
     m.isChannel = false
     m.itemWidth = 220
     m.posterHeight = 330
@@ -55,7 +61,22 @@ sub onSizeChanged()
     h = m.top.height
     if w = 0 or h = 0 then return
     m.itemWidth = w
+    layoutWrapped()
     applyLayout()
+end sub
+
+' The Wrapped tile fills its cell; the ring sits at the card's exact bounds,
+' like focusRing, so the cell never clips it.
+sub layoutWrapped()
+    w = m.itemWidth
+    h = m.top.height
+    if h <= 0 then h = 180
+    m.wrappedBg.width = w
+    m.wrappedBg.height = h
+    m.wrappedRing.width = w
+    m.wrappedRing.height = h
+    m.wrappedTitle.width = w - 96
+    m.wrappedCaption.width = w - 96
 end sub
 
 ' Lay out poster, mask, focus ring, badges and labels for the current width +
@@ -236,6 +257,18 @@ sub onItemContentChanged()
     content = m.top.itemContent
     if content = invalid then return
 
+    ' The Wrapped tile owns the whole cell. RowList recycles cells, so every
+    ' other card puts back what the tile hid.
+    if content.doesExist("isWrapped") and content.isWrapped = true
+        showWrappedCard(content)
+        return
+    end if
+    m.isWrapped = false
+    m.wrappedCard.visible = false
+    m.wrappedRing.opacity = 0.0
+    m.scaleGroup.visible = true
+    m.titleLabel.visible = true
+
     m.isCircular = false
     if content.doesExist("isCircular") and content.isCircular = true
         m.isCircular = true
@@ -400,6 +433,32 @@ sub onItemContentChanged()
     applyChannelCaption(content)
 end sub
 
+sub showWrappedCard(content as object)
+    m.isWrapped = true
+    m.isCircular = false
+    m.isLandscape = false
+    m.isChannel = false
+    m.scaleGroup.visible = false
+    m.titleLabel.visible = false
+    m.subtitleLabel.visible = false
+    m.synopsisLabel.visible = false
+    m.countdownLabel.visible = false
+    m.nextLabel.visible = false
+    layoutWrapped()
+    title = ""
+    if content.title <> invalid then title = content.title
+    m.wrappedTitle.text = title
+    caption = ""
+    if content.doesExist("captionLine") and content.captionLine <> invalid then caption = content.captionLine
+    m.wrappedCaption.text = caption
+    m.wrappedCard.visible = true
+    if m.top.itemHasFocus
+        applyFocusVisuals(m.top.focusPercent)
+    else
+        applyFocusVisuals(0.0)
+    end if
+end sub
+
 ' Synopsis and footer. Only channel cards have them; everything else leaves
 ' these hidden from the reset above.
 sub applyChannelCaption(content as object)
@@ -492,6 +551,10 @@ end sub
 sub applyFocusVisuals(fp as float)
     ' No scale on row cards: RowList's fixedFocus clipping cuts scaled edges
     ' (accepted deviation from tvOS scaleEffect 1.05).
+    if m.isWrapped
+        if fp > 0.1 then m.wrappedRing.opacity = fp else m.wrappedRing.opacity = 0.0
+        return
+    end if
     if m.isCircular
         m.circularGlow.opacity = fp * 0.9
         return

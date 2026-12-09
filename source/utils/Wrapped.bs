@@ -1,0 +1,574 @@
+' Sashimi Wrapped (the year-in-review): the plugin's /SashimiLists/Wrapped
+' wire parsed into one view, when Home's entry shows, the Roku zone name to
+' IANA, and the cache rules. Pure functions only, so tests/WrappedTests.brs
+' can run them off-device.
+'
+' Decision 1: the viewer's Roku zone is sent as ?tz= only when it maps to a
+' real IANA name; anything else is omitted and the server uses its own zone.
+' A 404 or any failure hides Wrapped silently, never an error on Home.
+namespace Wrapped
+
+    const PATH = "/SashimiLists/Wrapped"
+    const REGISTRY_SECTION = "wrapped"
+    const CACHE_SECONDS = 1800
+    ' A 5xx or a timeout is asked again after 5 minutes, not on every reload.
+    const FAILED_CACHE_SECONDS = 300
+    ' The story's top-shows list has five rows.
+    const TOP_SHOWS_MAX = 5
+
+    ' The server's answer as one view. 404 = plugin without Wrapped (not a
+    ' failure); any other non-2xx or a body that is not an object is.
+    function fromResponse(code as integer, data as dynamic) as object
+        v = emptyView()
+        if code = 404
+            return v
+        end if
+        if code < 200 or code > 299 or not isAA(data)
+            v.failed = true
+            return v
+        end if
+        v.available = true
+        v.year = toInt(data.year, 0)
+        win = data.window
+        if isAA(win) and type(win.open) = "Boolean" then v.windowOpen = win.open
+        if type(data.preview) = "Boolean" then v.preview = data.preview
+        if type(data.eligible) = "Boolean" then v.eligible = data.eligible
+        v.since = toStr(data.since)
+        v.totalSeconds = toInt(data.totalSeconds, 0)
+        v.episodes = toInt(data.episodes, 0)
+        v.movies = toInt(data.movies, 0)
+        s = data.showOfYear
+        if isAA(s)
+            v.showOfYear = { id: toStr(s.id), name: toStr(s.name), seconds: toInt(s.seconds, 0), episodes: toInt(s.episodes, 0) }
+        end if
+        if type(data.topShows) = "roArray"
+            for each e in data.topShows
+                if v.topShows.count() >= TOP_SHOWS_MAX then exit for
+                if isAA(e) then v.topShows.push({ id: toStr(e.id), name: toStr(e.name), seconds: toInt(e.seconds, 0) })
+            end for
+        end if
+        mv = data.movieOfYear
+        if isAA(mv)
+            v.movieOfYear = { id: toStr(mv.id), name: toStr(mv.name), plays: toInt(mv.plays, 0) }
+        end if
+        v.topGenre = toStr(data.topGenre)
+        v.viewerType = toStr(data.viewerType)
+        v.peakHour = toInt(data.peakHour, -1)
+        d = data.biggestDay
+        if isAA(d)
+            v.biggestDay = { date: toStr(d.date), seconds: toInt(d.seconds, 0) }
+        end if
+        v.longestStreakDays = toInt(data.longestStreakDays, 0)
+        return v
+    end function
+
+    function emptyView() as object
+        return {
+            available: false
+            failed: false
+            year: 0
+            windowOpen: false
+            preview: false
+            eligible: false
+            since: ""
+            totalSeconds: 0
+            episodes: 0
+            movies: 0
+            showOfYear: invalid
+            topShows: []
+            movieOfYear: invalid
+            topGenre: ""
+            viewerType: ""
+            peakHour: -1
+            biggestDay: invalid
+            longestStreakDays: 0
+        }
+    end function
+
+    function showsEntry(view as dynamic) as boolean
+        return view <> invalid and view.available and view.windowOpen and view.eligible
+    end function
+
+    function dismissKey(year as integer) as string
+        return "dismissed_" + year.ToStr()
+    end function
+
+    function showsBanner(view as dynamic, dismissed as boolean) as boolean
+        return showsEntry(view) and not dismissed
+    end function
+
+    ' Roku's zone list is not IANA ("US/Mountain", "Canada/Central Standard").
+    function ianaZone(rokuZone as dynamic) as string
+        if type(rokuZone) <> "roString" and type(rokuZone) <> "String" then return ""
+        z = rokuZone.trim()
+        table = {
+            "US/Puerto Rico-Virgin Islands": "America/Puerto_Rico"
+            "US/Guam": "Pacific/Guam"
+            "US/Samoa": "Pacific/Pago_Pago"
+            "US/Hawaii": "Pacific/Honolulu"
+            "US/Aleutian": "America/Adak"
+            "US/Alaska": "America/Anchorage"
+            "US/Pacific": "America/Los_Angeles"
+            "US/Arizona": "America/Phoenix"
+            "US/Mountain": "America/Denver"
+            "US/Central": "America/Chicago"
+            "US/Eastern": "America/New_York"
+            "Canada/Pacific": "America/Vancouver"
+            "Canada/Mountain": "America/Edmonton"
+            "Canada/Central Standard": "America/Regina"
+            "Canada/Central": "America/Winnipeg"
+            "Canada/Eastern": "America/Toronto"
+            "Canada/Atlantic": "America/Halifax"
+            "Canada/Newfoundland": "America/St_Johns"
+            "Europe/Iceland": "Atlantic/Reykjavik"
+            "Europe/Ireland": "Europe/Dublin"
+            "Europe/United Kingdom": "Europe/London"
+            "Europe/Portugal": "Europe/Lisbon"
+            "Europe/Central European Time": "Europe/Berlin"
+            "Europe/Greece/Finland": "Europe/Athens"
+        }
+        if table.doesExist(z) then return table[z]
+        if z.instr(" ") >= 0 then return ""
+        for each p in ["America/", "Europe/", "Asia/", "Africa/", "Australia/", "Pacific/", "Atlantic/", "Indian/", "Antarctica/", "Etc/"]
+            if z.len() > p.len() and z.left(p.len()) = p then return z
+        end for
+        return ""
+    end function
+
+    function requestPath(tz as string) as string
+        if tz = "" then return PATH
+        enc = tz.replace("/", "%2F").replace("+", "%2B")
+        return PATH + "?tz=" + enc
+    end function
+
+    function cacheKey(serverUrl as string, userId as string) as string
+        return serverUrl + "|" + userId
+    end function
+
+    function needsFetch(cache as dynamic, key as string, now as integer) as boolean
+        if not isAA(cache) then return true
+        if toStr(cache.key) <> key then return true
+        if not isAA(cache.view) then return true
+        if type(cache.failedAt) = "roInt" or type(cache.failedAt) = "Integer"
+            return now - cache.failedAt >= FAILED_CACHE_SECONDS
+        end if
+        if cache.view.failed then return now - cache.fetchedAt >= FAILED_CACHE_SECONDS
+        return now - cache.fetchedAt >= CACHE_SECONDS
+    end function
+
+    function entryFor(cache as dynamic, key as string) as dynamic
+        if not isAA(cache) then return invalid
+        if toStr(cache.key) <> key then return invalid
+        if showsEntry(cache.view) then return cache.view
+        return invalid
+    end function
+
+    ' What Home writes to m.global.wrapped for a task answer { key, view }, or
+    ' invalid to write nothing: an answer for another server or user (a switch
+    ' while it was out). A 404 is cached, so a server without the plugin is
+    ' asked once per 30 minutes. A failed fetch (5xx, timeout) is held for 5
+    ' (failedAt) so a struggling server is not asked on every Home reload; it
+    ' keeps this key's last good answer (previous) on screen rather than
+    ' dropping the tile on a blip, and a failed view itself is never shown.
+    function cacheAfterFetch(response as dynamic, currentKey as string, now as integer, previous = invalid as dynamic) as dynamic
+        if not isAA(response) then return invalid
+        if toStr(response.key) <> currentKey then return invalid
+        view = response.view
+        if not isAA(view) then return invalid
+        if not view.failed then return { key: currentKey, fetchedAt: now, view: view }
+        if isAA(previous) and toStr(previous.key) = currentKey and isAA(previous.view) and not previous.view.failed
+            return { key: currentKey, fetchedAt: previous.fetchedAt, failedAt: now, view: previous.view }
+        end if
+        return { key: currentKey, fetchedAt: now, failedAt: now, view: view }
+    end function
+
+    ' Wrapped leads Home's rows when present.
+    function pinFirst(keys as object) as object
+        out = []
+        found = false
+        for each k in keys
+            if k = "wrapped"
+                found = true
+            end if
+        end for
+        if found then out.push("wrapped")
+        for each k in keys
+            if k <> "wrapped" then out.push(k)
+        end for
+        return out
+    end function
+
+    ' ---- Home's tile and its * menu (decision 2).
+
+    function tileTitle(year as integer) as string
+        return "Your " + year.ToStr() + ", wrapped"
+    end function
+
+    function settingsTitle(year as integer) as string
+        return "Your " + year.ToStr() + " Wrapped"
+    end function
+
+    function TILE_CAPTION() as string
+        return "See your year on Sashimi"
+    end function
+
+    function HIDE_LABEL() as string
+        return "Hide Wrapped"
+    end function
+
+    ' Hiding is undone from Settings, so it is not a destructive action and
+    ' needs no Cancel-first confirmation (Confirm.bs); Back closes the menu.
+    function optionsButtons() as object
+        return [HIDE_LABEL(), "Refresh"]
+    end function
+
+    ' ---- Card copy. Rounding is half up; sentence case, no exclamation marks.
+
+    function thousands(n as integer) as string
+        s = n.ToStr()
+        neg = false
+        if n < 0
+            neg = true
+            s = s.mid(1)
+        end if
+        out = ""
+        while s.len() > 3
+            out = "," + s.right(3) + out
+            s = s.left(s.len() - 3)
+        end while
+        out = s + out
+        if neg then out = "-" + out
+        return out
+    end function
+
+    function plural(n as integer, one as string, many as string) as string
+        if n = 1 then return thousands(n) + " " + one
+        return thousands(n) + " " + many
+    end function
+
+    function minutesOf(seconds as integer) as integer
+        mins = Int(seconds / 60 + 0.5)
+        if mins < 1 then mins = 1
+        return mins
+    end function
+
+    function hours(seconds as integer) as string
+        if seconds < 3600 then return plural(minutesOf(seconds), "minute", "minutes")
+        return plural(Int(seconds / 3600 + 0.5), "hour", "hours")
+    end function
+
+    function daysLine(seconds as integer) as string
+        if seconds < 86400 then return ""
+        return "That's " + plural(Int(seconds / 86400 + 0.5), "day", "days") + " of watching"
+    end function
+
+    function countLine(episodes as integer, movies as integer) as string
+        eps = ""
+        mov = ""
+        if episodes > 0 then eps = plural(episodes, "episode", "episodes")
+        if movies > 0 then mov = plural(movies, "movie", "movies")
+        if eps <> "" and mov <> "" then return eps + ", plus " + mov
+        return eps + mov
+    end function
+
+    function shortHours(seconds as integer) as string
+        if seconds < 3600 then return minutesOf(seconds).ToStr() + " min"
+        return thousands(Int(seconds / 3600 + 0.5)) + " h"
+    end function
+
+    function showLine(seconds as integer, episodes as integer) as string
+        line = shortHours(seconds)
+        if episodes > 0 then line = line + " " + Chr(183) + " " + plural(episodes, "episode", "episodes")
+        return line
+    end function
+
+    function playsLine(plays as integer) as string
+        if plays = 1 then return "Watched once"
+        return "Watched " + thousands(plays) + " times"
+    end function
+
+    function viewerLabel(viewerType as string) as string
+        labels = {
+            "early_bird": "Early bird"
+            "daytime": "Daytime viewer"
+            "prime_time": "Prime-time viewer"
+            "night_owl": "Night owl"
+        }
+        if labels.doesExist(viewerType) then return labels[viewerType]
+        return ""
+    end function
+
+    function hourOfDay(hour as integer, use24 as boolean) as string
+        if use24
+            h = hour.ToStr()
+            if hour < 10 then h = "0" + h
+            return h + ":00"
+        end if
+        h12 = hour mod 12
+        if h12 = 0 then h12 = 12
+        suffix = " AM"
+        if hour >= 12 then suffix = " PM"
+        return h12.ToStr() + suffix
+    end function
+
+    function monthDay(isoDate as string) as string
+        if isoDate.len() < 10 then return ""
+        mo = Val(isoDate.mid(5, 2))
+        d = Val(isoDate.mid(8, 2))
+        names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        if isoDate.mid(4, 1) <> "-" or isoDate.mid(7, 1) <> "-" or mo < 1 or mo > 12 or d < 1 or d > 31 then return ""
+        return names[mo - 1] + " " + Int(d).ToStr()
+    end function
+
+    function sinceLine(isoDate as string) as string
+        md = monthDay(isoDate)
+        if md = "" then return ""
+        return "Since " + md
+    end function
+
+    function streak(days as integer) as string
+        return plural(days, "day", "days")
+    end function
+
+    ' ---- Story cards (decision 5): which play, in order, and what each says.
+
+    function cards(view as object) as object
+        out = ["intro", "time"]
+        if view.episodes > 0 or view.movies > 0 then out.push("count")
+        movieLeads = false
+        if view.showOfYear <> invalid
+            out.push("showOfYear")
+        else if view.movieOfYear <> invalid
+            out.push("movieOfYear")
+            movieLeads = true
+        end if
+        if view.topShows.count() >= 2 then out.push("topShows")
+        if view.topGenre <> "" or (view.movieOfYear <> invalid and not movieLeads) then out.push("movies")
+        if viewerLabel(view.viewerType) <> "" or view.biggestDay <> invalid or view.longestStreakDays >= 2 then out.push("habits")
+        out.push("summary")
+        return out
+    end function
+
+    ' Fixed per card id, so a skipped card never shifts the colours.
+    function palette(cardId as string) as object
+        purple = { bg: "#26215C", text: "#EEEDFE", secondary: "#AFA9EC" }
+        table = {
+            intro: purple
+            summary: purple
+            time: { bg: "#04342C", text: "#E1F5EE", secondary: "#9FE1CB" }
+            count: { bg: "#4A1B0C", text: "#FAECE7", secondary: "#F5C4B3" }
+            showOfYear: { bg: "#042C53", text: "#E6F1FB", secondary: "#B5D4F4" }
+            movieOfYear: { bg: "#042C53", text: "#E6F1FB", secondary: "#B5D4F4" }
+            topShows: { bg: "#2C2C2A", text: "#F1EFE8", secondary: "#B4B2A9" }
+            movies: { bg: "#4B1528", text: "#FBEAF0", secondary: "#F4C0D1" }
+            habits: { bg: "#412402", text: "#FAEEDA", secondary: "#FAC775" }
+        }
+        if table.doesExist(cardId) then return table[cardId]
+        return purple
+    end function
+
+    function cardModel(view as object, cardId as string, use24 as boolean) as object
+        pal = palette(cardId)
+        card = {
+            id: cardId
+            bg: pal.bg
+            text: pal.text
+            secondary: pal.secondary
+            lead: ""
+            headline: ""
+            lines: []
+            poster: invalid
+            list: []
+            stats: []
+            hint: ""
+        }
+        yr = view.year.ToStr()
+        if cardId = "intro"
+            card.headline = tileTitle(view.year)
+            since = sinceLine(view.since)
+            if since <> "" then card.lines.push(since)
+        else if cardId = "time"
+            card.lead = "You watched for"
+            card.headline = hours(view.totalSeconds)
+            days = daysLine(view.totalSeconds)
+            if days <> "" then card.lines.push(days)
+        else if cardId = "count"
+            card.lead = "You watched"
+            card.headline = countLine(view.episodes, view.movies)
+        else if cardId = "showOfYear" and view.showOfYear <> invalid
+            card.lead = "Show of the year"
+            card.headline = view.showOfYear.name
+            card.lines.push(showLine(view.showOfYear.seconds, view.showOfYear.episodes))
+            card.poster = { id: view.showOfYear.id, name: view.showOfYear.name }
+        else if cardId = "movieOfYear" and view.movieOfYear <> invalid
+            fillMovie(card, view.movieOfYear)
+        else if cardId = "topShows"
+            shown = view.topShows
+            card.lead = "Your top " + shown.count().ToStr() + " shows"
+            rank = 0
+            for each e in shown
+                rank = rank + 1
+                card.list.push({ rank: rank.ToStr(), name: e.name, detail: shortHours(e.seconds) })
+            end for
+        else if cardId = "movies"
+            if view.movieOfYear <> invalid and view.showOfYear <> invalid
+                fillMovie(card, view.movieOfYear)
+                if view.topGenre <> "" then card.stats.push({ label: "Top genre", value: view.topGenre })
+            else
+                card.lead = "Top genre"
+                card.headline = view.topGenre
+            end if
+        else if cardId = "habits"
+            card.lead = "Your viewing style"
+            card.headline = viewerLabel(view.viewerType)
+            if view.peakHour >= 0 then card.lines.push("Most of it around " + hourOfDay(view.peakHour, use24))
+            if view.biggestDay <> invalid
+                day = monthDay(view.biggestDay.date)
+                if day <> ""
+                    card.stats.push({ label: "Biggest day", value: day + " " + Chr(183) + " " + hours(view.biggestDay.seconds) })
+                end if
+            end if
+            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
+        else if cardId = "summary"
+            card.lead = "Your " + yr + " on Sashimi"
+            card.stats.push({ label: "Watched", value: hours(view.totalSeconds) })
+            if view.episodes > 0 then card.stats.push({ label: "Episodes", value: thousands(view.episodes) })
+            if view.movies > 0 then card.stats.push({ label: "Movies", value: thousands(view.movies) })
+            top = ""
+            if view.showOfYear <> invalid
+                top = view.showOfYear.name
+            else if view.movieOfYear <> invalid
+                top = view.movieOfYear.name
+            end if
+            if top <> "" then card.stats.push({ label: "Show of the year", value: top })
+            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
+            card.hint = "Press OK to close"
+        end if
+        return card
+    end function
+
+    sub fillMovie(card as object, movie as object)
+        card.lead = "Movie of the year"
+        card.headline = movie.name
+        card.lines.push(playsLine(movie.plays))
+        card.poster = { id: movie.id, name: movie.name }
+    end sub
+
+    function isAA(v as dynamic) as boolean
+        return type(v) = "roAssociativeArray"
+    end function
+
+    function toStr(v as dynamic) as string
+        t = type(v)
+        if t = "roString" or t = "String" then return v
+        return ""
+    end function
+
+    ' Integer, LongInteger, Float or Double (JSON numbers arrive as any).
+    function toInt(v as dynamic, fallback as integer) as integer
+        t = type(v)
+        if t = "roInt" or t = "Integer" then return v
+        if t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger"
+            return Int(v + 0.5)
+        end if
+        return fallback
+    end function
+
+    ' ---- Story clock ----
+    ' Pure state so the screen's 0.1 s Timer only forwards dt.
+
+    const SECONDS_PER_CARD = 6.0
+
+    function storyStart(count as integer) as object
+        return { index: 0, count: count, elapsed: 0.0, paused: false, done: false }
+    end function
+
+    ' Float32 sums such as 5.9 + 0.1 can land a hair under 6.0, so compare with
+    ' a small slack or the card would hold for one extra tick.
+    function storyTick(s as object, dt as float) as object
+        if s.done or s.paused then return s
+        s.elapsed = s.elapsed + dt
+        if s.elapsed >= SECONDS_PER_CARD - 0.001
+            if s.index < s.count - 1
+                s.index = s.index + 1
+                s.elapsed = 0.0
+            else
+                ' The summary stays up until the viewer closes it.
+                s.elapsed = SECONDS_PER_CARD
+            end if
+        end if
+        return s
+    end function
+
+    function storyNext(s as object) as object
+        if s.done then return s
+        s.paused = false
+        if s.index < s.count - 1
+            s.index = s.index + 1
+            s.elapsed = 0.0
+        else
+            s.done = true
+        end if
+        return s
+    end function
+
+    ' On the first card, "previous" restarts it.
+    function storyPrev(s as object) as object
+        if s.done then return s
+        s.paused = false
+        if s.index > 0 then s.index = s.index - 1
+        s.elapsed = 0.0
+        return s
+    end function
+
+    function storyTogglePause(s as object) as object
+        if not s.done then s.paused = not s.paused
+        return s
+    end function
+
+    function barFill(s as object, i as integer) as float
+        if i < s.index then return 1.0
+        if i > s.index then return 0.0
+        return s.elapsed / SECONDS_PER_CARD
+    end function
+
+    ' ---- Story layout (the screen only applies these numbers) ----
+
+    const BARS_WIDTH = 1728
+    const BARS_GAP = 12
+
+    ' One progress bar per card across BARS_WIDTH with BARS_GAP between them.
+    function barWidth(count as integer) as integer
+        if count < 1 then return BARS_WIDTH
+        return Int((BARS_WIDTH - BARS_GAP * (count - 1)) / count)
+    end function
+
+    function barX(count as integer, i as integer) as integer
+        return i * (barWidth(count) + BARS_GAP)
+    end function
+
+    ' Tops for a column of blocks of these heights, gap apart, centred in
+    ' areaH but never above minTop (the progress bars sit there).
+    function stackTops(heights as object, gap as integer, areaH as integer, minTop as integer) as object
+        total = 0
+        for each h in heights
+            total = total + h
+        end for
+        if heights.count() > 1 then total = total + gap * (heights.count() - 1)
+        y = Int((areaH - total) / 2)
+        if y < minTop then y = minTop
+        tops = []
+        for each h in heights
+            tops.push(y)
+            y = y + h + gap
+        end for
+        return tops
+    end function
+
+    ' Decision 6: the palette tile with the name stands in for a missing id
+    ' and for a poster until it is ready, so a failed load keeps the tile.
+    function showsTile(posterId as string, loadStatus as string) as boolean
+        return posterId = "" or loadStatus <> "ready"
+    end function
+
+end namespace

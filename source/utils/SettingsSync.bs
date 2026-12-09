@@ -144,8 +144,8 @@ namespace SettingsSync
     end function
 
     function jsonString(s as string) as string
-        wrapped = FormatJson([s])
-        return wrapped.Mid(1, wrapped.Len() - 2)
+        asArray = FormatJson([s])
+        return asArray.Mid(1, asArray.Len() - 2)
     end function
 
     ' ---------- Entries {"v":…,"t":…} ----------

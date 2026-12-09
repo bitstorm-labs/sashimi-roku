@@ -76,7 +76,9 @@ fresh-install default (Search, Watchlist, SashimiTV, libraries, Lists,
 Requests, Dashboard), the one-time move of Search to the top with the
 Watchlist under it for orders saved before Search was in the list, and
 Requests and the Dashboard only while available and kept aside in the
-editor until they are) and
+editor until they are) and `source/utils/Wrapped.bs` (Sashimi Wrapped: the
+plugin's 404, when the Home tile and Settings entry show, the Roku zone to IANA,
+which cards play, their copy and palette, the story clock) and
 `source/utils/Seerr.bs` with `SeerrSeasons.bs` (Seerr requests, Apple's
 vectors: permission bits, the poster pill, request states and their lines,
 Home's requests row, the Requests list's filter / scope / actions / paging,

@@ -9,6 +9,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
+import "pkg:/source/utils/Wrapped.bs"
 
 sub init()
     m.rowList = m.top.findNode("rowList")
@@ -30,6 +31,7 @@ sub init()
     m.cwTask.control = "RUN"
     m.optionsTarget = invalid
     m.optionsList = invalid
+    m.optionsWrapped = invalid
 
     ' Subscribed lists (shared lists). Loaded per home load on listsTask; the
     ' answer for the current load (m.listsGen) lands in m.listRows and its rows
@@ -58,6 +60,16 @@ sub init()
     ' the row reloads (an expired account drops it at once).
     m.global.observeFieldScoped("seerrState", "loadRequestsRow")
     m.global.observeFieldScoped("seerrVersion", "loadRequestsRow")
+
+    ' Sashimi Wrapped. m.wrappedKey is the server+user the latest request was
+    ' for; an answer for any other is dropped. m.wrappedPending is the key of
+    ' the request still out ("" when none), so a reload during a slow fetch
+    ' doesn't queue the same request again.
+    m.wrappedTask = m.top.findNode("wrappedTask")
+    m.wrappedTask.observeFieldScoped("response", "onWrappedResponse")
+    m.wrappedTask.control = "RUN"
+    m.wrappedKey = ""
+    m.wrappedPending = ""
 
     ' Hero banner
     m.heroBanner = m.top.findNode("heroBanner")
@@ -261,7 +273,122 @@ sub loadHomeData()
     m.rowsSeen = m.global.homeRowsVersion
     m.listsTask.request = { action: "lists", op: "home", context: m.listsGen.ToStr() }
     loadRequestsRow()
+    loadWrapped()
 end sub
+
+' ---------- Sashimi Wrapped ----------
+
+' The plugin computes the wrap on every request, so Home asks once per
+' server+user per 30 minutes (5 after a failure; Wrapped.needsFetch) instead
+' of on each 20-second refresh, and everyone else reads m.global.wrapped.
+' A cached answer needs nothing here: loadHomeData is building a new set of
+' rows, and showRows places the tile on them.
+sub loadWrapped()
+    key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
+    m.wrappedKey = key
+    now = CreateObject("roDateTime").AsSeconds()
+    if not Wrapped.needsFetch(m.global.wrapped, key, now) then return
+    if m.wrappedPending = key then return
+    rokuZone = CreateObject("roDeviceInfo").GetTimeZone()
+    tz = Wrapped.ianaZone(rokuZone)
+    #if DEBUG
+        print "[Wrapped] zone " + rokuZone + " -> " + tz
+    #end if
+    m.wrappedPending = key
+    ' The server travels with the request, so the answer is always the one
+    ' for the key it is filed under, even if the session moves on meanwhile.
+    m.wrappedTask.request = {
+        action: "wrapped"
+        key: key
+        tz: tz
+        server: { url: m.global.serverUrl, token: m.global.authToken, userId: m.global.userId }
+    }
+end sub
+
+sub onWrappedResponse()
+    r = m.wrappedTask.response
+    if r = invalid or r.action <> "wrapped" then return
+    if r.key = m.wrappedPending then m.wrappedPending = ""
+    cache = Wrapped.cacheAfterFetch(r, m.wrappedKey, CreateObject("roDateTime").AsSeconds(), m.global.wrapped)
+    if cache = invalid then return
+    m.global.wrapped = cache
+    ' Mid-load, showRows places it on the new rows instead.
+    if m.chainBusy or m.rowContent = invalid or m.rowContent.getChildCount() = 0 then return
+    ' Most answers change nothing on screen (a refresh of the same year):
+    ' leave the rows, and the viewer's place in them, alone.
+    idx = wrappedRowIndex()
+    onScreen = 0
+    if idx >= 0 then onScreen = m.rowContent.getChild(idx).wrappedYear
+    wanted = wrappedTileYear()
+    if wanted = onScreen then return
+    ' The tile row goes in (or out) at the top, above the focused row: move
+    ' focus with it so the viewer stays on the row they were reading.
+    focused = invalid
+    if m.pendingRowContent = invalid and m.rowList.isInFocusChain() then focused = m.rowList.rowItemFocused
+    removeWrappedRow()
+    placeWrappedRow()
+    relayoutRows()
+    if focused = invalid or focused.count() < 2 then return
+    row = focused[0]
+    col = focused[1]
+    if onScreen = 0
+        row = row + 1
+    else if wanted = 0
+        if row = idx
+            col = 0
+        else if row > idx
+            row = row - 1
+        end if
+    end if
+    if row <> focused[0] or col <> focused[1] then m.rowList.jumpToRowItem = [row, col]
+end sub
+
+' The year whose tile Home should show, or 0 for none: the server says the
+' window is open and this viewer is eligible, and this device has not hidden
+' this year's tile from the * menu.
+function wrappedTileYear() as integer
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    if view = invalid then return 0
+    dismissed = (Registry.read(Wrapped.REGISTRY_SECTION, Wrapped.dismissKey(view.year)) = "true")
+    if not Wrapped.showsBanner(view, dismissed) then return 0
+    return view.year
+end function
+
+' The tile's one-card row, pinned first (applyRowOrder), for wrappedTileYear.
+sub placeWrappedRow()
+    removeWrappedRow()
+    if m.rowContent = invalid then return
+    year = wrappedTileYear()
+    if year = 0 then return
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = ""
+    row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: year })
+    child = row.createChild("ContentNode")
+    child.title = Wrapped.tileTitle(year)
+    child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION() })
+    m.rowContent.insertChild(row, 0)
+end sub
+
+' Returns whether a row was there.
+function removeWrappedRow() as boolean
+    removed = false
+    if m.rowContent = invalid then return false
+    for i = m.rowContent.getChildCount() - 1 to 0 step -1
+        if m.rowContent.getChild(i).rowKey = "wrapped"
+            m.rowContent.removeChildIndex(i)
+            removed = true
+        end if
+    end for
+    return removed
+end function
+
+function wrappedRowIndex() as integer
+    if m.rowContent = invalid then return -1
+    for i = 0 to m.rowContent.getChildCount() - 1
+        if m.rowContent.getChild(i).rowKey = "wrapped" then return i
+    end for
+    return -1
+end function
 
 ' ---------- The Seerr requests row ----------
 
@@ -357,7 +484,8 @@ sub applyRowOrder()
         keys.push(key)
         byKey[key] = m.rowContent.getChild(i)
     end for
-    order = RailItems.homeOrder(Registry.readJson("settings", "homeRowOrder"), keys)
+    ' Wrapped leads whatever the Home & Side Menu order says (decision 2).
+    order = Wrapped.pinFirst(RailItems.homeOrder(Registry.readJson("settings", "homeRowOrder"), keys))
     same = true
     for i = 0 to n - 1
         if order[i] <> keys[i] then same = false
@@ -1444,6 +1572,7 @@ sub showRows()
     ' finished.
     if m.listRows <> invalid then placeListRows()
     if m.requestCards <> invalid then placeRequestsRow()
+    placeWrappedRow()
 
     sizes = rowSizes()
     itemSizes = sizes.itemSizes
@@ -1479,12 +1608,14 @@ function rowSizes() as object
     m.channelsRowIndex = invalid
     m.wideRowIndices = {}
     requestsIdx = -1
+    wrappedIdx = -1
     for i = 0 to m.rowContent.getChildCount() - 1
         kind = m.rowContent.getChild(i).rowKind
         if kind = "cw" then m.continueWatchingRowIndex = i
         if kind = "channels" then m.channelsRowIndex = i
         if kind = "wide" then m.wideRowIndices[str(i).Trim()] = true
         if kind = "requests" then requestsIdx = i
+        if kind = "wrapped" then wrappedIdx = i
     end for
     rowCount = m.rowContent.getChildCount()
     itemSizes = []
@@ -1500,6 +1631,10 @@ function rowSizes() as object
         else if m.continueWatchingRowIndex <> invalid and i = m.continueWatchingRowIndex
             ' Continue Watching: 440x248 image + title 28 + subtitle 20
             itemSizes.push([440, 330])
+            itemSpacings.push([40, 0])
+        else if i = wrappedIdx
+            ' Sashimi Wrapped: one wide tile.
+            itemSizes.push([900, 180])
             itemSpacings.push([40, 0])
         else if i = requestsIdx
             ' Posters with a second caption line (who asked / where it stands).
@@ -1733,6 +1868,12 @@ sub onRowItemSelected()
     item = row.getChild(itemIndex)
     if item = invalid then return
 
+    ' The Wrapped tile opens the story (MainScene).
+    if item.isWrapped = true
+        m.top.openWrapped = true
+        return
+    end if
+
     ' A Stations card tunes in: the programme is already running, so it goes
     ' straight to the player rather than to a detail screen for something you
     ' cannot choose to start from the beginning.
@@ -1854,6 +1995,7 @@ end function
 sub showOptionsDialog()
     m.optionsTarget = focusedContinueWatchingCard()
     m.optionsList = focusedListRow()
+    m.optionsWrapped = focusedWrappedTile()
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = "Home Options"
     if m.optionsTarget <> invalid and m.optionsTarget.title <> "" then dialog.title = m.optionsTarget.title
@@ -1862,6 +2004,10 @@ sub showOptionsDialog()
     if m.optionsList <> invalid
         dialog.title = m.optionsList.title
         buttons.unshift(OPEN_LIST_LABEL())
+    end if
+    if m.optionsWrapped <> invalid
+        dialog.title = m.optionsWrapped.title
+        buttons = Wrapped.optionsButtons()
     end if
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onOptionsButton")
@@ -1880,8 +2026,14 @@ sub onOptionsButton()
     m.optionsTarget = invalid
     listRow = m.optionsList
     m.optionsList = invalid
+    wrappedTile = m.optionsWrapped
+    m.optionsWrapped = invalid
     if label = OPEN_LIST_LABEL() and listRow <> invalid
         m.top.openList = { listId: listRow.listId }
+        return
+    end if
+    if label = Wrapped.HIDE_LABEL() and wrappedTile <> invalid
+        hideWrapped(wrappedTile.year)
         return
     end if
     if label = "Refresh"
@@ -1894,12 +2046,35 @@ sub onOptionsButton()
     ' yanking the remote away from pushed screens (detail felt frozen).
     if m.top.isInFocusChain()
         if m.startOnRows and m.rowList.visible
-            ' Default landing: first Continue Watching card (hero via Up)
+            ' Default landing: the Wrapped tile when it shows, else the first
+            ' Continue Watching card (hero via Up)
             collapseHero()
             m.rowList.setFocus(true)
         else
             m.rowList.setFocus(true)
         end if
+    end if
+end sub
+
+' The focused Wrapped tile ({ year, title }) when the rows are settled.
+function focusedWrappedTile() as dynamic
+    if m.chainBusy or not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
+    focused = m.rowList.rowItemFocused
+    if focused = invalid or focused.count() < 1 or m.rowContent = invalid then return invalid
+    row = m.rowContent.getChild(focused[0])
+    if row = invalid or row.rowKind <> "wrapped" then return invalid
+    tile = row.getChild(0)
+    if tile = invalid then return invalid
+    return { year: row.wrappedYear, title: tile.title }
+end function
+
+' Per device and per year (decision 2); Settings brings it back.
+sub hideWrapped(year as integer)
+    Registry.write(Wrapped.REGISTRY_SECTION, Wrapped.dismissKey(year), "true")
+    if removeWrappedRow() then relayoutRows()
+    if m.top.isInFocusChain() and m.rowList.visible and m.rowContent <> invalid and m.rowContent.getChildCount() > 0
+        m.rowList.jumpToRowItem = [0, 0]
+        m.rowList.setFocus(true)
     end if
 end sub
 
