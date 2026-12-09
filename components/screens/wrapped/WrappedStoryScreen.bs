@@ -211,13 +211,11 @@ sub applyPoster(card as object)
     m.posterMask.visible = true
     m.posterId = card.poster.id
     m.tileName.text = card.poster.name
-    if m.posterId <> ""
-        m.poster.uri = ImageUrl.primary(m.posterId, 400)
-    else
-        m.poster.uri = ""
-    end if
-    ' A uri that did not change keeps its old loadStatus without firing, so
-    ' read it now as well as on change.
+    ' Clear first: until the new uri starts loading, the Poster would keep
+    ' the previous card's bitmap and a "ready" status, so a show card
+    ' followed by a movie card flashed the show's poster.
+    m.poster.uri = ""
+    if m.posterId <> "" then m.poster.uri = ImageUrl.primary(m.posterId, 400)
     updateTile()
 end sub
 
