@@ -182,9 +182,11 @@
         <!-- Sashimi Wrapped's Home tile (intro purple). Sized in layoutWrapped;
              shown only for content.isWrapped, when everything above is hidden.
              Its ring is the same 9-patch as focusRing, but its own node:
-             focusRing lives in scaleGroup, which the tile hides. -->
+             focusRing lives in scaleGroup, which the tile hides. The fill is
+             a WHITE 9-patch: blendColor multiplies, so on card_r16's #1F1F1F
+             the purple came out near black. -->
         <Group id="wrappedCard" visible="false">
-            <Poster id="wrappedBg" uri="pkg:/images/card_r16.9.png" blendColor="#26215C"
+            <Poster id="wrappedBg" uri="pkg:/images/card_r16_white.9.png" blendColor="#26215C"
                     width="900" height="180" />
             <Label id="wrappedTitle" text="" color="#EEEDFE" width="804" maxLines="1"
                    ellipsizeOnBoundary="true" translation="[48, 40]">
