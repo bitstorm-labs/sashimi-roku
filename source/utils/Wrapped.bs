@@ -422,4 +422,62 @@ namespace Wrapped
         return fallback
     end function
 
+    ' ---- Story clock ----
+    ' Pure state so the screen's 0.1 s Timer only forwards dt.
+
+    const SECONDS_PER_CARD = 6.0
+
+    function storyStart(count as integer) as object
+        return { index: 0, count: count, elapsed: 0.0, paused: false, done: false }
+    end function
+
+    ' Float32 sums such as 5.9 + 0.1 can land a hair under 6.0, so compare with
+    ' a small slack or the card would hold for one extra tick.
+    function storyTick(s as object, dt as float) as object
+        if s.done or s.paused then return s
+        s.elapsed = s.elapsed + dt
+        if s.elapsed >= SECONDS_PER_CARD - 0.001
+            if s.index < s.count - 1
+                s.index = s.index + 1
+                s.elapsed = 0.0
+            else
+                ' The summary stays up until the viewer closes it.
+                s.elapsed = SECONDS_PER_CARD
+            end if
+        end if
+        return s
+    end function
+
+    function storyNext(s as object) as object
+        if s.done then return s
+        s.paused = false
+        if s.index < s.count - 1
+            s.index = s.index + 1
+            s.elapsed = 0.0
+        else
+            s.done = true
+        end if
+        return s
+    end function
+
+    ' On the first card, "previous" restarts it.
+    function storyPrev(s as object) as object
+        if s.done then return s
+        s.paused = false
+        if s.index > 0 then s.index = s.index - 1
+        s.elapsed = 0.0
+        return s
+    end function
+
+    function storyTogglePause(s as object) as object
+        if not s.done then s.paused = not s.paused
+        return s
+    end function
+
+    function barFill(s as object, i as integer) as float
+        if i < s.index then return 1.0
+        if i > s.index then return 0.0
+        return s.elapsed / SECONDS_PER_CARD
+    end function
+
 end namespace

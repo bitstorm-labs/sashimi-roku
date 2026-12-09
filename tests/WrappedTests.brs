@@ -21,6 +21,9 @@ sub main()
     testCardShowUnmatched(t)
     testCardMovieUnmatched(t)
     testCardMissingData(t)
+    testClockAdvance(t)
+    testClockEnds(t)
+    testClockPause(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -303,4 +306,38 @@ sub testCardMissingData(t as object)
     eq(t, "all keys present", c.poster = invalid and c.list.count() = 0 and c.stats.count() = 0 and c.hint = "" and c.lead = "", true)
     eq(t, "palette text", Wrapped_palette("time").text, "#E1F5EE")
     eq(t, "palette secondary", Wrapped_palette("movieOfYear").secondary, "#B5D4F4")
+end sub
+
+sub testClockAdvance(t as object)
+    s = Wrapped_storyStart(3)
+    eq(t, "start index", s.index, 0)
+    eq(t, "start count", s.count, 3)
+    Wrapped_storyTick(s, 5.9) : eq(t, "not yet", s.index, 0)
+    Wrapped_storyTick(s, 0.1) : eq(t, "advanced", s.index, 1) : eq(t, "reset", s.elapsed, 0.0)
+    eq(t, "bar before", Wrapped_barFill(s, 0), 1.0) : eq(t, "bar after", Wrapped_barFill(s, 2), 0.0)
+    Wrapped_storyTick(s, 3.0)
+    eq(t, "bar current", Wrapped_barFill(s, 1), 0.5)
+    Wrapped_storyPrev(s)
+    eq(t, "prev goes back", s.index, 0) : eq(t, "prev resets elapsed", s.elapsed, 0.0)
+end sub
+
+sub testClockEnds(t as object)
+    s = Wrapped_storyStart(3) : Wrapped_storyPrev(s)
+    eq(t, "prev on first stays", s.index, 0) : eq(t, "prev on first not done", s.done, false)
+    Wrapped_storyTick(s, 4.0) : Wrapped_storyPrev(s)
+    eq(t, "prev on first restarts", s.elapsed, 0.0)
+    Wrapped_storyNext(s) : Wrapped_storyNext(s) : eq(t, "on last", s.index, 2)
+    Wrapped_storyTick(s, 7.0) : eq(t, "last does not auto-close", s.done, false) : eq(t, "last stays", s.index, 2)
+    eq(t, "last bar full", Wrapped_barFill(s, 2), 1.0)
+    Wrapped_storyNext(s) : eq(t, "next on last closes", s.done, true) : eq(t, "index in range", s.index, 2)
+    Wrapped_storyTick(s, 1.0) : eq(t, "done ignores ticks", s.index, 2)
+end sub
+
+sub testClockPause(t as object)
+    s = Wrapped_storyStart(3) : Wrapped_storyTogglePause(s) : Wrapped_storyTick(s, 10.0)
+    eq(t, "paused holds", s.index, 0) : eq(t, "paused flag", s.paused, true)
+    Wrapped_storyTogglePause(s) : eq(t, "toggle resumes", s.paused, false)
+    Wrapped_storyTogglePause(s)
+    Wrapped_storyNext(s) : eq(t, "move resumes", s.paused, false) : eq(t, "moved", s.index, 1)
+    Wrapped_storyTogglePause(s) : Wrapped_storyPrev(s) : eq(t, "prev resumes", s.paused, false)
 end sub
