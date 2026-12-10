@@ -208,6 +208,10 @@ namespace Wrapped
         return "Your " + year.ToStr() + " Wrapped"
     end function
 
+    function ROW_TITLE() as string
+        return "Sashimi Wrapped"
+    end function
+
     function TILE_CAPTION() as string
         return "See your year on Sashimi"
     end function

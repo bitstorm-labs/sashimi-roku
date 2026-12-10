@@ -179,7 +179,8 @@
         >
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
         </Label>
-        <!-- Sashimi Wrapped's Home tile (intro purple). Sized in layoutWrapped;
+        <!-- Sashimi Wrapped's Home card (intro purple), drawn like a Continue
+             Watching card: a 440x248 tile, then title and caption under it.
              shown only for content.isWrapped, when everything above is hidden.
              Its ring is the same 9-patch as focusRing, but its own node:
              focusRing lives in scaleGroup, which the tile hides. The fill is
@@ -187,17 +188,25 @@
              the purple came out near black. -->
         <Group id="wrappedCard" visible="false">
             <Poster id="wrappedBg" uri="pkg:/images/card_r16_white.9.png" blendColor="#26215C"
-                    width="900" height="180" />
-            <Label id="wrappedTitle" text="" color="#EEEDFE" width="804" maxLines="1"
-                   ellipsizeOnBoundary="true" translation="[48, 40]">
-                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
+                    width="440" height="248" />
+            <Label id="wrappedYear" text="" color="#EEEDFE" width="440" horizAlign="center"
+                   translation="[0, 62]">
+                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="64" />
             </Label>
-            <Label id="wrappedCaption" text="" color="#AFA9EC" width="804" maxLines="1"
-                   ellipsizeOnBoundary="true" translation="[48, 104]">
+            <Label id="wrappedWord" text="Wrapped" color="#AFA9EC" width="440" horizAlign="center"
+                   translation="[0, 148]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
             <Poster id="wrappedRing" uri="pkg:/images/focus_ring_r16.9.png"
-                    width="900" height="180" opacity="0.0" />
+                    width="440" height="248" opacity="0.0" />
+            <Label id="wrappedTitle" text="" color="#FFFFFF" width="440" maxLines="1"
+                   ellipsizeOnBoundary="true" translation="[0, 260]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+            </Label>
+            <Label id="wrappedCaption" text="" color="#BFBFBF" width="440" maxLines="1"
+                   ellipsizeOnBoundary="true" translation="[0, 300]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
+            </Label>
         </Group>
     </children>
 </component>
