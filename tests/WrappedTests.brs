@@ -30,6 +30,10 @@ sub main()
     testClockEnds(t)
     testClockPause(t)
     testStoryLayout(t)
+    testPastYearsKept(t)
+    testRowYears(t)
+    testYearRequestPath(t)
+    testYearsAfterFetch(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -456,4 +460,61 @@ sub testCardGenreOnlyWithShow(t as object)
     eq(t, "show+genre headline", c.headline, "Drama")
     eq(t, "show+genre no poster", c.poster, invalid)
     eq(t, "show+genre no stats", c.stats.count(), 0)
+end sub
+
+' Plugin 0.5 lists the caller's earlier Wrapped years; older servers omit it.
+sub testPastYearsKept(t as object)
+    w = fullWire() : w.pastYears = [2025, 2024.0]
+    v = Wrapped_fromResponse(200, w)
+    eq(t, "pastYears kept", v.pastYears.count(), 2)
+    eq(t, "pastYears newest first", v.pastYears[0], 2025)
+    eq(t, "pastYears float -> int", v.pastYears[1], 2024)
+    eq(t, "pastYears missing -> []", Wrapped_fromResponse(200, fullWire()).pastYears.count(), 0)
+    eq(t, "pastYears null -> []", Wrapped_fromResponse(200, ParseJSON("{""year"":2026,""pastYears"":null}")).pastYears.count(), 0)
+    eq(t, "pastYears wire", Wrapped_fromResponse(200, ParseJSON("{""year"":2026,""pastYears"":[2025,2023]}")).pastYears.count(), 2)
+    eq(t, "pastYears junk skipped", Wrapped_fromResponse(200, { pastYears: ["x", 0, 2025] }).pastYears.count(), 1)
+    eq(t, "404 view pastYears", Wrapped_fromResponse(404, invalid).pastYears.count(), 0)
+end sub
+
+function ints(a as object) as string
+    parts = []
+    for each n in a
+        parts.push(n.ToStr())
+    end for
+    return parts.join(",")
+end function
+
+sub testRowYears(t as object)
+    eq(t, "row years", ints(Wrapped_rowYears(2026, [2025, 2024])), "2026,2025,2024")
+    eq(t, "row years none past", ints(Wrapped_rowYears(2026, [])), "2026")
+    eq(t, "row years invalid past", ints(Wrapped_rowYears(2026, invalid)), "2026")
+    eq(t, "row years no current", Wrapped_rowYears(0, [2025]).count(), 0)
+    eq(t, "row years dedupe", ints(Wrapped_rowYears(2026, [2026, 2025, 2025])), "2026,2025")
+end sub
+
+sub testYearRequestPath(t as object)
+    eq(t, "year path", Wrapped_yearRequestPath("", 2025), "/SashimiLists/Wrapped?year=2025")
+    eq(t, "year path tz", Wrapped_yearRequestPath("America/Denver", 2025), "/SashimiLists/Wrapped?year=2025&tz=America%2FDenver")
+end sub
+
+sub testYearsAfterFetch(t as object)
+    w = fullWire() : w.year = 2025
+    v25 = Wrapped_fromResponse(200, w)
+    want = Wrapped_yearKey("s|u1", 2025)
+    s = Wrapped_yearsAfterFetch({ key: "s|u1", year: 2025, view: v25 }, "s|u1", want, invalid)
+    eq(t, "year cached", Wrapped_yearEntryFor(s, "s|u1", 2025).year, 2025)
+    eq(t, "year other user", Wrapped_yearEntryFor(s, "s|u2", 2025), invalid)
+    eq(t, "year not fetched", Wrapped_yearEntryFor(s, "s|u1", 2024), invalid)
+    eq(t, "stale user dropped", Wrapped_yearsAfterFetch({ key: "s|u2", year: 2025, view: v25 }, "s|u1", want, s), invalid)
+    eq(t, "stale year dropped", Wrapped_yearsAfterFetch({ key: "s|u1", year: 2025, view: v25 }, "s|u1", Wrapped_yearKey("s|u1", 2024), s), invalid)
+    eq(t, "server answered another year", Wrapped_yearsAfterFetch({ key: "s|u1", year: 2024, view: v25 }, "s|u1", Wrapped_yearKey("s|u1", 2024), s), invalid)
+    eq(t, "failed year dropped", Wrapped_yearsAfterFetch({ key: "s|u1", year: 2025, view: Wrapped_fromResponse(500, invalid) }, "s|u1", want, s), invalid)
+    eq(t, "404 year dropped", Wrapped_yearsAfterFetch({ key: "s|u1", year: 2025, view: Wrapped_fromResponse(404, invalid) }, "s|u1", want, s), invalid)
+    w = fullWire() : w.year = 2024
+    s2 = Wrapped_yearsAfterFetch({ key: "s|u1", year: 2024, view: Wrapped_fromResponse(200, w) }, "s|u1", Wrapped_yearKey("s|u1", 2024), s)
+    eq(t, "second year added", Wrapped_yearEntryFor(s2, "s|u1", 2024).year, 2024)
+    eq(t, "first year kept", Wrapped_yearEntryFor(s2, "s|u1", 2025).year, 2025)
+    s3 = Wrapped_yearsAfterFetch({ key: "s|u2", year: 2024, view: Wrapped_fromResponse(200, w) }, "s|u2", Wrapped_yearKey("s|u2", 2024), s2)
+    eq(t, "new user starts fresh", Wrapped_yearEntryFor(s3, "s|u2", 2025), invalid)
+    eq(t, "year key", Wrapped_yearKey("s|u1", 2025), "s|u1#2025")
 end sub

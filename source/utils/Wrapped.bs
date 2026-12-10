@@ -59,6 +59,14 @@ namespace Wrapped
             v.biggestDay = { date: toStr(d.date), seconds: toInt(d.seconds, 0) }
         end if
         v.longestStreakDays = toInt(data.longestStreakDays, 0)
+        ' Plugin 0.5+: the caller's earlier years with a Wrapped, newest first.
+        ' Older servers omit it.
+        if type(data.pastYears) = "roArray"
+            for each y in data.pastYears
+                n = toInt(y, 0)
+                if n > 0 then v.pastYears.push(n)
+            end for
+        end if
         return v
     end function
 
@@ -82,6 +90,7 @@ namespace Wrapped
             peakHour: -1
             biggestDay: invalid
             longestStreakDays: 0
+            pastYears: []
         }
     end function
 
@@ -141,6 +150,14 @@ namespace Wrapped
         return PATH + "?tz=" + enc
     end function
 
+    ' A past year's story (plugin 0.5+, only while this season's window is open).
+    function yearRequestPath(tz as string, year as integer) as string
+        ' Not "path": names are case-blind, so that would read the PATH const.
+        url = PATH + "?year=" + year.ToStr()
+        if tz = "" then return url
+        return url + "&tz=" + tz.replace("/", "%2F").replace("+", "%2B")
+    end function
+
     function cacheKey(serverUrl as string, userId as string) as string
         return serverUrl + "|" + userId
     end function
@@ -180,6 +197,56 @@ namespace Wrapped
             return { key: currentKey, fetchedAt: previous.fetchedAt, failedAt: now, view: previous.view }
         end if
         return { key: currentKey, fetchedAt: now, failedAt: now, view: view }
+    end function
+
+    ' ---- Earlier years (owner, 2026-12-10: "every year showed up there").
+
+    ' The Home row's cards, one per year: the current year first, then the
+    ' server's pastYears in its order, each once. 0 for no current year = none.
+    function rowYears(year as integer, pastYears as dynamic) as object
+        out = []
+        if year <= 0 then return out
+        out.push(year)
+        if type(pastYears) <> "roArray" then return out
+        for each y in pastYears
+            n = toInt(y, 0)
+            seen = false
+            for each o in out
+                if o = n then seen = true
+            end for
+            if n > 0 and not seen then out.push(n)
+        end for
+        return out
+    end function
+
+    ' What a past-year fetch is filed under: this server+user and that year.
+    function yearKey(key as string, year as integer) as string
+        return key + "#" + year.ToStr()
+    end function
+
+    ' The past-year views Home keeps in m.global.wrappedYears after a task
+    ' answer { key, year, view }: { key, views: { "<year>": view } }, or invalid
+    ' to write nothing. Dropped: an answer for another server or user, one for
+    ' a year other than the one last asked for (wantedYearKey), and anything
+    ' that is not a showable Wrapped of exactly that year.
+    function yearsAfterFetch(response as dynamic, currentKey as string, wantedYearKey as string, store as dynamic) as dynamic
+        if not isAA(response) then return invalid
+        if toStr(response.key) <> currentKey then return invalid
+        year = toInt(response.year, 0)
+        if year <= 0 or yearKey(currentKey, year) <> wantedYearKey then return invalid
+        view = response.view
+        if not isAA(view) or view.failed or view.year <> year or not showsEntry(view) then return invalid
+        views = {}
+        if isAA(store) and toStr(store.key) = currentKey and isAA(store.views) then views = store.views
+        views[year.ToStr()] = view
+        return { key: currentKey, views: views }
+    end function
+
+    function yearEntryFor(store as dynamic, key as string, year as integer) as dynamic
+        if not isAA(store) or toStr(store.key) <> key or not isAA(store.views) then return invalid
+        view = store.views[year.ToStr()]
+        if isAA(view) and showsEntry(view) then return view
+        return invalid
     end function
 
     ' Wrapped leads Home's rows when present.

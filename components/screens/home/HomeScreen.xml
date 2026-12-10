@@ -9,6 +9,9 @@
         <field id="openList" type="assocarray" alwaysNotify="true" />
         <!-- The Sashimi Wrapped tile was chosen: MainScene opens the story. -->
         <field id="openWrapped" type="boolean" alwaysNotify="true" />
+        <!-- A past year's Wrapped card was chosen and its story is in
+             m.global.wrappedYears: MainScene opens that year. -->
+        <field id="openWrappedYear" type="integer" alwaysNotify="true" />
         <!-- Called by MainScene under memory pressure; no-op while on screen. -->
         <function name="releaseArtwork" />
     </interface>
@@ -97,6 +100,10 @@
         <!-- Sashimi Wrapped fetches on its own task, alongside the main chain
              (a shared task's request field coalesces same-tick writes). -->
         <JellyfinApi id="wrappedTask" />
+        <!-- Past years (OK on an earlier year's card) on their own instance, so
+             a Home refresh writing wrappedTask's request in the same tick can
+             never swallow the viewer's pick. -->
+        <JellyfinApi id="wrappedYearTask" />
         <!-- Fires one tick after nil-ing the RowList content so recycled item
              components are actually discarded before the new content lands —
              otherwise a reload-on-return reuses a portrait cell for a landscape
