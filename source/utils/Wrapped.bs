@@ -209,7 +209,7 @@ namespace Wrapped
     end function
 
     function ROW_TITLE() as string
-        return "Sashimi Wrapped"
+        return "Wrapped"
     end function
 
     function TILE_CAPTION() as string
