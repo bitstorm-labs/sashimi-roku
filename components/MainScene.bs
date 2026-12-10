@@ -49,6 +49,9 @@ sub init()
     ' Sashimi Wrapped: { key, fetchedAt, view }, written only by Home (one
     ' fetch per server+user per 30 minutes). Read through Wrapped.entryFor.
     m.global.addField("wrapped", "assocarray", false)
+    ' Earlier years' stories, fetched when their Home card is chosen:
+    ' { key, views: { "<year>": view } }. Read through Wrapped.yearEntryFor.
+    m.global.addField("wrappedYears", "assocarray", false)
     ' The active server's Policy.IsAdministrator. Gates every SashimiTV
     ' channel-management entry point and the side menu's Dashboard. Added
     ' before the Sidebar exists, so its init can observe it.
@@ -851,6 +854,7 @@ function getOrCreateRootScreen(choice as object) as object
         screen.observeFieldScoped("playItem", "onPlayItem")
         screen.observeFieldScoped("openList", "onOpenList")
         screen.observeFieldScoped("openWrapped", "onOpenWrapped")
+        screen.observeFieldScoped("openWrappedYear", "onOpenWrappedYear")
     else if kind = "lists"
         screen = createObject("roSGNode", "ListsScreen")
         screen.observeFieldScoped("openList", "onOpenList")
@@ -1041,8 +1045,18 @@ sub onOpenWrapped()
     showWrappedStory()
 end sub
 
+'' An earlier year's story, from its card on Home's Wrapped row.
+sub onOpenWrappedYear(event as object)
+    year = event.getData()
+    view = Wrapped.yearEntryFor(m.global.wrappedYears, Wrapped.cacheKey(m.global.serverUrl, m.global.userId), year)
+    pushWrappedStory(view)
+end sub
+
 sub showWrappedStory()
-    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    pushWrappedStory(Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId)))
+end sub
+
+sub pushWrappedStory(view as dynamic)
     if view = invalid then return
     screen = createObject("roSGNode", "WrappedStoryScreen")
     if screen = invalid then return

@@ -7,8 +7,11 @@ import "pkg:/source/utils/Wrapped.bs"
 namespace WrappedApi
 
     ' tz: an IANA name from Wrapped.ianaZone, or "" to let the server's zone apply.
-    function fetch(tz as string) as object
-        r = Http.send("GET", Wrapped.requestPath(tz))
+    ' year: 0 for the current Wrapped, or one of its pastYears.
+    function fetch(tz as string, year = 0 as integer) as object
+        url = Wrapped.requestPath(tz)
+        if year > 0 then url = Wrapped.yearRequestPath(tz, year)
+        r = Http.send("GET", url)
         return Wrapped.fromResponse(r.code, r.data)
     end function
 

@@ -2239,12 +2239,14 @@ sub doLists(request as object)
     m.top.response = resp
 end sub
 
-' The key comes back untouched so Home can drop an answer meant for another
-' server or user.
+' The key and year come back untouched so Home can drop an answer meant for
+' another server, user or year. year 0 (or absent) is the current Wrapped.
 sub doWrapped(request as object)
     tz = ""
     if request.tz <> invalid then tz = request.tz
-    m.top.response = { action: "wrapped", key: request.key, view: WrappedApi.fetch(tz) }
+    year = 0
+    if request.year <> invalid then year = request.year
+    m.top.response = { action: "wrapped", key: request.key, year: year, view: WrappedApi.fetch(tz, year) }
 end sub
 
 function isOkStatus(code as integer) as boolean

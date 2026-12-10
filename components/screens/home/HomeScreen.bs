@@ -70,6 +70,12 @@ sub init()
     m.wrappedTask.control = "RUN"
     m.wrappedKey = ""
     m.wrappedPending = ""
+    ' An earlier year's card: m.wrappedYearWanted is Wrapped.yearKey of the
+    ' last one chosen ("" when none is out); any other answer is dropped.
+    m.wrappedYearTask = m.top.findNode("wrappedYearTask")
+    m.wrappedYearTask.observeFieldScoped("response", "onWrappedYearResponse")
+    m.wrappedYearTask.control = "RUN"
+    m.wrappedYearWanted = ""
 
     ' Hero banner
     m.heroBanner = m.top.findNode("heroBanner")
@@ -318,9 +324,13 @@ sub onWrappedResponse()
     ' leave the rows, and the viewer's place in them, alone.
     idx = wrappedRowIndex()
     onScreen = 0
-    if idx >= 0 then onScreen = m.rowContent.getChild(idx).wrappedYear
+    onScreenYears = ""
+    if idx >= 0
+        onScreen = m.rowContent.getChild(idx).wrappedYear
+        onScreenYears = m.rowContent.getChild(idx).wrappedYears
+    end if
     wanted = wrappedTileYear()
-    if wanted = onScreen then return
+    if wanted = onScreen and yearsSignature(wrappedRowYears()) = onScreenYears then return
     ' The tile row goes in (or out) at the top, above the focused row: move
     ' focus with it so the viewer stays on the row they were reading.
     focused = invalid
@@ -339,6 +349,9 @@ sub onWrappedResponse()
         else if row > idx
             row = row - 1
         end if
+    else if row = idx and col >= wrappedRowYears().count()
+        ' Fewer past years than before: stay on the row, on its last card.
+        col = wrappedRowYears().count() - 1
     end if
     if row <> focused[0] or col <> focused[1] then m.rowList.jumpToRowItem = [row, col]
 end sub
@@ -354,20 +367,77 @@ function wrappedTileYear() as integer
     return view.year
 end function
 
-' The tile's one-card row, pinned first (applyRowOrder), for wrappedTileYear.
+' The row's years: this year's first, then each earlier one the server lists
+' (pastYears, plugin 0.5+). Empty when this year's tile doesn't show, so
+' hiding this year (or the window closing) takes the whole row with it.
+function wrappedRowYears() as object
+    year = wrappedTileYear()
+    if year = 0 then return []
+    view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
+    return Wrapped.rowYears(year, view.pastYears)
+end function
+
+function yearsSignature(years as object) as string
+    parts = []
+    for each y in years
+        parts.push(y.ToStr())
+    end for
+    return parts.join(",")
+end function
+
+' The Wrapped row, pinned first (applyRowOrder): one card per year, each the
+' current year's card for its own year. The row's wrappedYear stays this
+' year's, which is what "Hide Wrapped" dismisses from any card.
 sub placeWrappedRow()
     removeWrappedRow()
     if m.rowContent = invalid then return
-    year = wrappedTileYear()
-    if year = 0 then return
+    years = wrappedRowYears()
+    if years.count() = 0 then return
     row = CreateObject("roSGNode", "ContentNode")
     ' Just another Home row, drawn like Continue Watching (owner, 2026-12-10).
     row.title = Wrapped.ROW_TITLE()
-    row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: year })
-    child = row.createChild("ContentNode")
-    child.title = Wrapped.tileTitle(year)
-    child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION(), wrappedYear: year })
+    row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: years[0], wrappedYears: yearsSignature(years) })
+    for each year in years
+        child = row.createChild("ContentNode")
+        child.title = Wrapped.tileTitle(year)
+        child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION(), wrappedYear: year })
+    end for
     m.rowContent.insertChild(row, 0)
+end sub
+
+' OK on an earlier year's card: its story from m.global.wrappedYears, or
+' fetched first. A failed or empty answer opens nothing, like this year's.
+sub openPastWrapped(year as integer)
+    key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
+    if Wrapped.yearEntryFor(m.global.wrappedYears, key, year) <> invalid
+        m.wrappedYearWanted = ""
+        m.top.openWrappedYear = year
+        return
+    end if
+    wanted = Wrapped.yearKey(key, year)
+    if m.wrappedYearWanted = wanted then return
+    m.wrappedYearWanted = wanted
+    m.wrappedYearTask.request = {
+        action: "wrapped"
+        key: key
+        year: year
+        tz: Wrapped.ianaZone(CreateObject("roDeviceInfo").GetTimeZone())
+        server: { url: m.global.serverUrl, token: m.global.authToken, userId: m.global.userId }
+    }
+end sub
+
+sub onWrappedYearResponse()
+    r = m.wrappedYearTask.response
+    if r = invalid or r.action <> "wrapped" then return
+    wanted = m.wrappedYearWanted
+    key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
+    if r.key <> invalid and r.year <> invalid and Wrapped.yearKey(r.key, r.year) = wanted then m.wrappedYearWanted = ""
+    store = Wrapped.yearsAfterFetch(r, key, wanted, m.global.wrappedYears)
+    if store = invalid then return
+    m.global.wrappedYears = store
+    ' Only while the viewer is still on Home: a slow answer never pops the
+    ' story over whatever they moved on to.
+    if m.top.isInFocusChain() then m.top.openWrappedYear = r.year
 end sub
 
 ' Returns whether a row was there.
@@ -1871,7 +1941,11 @@ sub onRowItemSelected()
 
     ' The Wrapped tile opens the story (MainScene).
     if item.isWrapped = true
-        m.top.openWrapped = true
+        if item.wrappedYear = row.wrappedYear
+            m.top.openWrapped = true
+        else
+            openPastWrapped(item.wrappedYear)
+        end if
         return
     end if
 
