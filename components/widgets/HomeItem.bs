@@ -38,6 +38,8 @@ sub init()
     m.wrappedBg = m.top.findNode("wrappedBg")
     m.wrappedTitle = m.top.findNode("wrappedTitle")
     m.wrappedCaption = m.top.findNode("wrappedCaption")
+    m.wrappedYear = m.top.findNode("wrappedYear")
+    m.wrappedWord = m.top.findNode("wrappedWord")
     m.wrappedRing = m.top.findNode("wrappedRing")
     m.isWrapped = false
     m.isChannel = false
@@ -68,15 +70,20 @@ end sub
 ' The Wrapped tile fills its cell; the ring sits at the card's exact bounds,
 ' like focusRing, so the cell never clips it.
 sub layoutWrapped()
+    ' A Continue Watching card: 16:9 tile, title and caption under it.
     w = m.itemWidth
-    h = m.top.height
-    if h <= 0 then h = 180
+    if w <= 0 then w = 440
+    h = int(w * 9 / 16)
     m.wrappedBg.width = w
     m.wrappedBg.height = h
     m.wrappedRing.width = w
     m.wrappedRing.height = h
-    m.wrappedTitle.width = w - 96
-    m.wrappedCaption.width = w - 96
+    m.wrappedYear.width = w
+    m.wrappedWord.width = w
+    m.wrappedTitle.width = w
+    m.wrappedCaption.width = w
+    m.wrappedTitle.translation = [0, h + 12]
+    m.wrappedCaption.translation = [0, h + 52]
 end sub
 
 ' Lay out poster, mask, focus ring, badges and labels for the current width +
@@ -451,6 +458,9 @@ sub showWrappedCard(content as object)
     caption = ""
     if content.doesExist("captionLine") and content.captionLine <> invalid then caption = content.captionLine
     m.wrappedCaption.text = caption
+    year = ""
+    if content.doesExist("wrappedYear") and content.wrappedYear <> invalid then year = content.wrappedYear.ToStr()
+    m.wrappedYear.text = year
     m.wrappedCard.visible = true
     if m.top.itemHasFocus
         applyFocusVisuals(m.top.focusPercent)

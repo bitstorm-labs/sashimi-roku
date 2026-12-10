@@ -361,11 +361,12 @@ sub placeWrappedRow()
     year = wrappedTileYear()
     if year = 0 then return
     row = CreateObject("roSGNode", "ContentNode")
-    row.title = ""
+    ' Just another Home row, drawn like Continue Watching (owner, 2026-12-10).
+    row.title = Wrapped.ROW_TITLE()
     row.addFields({ rowKey: "wrapped", rowKind: "wrapped", wrappedYear: year })
     child = row.createChild("ContentNode")
     child.title = Wrapped.tileTitle(year)
-    child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION() })
+    child.addFields({ isWrapped: true, captionLine: Wrapped.TILE_CAPTION(), wrappedYear: year })
     m.rowContent.insertChild(row, 0)
 end sub
 
@@ -1633,8 +1634,8 @@ function rowSizes() as object
             itemSizes.push([440, 330])
             itemSpacings.push([40, 0])
         else if i = wrappedIdx
-            ' Sashimi Wrapped: one wide tile.
-            itemSizes.push([900, 180])
+            ' Sashimi Wrapped: one card, Continue Watching's size.
+            itemSizes.push([440, 330])
             itemSpacings.push([40, 0])
         else if i = requestsIdx
             ' Posters with a second caption line (who asked / where it stands).
