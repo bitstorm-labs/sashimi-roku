@@ -28,6 +28,7 @@ const suites = {
     'PlexApiTests.brs': ['out/components/tasks/PlexApi.brs'],
     'PlexPlaybackTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/PlexPlayback.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
+    'StreamLineTests.brs': ['out/source/utils/StreamLine.brs'],
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
     'RemoteControlTests.brs': ['out/source/utils/RemoteControl.brs'],
     'WatchStateTests.brs': ['out/source/utils/WatchState.brs'],
