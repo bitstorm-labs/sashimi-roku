@@ -1199,14 +1199,14 @@ function channelCardArtwork(item as object) as string
     itemId = ""
     if item.Id <> invalid then itemId = item.Id
     hasSeriesBackdrop = (item.ParentBackdropItemId <> invalid) and (item.ParentBackdropImageTags <> invalid)
-    if hasSeriesBackdrop then return ImageUrl.backdrop(item.ParentBackdropItemId, 880, ImageUrl.parentBackdropTag(item))
+    if hasSeriesBackdrop then return ImageUrl.backdrop(item.ParentBackdropItemId, 480, ImageUrl.parentBackdropTag(item))
     if itemId <> "" and item.BackdropImageTags <> invalid and item.BackdropImageTags.count() > 0
-        return ImageUrl.backdrop(itemId, 880, ImageUrl.backdropTag(item))
+        return ImageUrl.backdrop(itemId, 480, ImageUrl.backdropTag(item))
     end if
     if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-        return ImageUrl.primary(itemId, 880, ImageUrl.primaryTag(item))
+        return ImageUrl.primary(itemId, 480, ImageUrl.primaryTag(item))
     end if
-    if item.SeriesId <> invalid and item.SeriesId <> "" then return ImageUrl.primary(item.SeriesId, 880, ImageUrl.seriesPrimaryTag(item))
+    if item.SeriesId <> invalid and item.SeriesId <> "" then return ImageUrl.primary(item.SeriesId, 480, ImageUrl.seriesPrimaryTag(item))
     return ""
 end function
 
@@ -1246,7 +1246,7 @@ sub addContinueWatchingRow(items as object)
         if isYouTubeItem
             ' YouTube: use episode primary image (thumbnail)
             if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-                child.HDPosterUrl = ImageUrl.primary(itemId, 880, ImageUrl.primaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(itemId, 480, ImageUrl.primaryTag(item))
             end if
             ' Title: channel name; subtitle: "{date} - {video title}" (tvOS)
             channelName = ""
@@ -1281,11 +1281,11 @@ sub addContinueWatchingRow(items as object)
             ' YouTube channels), leaving the card blank.
             hasSeriesBackdrop = (item.ParentBackdropItemId <> invalid) and (item.ParentBackdropImageTags <> invalid)
             if hasSeriesBackdrop
-                child.HDPosterUrl = ImageUrl.backdrop(item.ParentBackdropItemId, 880, ImageUrl.parentBackdropTag(item))
+                child.HDPosterUrl = ImageUrl.backdrop(item.ParentBackdropItemId, 480, ImageUrl.parentBackdropTag(item))
             else if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-                child.HDPosterUrl = ImageUrl.primary(itemId, 880, ImageUrl.primaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(itemId, 480, ImageUrl.primaryTag(item))
             else if item.SeriesId <> invalid and item.SeriesId <> ""
-                child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 880, ImageUrl.seriesPrimaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 480, ImageUrl.seriesPrimaryTag(item))
             end if
 
             ' Subtitle: "S1:E5 - Episode Name"
@@ -1309,9 +1309,9 @@ sub addContinueWatchingRow(items as object)
 
             ' Use item backdrop
             if itemId <> "" and item.BackdropImageTags <> invalid and item.BackdropImageTags.count() > 0
-                child.HDPosterUrl = ImageUrl.backdrop(itemId, 880, ImageUrl.backdropTag(item))
+                child.HDPosterUrl = ImageUrl.backdrop(itemId, 480, ImageUrl.backdropTag(item))
             else if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-                child.HDPosterUrl = ImageUrl.primary(itemId, 880, ImageUrl.primaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(itemId, 480, ImageUrl.primaryTag(item))
             end if
 
             ' Subtitle: year
@@ -1404,7 +1404,7 @@ sub addRow(title as string, items as object, isYouTube = false as boolean, badge
             child.addFields({ isCircular: false })
             child.isCircular = true
             if item.SeriesId <> invalid and item.SeriesId <> ""
-                child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 400, ImageUrl.seriesPrimaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 220, ImageUrl.seriesPrimaryTag(item))
                 if item.SeriesName <> invalid
                     ' Clean YouTube channel names: strip " - Videos", " - Shorts", etc.
                     channelName = item.SeriesName
@@ -1415,13 +1415,13 @@ sub addRow(title as string, items as object, isYouTube = false as boolean, badge
                     child.title = channelName
                 end if
             else if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-                child.HDPosterUrl = ImageUrl.primary(itemId, 400, ImageUrl.primaryTag(item))
+                child.HDPosterUrl = ImageUrl.primary(itemId, 220, ImageUrl.primaryTag(item))
             end if
         else if item.SeriesId <> invalid and item.SeriesId <> ""
             ' TV show episode: always use series poster
-            child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 440, ImageUrl.seriesPrimaryTag(item))
+            child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 240, ImageUrl.seriesPrimaryTag(item))
         else if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-            child.HDPosterUrl = ImageUrl.primary(itemId, 440, ImageUrl.primaryTag(item))
+            child.HDPosterUrl = ImageUrl.primary(itemId, 240, ImageUrl.primaryTag(item))
         end if
 
         ' Store item data (+ forceYouTubeStyle flag for the detail screen)
@@ -1842,12 +1842,12 @@ function buildListRow(data as object) as dynamic
         if card.isSeries
             tag = ""
             if item.ImageTags.Primary <> invalid then tag = item.ImageTags.Primary
-            child.HDPosterUrl = ImageUrl.primary(item.Id, 440, tag)
+            child.HDPosterUrl = ImageUrl.primary(item.Id, 240, tag)
         else if item.SeriesId <> invalid and item.SeriesId <> ""
             if item.SeriesName <> invalid then child.title = item.SeriesName
-            child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 440, ImageUrl.seriesPrimaryTag(item))
+            child.HDPosterUrl = ImageUrl.primary(item.SeriesId, 240, ImageUrl.seriesPrimaryTag(item))
         else if item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-            child.HDPosterUrl = ImageUrl.primary(item.Id, 440, ImageUrl.primaryTag(item))
+            child.HDPosterUrl = ImageUrl.primary(item.Id, 240, ImageUrl.primaryTag(item))
         end if
         child.description = ""
         newLabel = ""

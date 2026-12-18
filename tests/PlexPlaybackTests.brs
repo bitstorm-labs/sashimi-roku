@@ -15,6 +15,7 @@ sub main()
     testSegmentsWhole(t)
     testProfileExtra(t)
     testParamCase(t)
+    testTrackPut(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -325,4 +326,25 @@ sub testParamCase(t as object)
     eq(t, "decision subtitle", qs.Instr("subtitleStreamID=7") >= 0, true)
     eq(t, "decision audio", qs.Instr("audioStreamID=8") >= 0, true)
     eq(t, "decision directPlay", qs.Instr("directPlay=0") >= 0, true)
+end sub
+
+' Plex plays the part's SELECTED tracks, so a pick is written to the part --
+' which is the viewer's saved choice on every Plex client. Only a real change
+' is written; "subtitles off" never is (the Roku only shows burned subtitles,
+' which the decision controls), so a plain play no longer wipes a saved forced
+' subtitle (2026-12-18 review).
+sub testTrackPut(t as object)
+    md = { Media: [{ Part: [{ id: 9, Stream: [
+        { id: 2, streamType: 2, selected: true }
+        { id: 3, streamType: 2 }
+        { id: 5, streamType: 3, selected: true, forced: true }
+        { id: 6, streamType: 3 }
+    ] }] }] }
+    eq(t, "off: nothing written", PlexPlayback_trackPut(md, -1, -1).Count(), 0)
+    eq(t, "same picks: nothing", PlexPlayback_trackPut(md, 2, 5).Count(), 0)
+    p = PlexPlayback_trackPut(md, 3, 6)
+    eq(t, "audio change", p.audioStreamID, "3")
+    eq(t, "subtitle change", p.subtitleStreamID, "6")
+    eq(t, "subtitle off keeps saved", PlexPlayback_trackPut(md, 2, -1).DoesExist("subtitleStreamID"), false)
+    eq(t, "no part", PlexPlayback_trackPut({}, 3, 6).audioStreamID, "3")
 end sub

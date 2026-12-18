@@ -75,8 +75,11 @@ sub processRequest()
         m.top.response = PlexApi.handle(request)
         return
     end if
-    ' A Jellyfin sign-in under an active Plex server goes out without the
-    ' Plex token (no-op on Jellyfin).
+    ' A sign-in goes to the typed address with no token: the active session's
+    ' token (Plex or Jellyfin) belongs to another server. The handlers below
+    ' never write m.global.serverUrl either: that moved the whole app (the side
+    ' menu reloaded) to an address nobody had signed in to, with the active
+    ' token. completeLogin sets it once the sign-in succeeds.
     signIn = ServerKind.signInServer(action, activeKind, request.serverUrl)
     if signIn <> invalid then m.httpServer = signIn
 
@@ -383,7 +386,6 @@ sub doAuthenticate(request as object)
         print "[API] Authenticating"
     #end if
 
-    m.global.serverUrl = serverUrl
 
     url = Http.apiUrl("/Users/AuthenticateByName")
     body = { Username: username, Pw: password }
@@ -474,9 +476,10 @@ end function
 ' off the TV and approves from a device that does have a keyboard, so nothing
 ' secret is ever typed here.
 '
-' All four calls take serverUrl in the request and set m.global.serverUrl from
-' it, the same way doAuthenticate does — sign-in happens before there is a
-' session, so Http.apiUrl() has nothing else to build on.
+' All four calls take serverUrl in the request; processRequest turns it into
+' the token-less per-request server (ServerKind.signInServer), the same as for
+' doAuthenticate, so Http.apiUrl() builds on the typed address without ever
+' touching the active session.
 
 ' Whether this server offers Quick Connect at all. The endpoint answers with a
 ' bare `true`/`false`, hence getText rather than getJson. A server too old to
@@ -484,7 +487,6 @@ end function
 ' Never an error response — "cannot" and "will not" are the same answer to the
 ' only question the screen is asking.
 sub doQuickConnectEnabled(request as object)
-    m.global.serverUrl = request.serverUrl
     ' Sign-in budget: this sits in the screen's serialized queue straight after
     ' the address probe, so a stalled answer would hold up a Connect press.
     body = Http.getText(Http.apiUrl("/QuickConnect/Enabled"), invalid, SignInError.TIMEOUT_MS)
@@ -506,7 +508,6 @@ end sub
 ' out as the same device — both use Http.authHeader(), which is where
 ' m.global.deviceId lives, so this holds as long as neither bypasses it.
 sub doQuickConnectInitiate(request as object)
-    m.global.serverUrl = request.serverUrl
     url = Http.apiUrl("/QuickConnect/Initiate")
 
     meta = {}
@@ -547,7 +548,6 @@ end sub
 ' so the screen can ride out a blip instead of throwing away a code the user is
 ' halfway through typing.
 sub doQuickConnectPoll(request as object)
-    m.global.serverUrl = request.serverUrl
     url = Http.apiUrl("/QuickConnect/Connect?secret=" + Http.escape(request.secret))
     meta = {}
     result = Http.getJson(url, meta)
@@ -581,7 +581,6 @@ end sub
 ' AuthenticateByName, so it lands in the same response shape.
 sub doAuthenticateWithQuickConnect(request as object)
     serverUrl = request.serverUrl
-    m.global.serverUrl = serverUrl
 
     #if DEBUG
         print "[API] Authenticating with Quick Connect"
@@ -814,8 +813,13 @@ sub doGetChannelNowPlaying(request as object)
         result.BreakUntil = 0
         if result.IsBreak <> invalid and result.IsBreak = true then result.BreakUntil = isoToEpoch(valueOr(result.StartUtc, ""))
     end if
+    ' A timeout or server error is not "off air": success false, so the player
+    ' retries instead of leaving the channel over one dropped request.
+    code = 0
+    if meta.statusCode <> invalid then code = meta.statusCode
+    answered = offAir or (result <> invalid and code >= 200 and code < 300)
     m.top.response = {
-        success: true,
+        success: answered,
         action: "getChannelNowPlaying",
         channelId: request.channelId,
         offAir: offAir,
@@ -1593,7 +1597,9 @@ sub doGetSeasons(request as object)
     if result <> invalid and result.Items <> invalid
         m.top.response = { success: true, action: "getSeasons", items: result.Items, seriesId: seriesId, context: request.context }
     else
-        m.top.response = { success: true, action: "getSeasons", items: [], seriesId: seriesId, context: request.context }
+        ' A failed read, not "no seasons": the screen says so instead of
+        ' drawing an empty show.
+        m.top.response = { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: "Couldn't load the seasons. Go back and try again." }
     end if
 end sub
 
@@ -1613,7 +1619,7 @@ sub doGetEpisodes(request as object)
     if result <> invalid and result.Items <> invalid
         m.top.response = { success: true, action: "getEpisodes", items: result.Items, seriesId: seriesId, seasonId: seasonId, context: request.context }
     else
-        m.top.response = { success: true, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context }
+        m.top.response = { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: "Couldn't load the episodes. Go back and try again." }
     end if
 end sub
 

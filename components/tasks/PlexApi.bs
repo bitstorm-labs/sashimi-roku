@@ -18,6 +18,7 @@ namespace PlexApi
     ' "Could not reach your server." well inside cert 3.2's 15 s.
     const PROBE_TIMEOUT_MS = 3000
     const RESOLVE_BUDGET_MS = 6000
+    const SECTIONS_TTL_S = 60
 
     function handle(request as object) as object
         action = request.action
@@ -126,7 +127,7 @@ namespace PlexApi
     ' budget ("" when none does). All are asked at once: tried one after
     ' another, a private address that cannot answer away from home and a
     ' stale public one used up the budget before the live one was tried
-    ' (1.9.0: "Prime could not be reached" on a Roku on another network).
+    ' (1.9.0: "<server> could not be reached" on a Roku on another network).
     ' The caller sends the raw connections list.
     function tvResolve(request as object) as object
         machineId = ""
@@ -191,13 +192,24 @@ namespace PlexApi
 
     ' Movie and show sections as raw Plex Directory entries (key, type,
     ' title, Location), or invalid when the server did not answer.
+    ' Kept for SECTIONS_TTL_S per server: one Home load asks for the latest
+    ' titles and the hero of every library, and each of those needs the
+    ' sections, so without it the same list was fetched 2 + 2N times.
     function sections(meta = invalid as dynamic) as dynamic
+        now = CreateObject("roDateTime").AsSeconds()
+        base = PlexHttp.baseUrl()
+        cached = m.plexSections
+        if cached <> invalid and cached.base = base and now - cached.at < SECTIONS_TTL_S
+            if meta <> invalid then meta.statusCode = 200
+            return cached.list
+        end if
         c = PlexHttp.getJson("/library/sections", invalid, meta)
         if c = invalid then return invalid
         out = []
         for each d in PlexMap.list(c.Directory)
             if type(d) = "roAssociativeArray" and (PlexMap.txt(d.type) = "movie" or PlexMap.txt(d.type) = "show") then out.Push(d)
         end for
+        m.plexSections = { base: base, at: now, list: out }
         return out
     end function
 
@@ -283,11 +295,19 @@ namespace PlexApi
         limit = opt(request, "limit", 50)
         seriesId = opt(request, "seriesId", "")
         out = []
+        ' One show's next episode (a series' Play button, a series deep link):
+        ' the show's own answer. Filtering the server-wide On Deck at limit 1
+        ' found nothing for any show that wasn't first on it, so Play fell back
+        ' to the first unwatched episode and a deep link to S1E1.
+        if seriesId <> ""
+            ep = seriesNext(PlexMap.txt(seriesId))
+            if ep <> invalid then out.Push(ep)
+            return { success: true, action: "getNextUp", items: out, context: request.context }
+        end if
         c = PlexHttp.getJson("/library/onDeck", sizeQuery(limit))
         if c <> invalid
             for each it in PlexMap.items(c).Items
                 if it.Type <> "Episode" or it.UserData.PlaybackPositionTicks > 0 then continue for
-                if seriesId <> "" and it.SeriesId <> seriesId then continue for
                 if out.Count() < limit then out.Push(it)
             end for
         end if
@@ -446,7 +466,7 @@ namespace PlexApi
     function plexDoGetSeasons(request as object) as object
         seriesId = request.seriesId
         found = itemsAt("/library/metadata/" + PlexMap.txt(seriesId) + "/children", invalid)
-        if found = invalid then found = []
+        if found = invalid then return { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: "Couldn't load the seasons. Go back and try again." }
         return { success: true, action: "getSeasons", items: found, seriesId: seriesId, context: request.context }
     end function
 
@@ -457,7 +477,7 @@ namespace PlexApi
         path = "/library/metadata/" + PlexMap.txt(seriesId) + "/allLeaves"
         if seasonId <> "" then path = "/library/metadata/" + seasonId + "/children"
         found = itemsAt(path, invalid)
-        if found = invalid then found = []
+        if found = invalid then return { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: "Couldn't load the episodes. Go back and try again." }
         return { success: true, action: "getEpisodes", items: found, seriesId: seriesId, seasonId: seasonId, context: request.context }
     end function
 
@@ -652,16 +672,12 @@ namespace PlexApi
         if sources.Count() = 0 then return failed
         partId = sources[0].Id
 
-        if request.subtitleStreamIndex <> invalid or request.audioStreamIndex <> invalid
-            pick = {}
-            if request.audioStreamIndex <> invalid and request.audioStreamIndex >= 0 then pick.audioStreamID = PlexMap.txt(Int(request.audioStreamIndex))
-            if request.subtitleStreamIndex <> invalid
-                sid = 0
-                if request.subtitleStreamIndex > 0 then sid = Int(request.subtitleStreamIndex)
-                pick.subtitleStreamID = sid.ToStr()
-            end if
-            if pick.Count() > 0 then PlexHttp.send("PUT", "/library/parts/" + partId, pick)
-        end if
+        audioIdx = -1
+        subIdx = -1
+        if request.audioStreamIndex <> invalid then audioIdx = Int(request.audioStreamIndex)
+        if request.subtitleStreamIndex <> invalid then subIdx = Int(request.subtitleStreamIndex)
+        pick = PlexPlayback.trackPut(md, audioIdx, subIdx)
+        if pick.Count() > 0 then PlexHttp.send("PUT", "/library/parts/" + partId, pick)
 
         ' The cap: an explicit pick wins, else Auto from where the server is
         ' (no BitrateTest on Plex), held to what this link has sustained.

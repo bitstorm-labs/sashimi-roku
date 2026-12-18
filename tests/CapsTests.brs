@@ -203,21 +203,23 @@ sub testRoutePlexTv(t as object)
     eq(t, "invalid action jellyfin", ServerKind_routeFor(invalid, invalid, "jellyfin"), "jellyfin")
 end sub
 
-' A Jellyfin sign-in made while a Plex server is active must not carry the
-' active Plex token to the Jellyfin address (Http.authHeader adds the active
-' token). On Jellyfin nothing changes: no override, the headers are the
-' ones every Jellyfin sign-in has always sent.
+' A sign-in must never carry the active session's token to the typed address
+' (Http.authHeader adds the active token): not a Plex token, and not the
+' active Jellyfin server's either -- Add Server sent it to whatever address
+' was typed (2026-12-18 review). Every kind gets the token-less override.
 sub testSignInServer(t as object)
     for each action in signInActions()
-        eq(t, action + " jellyfin untouched", ServerKind_signInServer(action, "jellyfin", "http://jf.example.test"), invalid)
-        eq(t, action + " no kind untouched", ServerKind_signInServer(action, invalid, "http://jf.example.test"), invalid)
-        s = ServerKind_signInServer(action, "plex", "http://jf.example.test")
-        eq(t, action + " plex override", type(s), "roAssociativeArray")
-        if type(s) = "roAssociativeArray"
-            eq(t, action + " plex url", s.url, "http://jf.example.test")
-            eq(t, action + " plex no token", s.token, "")
-            eq(t, action + " plex kind", s.kind, "jellyfin")
-        end if
+        for each kind in ["plex", "jellyfin", invalid]
+            s = ServerKind_signInServer(action, kind, "http://jf.example.test")
+            label = action + " " + type(kind)
+            if kind <> invalid then label = action + " " + kind
+            eq(t, label + " override", type(s), "roAssociativeArray")
+            if type(s) = "roAssociativeArray"
+                eq(t, label + " url", s.url, "http://jf.example.test")
+                eq(t, label + " no token", s.token, "")
+                eq(t, label + " kind", s.kind, "jellyfin")
+            end if
+        end for
     end for
     eq(t, "browse on plex", ServerKind_signInServer("getItems", "plex", "http://jf.example.test"), invalid)
     eq(t, "no address", ServerKind_signInServer("authenticate", "plex", ""), invalid)

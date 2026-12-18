@@ -521,6 +521,7 @@ sub doShuffle()
     enqueue({
         action: "getItems"
         parentId: m.libraryId
+        parentIsLibrary: true   ' Plex: a section key, not an item id
         includeItemTypes: itemType
         sortBy: "Random"
         limit: 1

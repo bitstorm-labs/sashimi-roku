@@ -12,19 +12,26 @@ DEVPW="${ROKU_DEV_PASSWORD:-$(security find-generic-password -s sashimi-roku-dev
 VERSION=$(grep -E "^(major|minor|build)_version" manifest | cut -d= -f2 | paste -sd. -)
 SIGNPW=$(security find-generic-password -s sashimi-roku-signing -w)
 
+# Passwords reach curl on stdin (-K -), never on its command line, where any
+# local process could read them with ps.
+rcurl() {
+  local extra="$1"; shift
+  { printf 'user = "rokudev:%s"\ndigest\n' "$DEVPW"; printf '%s' "$extra"; } | curl -sf -K - "$@"
+}
+
 echo "==> build + sideload"
 npm run --silent package >/dev/null
-curl -sf --digest -u "rokudev:$DEVPW" -F mysubmit=Replace -F archive=@sashimi.zip \
+rcurl "" -F mysubmit=Replace -F archive=@sashimi.zip \
   "http://$DEVICE/plugin_install" | grep -q "Install Success" || { echo "sideload failed"; exit 1; }
 
 echo "==> sign + package v$VERSION"
-RESP=$(curl -sf --digest -u "rokudev:$DEVPW" \
-  -F mysubmit=Package -F "app_name=Sashimi/$VERSION" \
-  -F "passwd=$SIGNPW" -F "pkg_time=$(date +%s)000" \
+RESP=$(rcurl "$(printf 'form-string = "passwd=%s"\n' "$SIGNPW")" \
+  -F mysubmit=Package -F "app_name=Sashimi/$VERSION" -F "pkg_time=$(date +%s)000" \
   "http://$DEVICE/plugin_package")
 PKGPATH=$(echo "$RESP" | grep -oE '"pkgPath":"[^"]+"' | head -1 | cut -d'"' -f4)
 [ -z "$PKGPATH" ] && { echo "packaging failed:"; echo "$RESP" | grep -oE '"text":"[^"]*"' | head -3; exit 1; }
+[[ "$PKGPATH" =~ ^pkgs/+[A-Za-z0-9_.-]+\.pkg$ ]] || { echo "unexpected package path"; exit 1; }
 
 OUT="out/sashimi-signed-$VERSION.pkg"
-curl -sf --digest -u "rokudev:$DEVPW" -o "$OUT" "http://$DEVICE/$PKGPATH"
+rcurl "" -o "$OUT" "http://$DEVICE/$PKGPATH"
 echo "==> $OUT ($(stat -f%z "$OUT") bytes) — upload at developer.roku.com"

@@ -128,6 +128,7 @@ end function
 
 function newTransfer(url as string) as object
     x = CreateObject("roUrlTransfer")
+    x.EnableEncodings(true)
     x.SetCertificatesFile("common:/certs/ca-bundle.crt")
     x.SetUrl(url)
     x.RetainBodyOnError(true)
@@ -436,7 +437,10 @@ function doPlexCheck(r as object) as object
     ' up or fails it. The token waits here, on this thread, until then.
     ' Not on Plex: the Watchlist is Jellyfin's plugin, and the plex.tv
     ' account token must never go to a (possibly a friend's) Plex server.
-    if out.success = true and Caps.forKind(activeKind()).watchlist
+    ' And only on a Jellyfin server this person administers: the account token
+    ' goes to the server's plugin, which on someone else's server is theirs to
+    ' read. Elsewhere the Watchlist's own Connect Plex asks first.
+    if out.success = true and Caps.forKind(activeKind()).watchlist and m.global.isAdministrator = true
         m.autoLinkToken = token
         out.autoLink = true
     end if

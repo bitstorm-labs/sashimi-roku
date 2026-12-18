@@ -143,7 +143,7 @@ sub testMissing(t as object)
 end sub
 
 sub testOwner(t as object)
-    users = { u1: "Marge", u2: "Robert" }
+    users = { u1: "Marge", u2: "Sam" }
     o = ListsModel_resolveOwner(invalid, { Shares: [{ UserId: "u1", CanEdit: true }] }, users, "u2", invalid)
     eq(t, "owner name", o.name, "Marge")
     eq(t, "not mine", o.isMine, false)
@@ -163,7 +163,7 @@ end sub
 ' the owner's own permission check still says "mine", and the wiped share is
 ' put back.
 sub testPluginOwner(t as object)
-    users = { u1: "Marge", u2: "Robert" }
+    users = { u1: "Marge", u2: "Sam" }
     wiped = { OpenAccess: true, Shares: [] }
     o = ListsModel_resolveOwner({ id: "u1", name: "Marge" }, wiped, users, "u2", invalid)
     eq(t, "plugin names the owner of a wiped list", o.name, "Marge")
@@ -171,9 +171,9 @@ sub testPluginOwner(t as object)
     ' The plugin wins over a share someone else holds.
     o = ListsModel_resolveOwner({ id: "u2", name: "" }, { Shares: [{ UserId: "u1", CanEdit: true }] }, users, "u2", invalid)
     eq(t, "plugin owner is me", o.isMine, true)
-    eq(t, "plugin name blank: from /Users", o.name, "Robert")
+    eq(t, "plugin name blank: from /Users", o.name, "Sam")
     eq(t, "plugin owner, share missing: restore it", o.restoreShare, true)
-    eq(t, "plugin owner with share: no restore", ListsModel_resolveOwner({ id: "u2", name: "Robert" }, { Shares: [{ UserId: "u2", CanEdit: true }] }, users, "u2", invalid).restoreShare, false)
+    eq(t, "plugin owner with share: no restore", ListsModel_resolveOwner({ id: "u2", name: "Sam" }, { Shares: [{ UserId: "u2", CanEdit: true }] }, users, "u2", invalid).restoreShare, false)
 
     ' No plugin, share wiped: the self-check decides.
     eq(t, "wiped list needs the self-check", ListsModel_needsSelfCheck(invalid, wiped), true)
@@ -181,7 +181,7 @@ sub testPluginOwner(t as object)
     eq(t, "plugin: no self-check", ListsModel_needsSelfCheck({ id: "u1", name: "" }, wiped), false)
     o = ListsModel_resolveOwner(invalid, wiped, users, "u2", true)
     eq(t, "self-check: mine", o.isMine, true)
-    eq(t, "self-check: my name", o.name, "Robert")
+    eq(t, "self-check: my name", o.name, "Sam")
     eq(t, "self-check: restore my share", o.restoreShare, true)
     eq(t, "owner check 200 CanEdit", ListsModel_isOwnerCheck(200, { UserId: "u2", CanEdit: true }), true)
     eq(t, "owner check without edit", ListsModel_isOwnerCheck(200, { UserId: "u2", CanEdit: false }), false)
@@ -236,7 +236,7 @@ end sub
 sub testCopy(t as object)
     eq(t, "row title", ListsModel_rowTitle("Christmas Movies", "Marge", false), "From Marge: Christmas Movies")
     eq(t, "orphan row title", ListsModel_rowTitle("Christmas Movies", "", false), "Christmas Movies")
-    eq(t, "own row title", ListsModel_rowTitle("Christmas Movies", "Robert", true), "Your list: Christmas Movies")
+    eq(t, "own row title", ListsModel_rowTitle("Christmas Movies", "Sam", true), "Your list: Christmas Movies")
     eq(t, "row title with new", ListsModel_rowTitleWithNew("From Marge: X", 3), "From Marge: X  " + Chr(8226) + "  3 new")
     eq(t, "row title nothing new", ListsModel_rowTitleWithNew("From Marge: X", 0), "From Marge: X")
     eq(t, "titles", ListsModel_titles(1), "1 title")

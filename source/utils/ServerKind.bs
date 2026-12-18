@@ -84,7 +84,7 @@ namespace ServerKind
     ' otherwise send the active Plex server's token to the Jellyfin address.
     ' invalid (no override) on Jellyfin, which keeps its headers as they were.
     function signInServer(action as dynamic, activeKind as dynamic, serverUrl as dynamic) as dynamic
-        if text(activeKind) <> "plex" or not isSignInAction(action) then return invalid
+        if not isSignInAction(action) then return invalid
         if text(serverUrl) = "" then return invalid
         return { url: serverUrl, token: "", kind: "jellyfin" }
     end function

@@ -528,6 +528,11 @@ sub testRequestsAddress(t as object)
     eq(t, "trailing slash dropped", Watchlist_requestsAddress(200, { requestsUrl: "https://requests.example.com/seerr/" }), "https://requests.example.com/seerr")
     eq(t, "null", Watchlist_requestsAddress(200, { requestsUrl: invalid }), "")
     eq(t, "not http", Watchlist_requestsAddress(200, { requestsUrl: "ftp://x.example.com" }), "")
+    ' A server-set address gets a Plex token or a password: no plain http off
+    ' the local network (2026-12-18 review).
+    eq(t, "http remote refused", Watchlist_requestsAddress(200, { requestsUrl: "http://requests.example.com" }), "")
+    eq(t, "http lan allowed", Watchlist_requestsAddress(200, { requestsUrl: "http://192.168.1.20:5055" }), "http://192.168.1.20:5055")
+    eq(t, "http .local allowed", Watchlist_requestsAddress(200, { requestsUrl: "http://mediabox.local:5055" }), "http://mediabox.local:5055")
     eq(t, "older plugin", Watchlist_requestsAddress(404, invalid), "")
     eq(t, "failure", Watchlist_requestsAddress(500, invalid), "")
 end sub

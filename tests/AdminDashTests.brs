@@ -63,7 +63,7 @@ end sub
 ' A playing session as /Sessions returns it, with only the fields AdminDash reads.
 function session(ti as dynamic, extra = {} as object) as object
     s = {
-        Id: "s1", UserName: "mom", DeviceName: "Living Room Roku", Client: "Sashimi",
+        Id: "s1", UserName: "max", DeviceName: "Living Room Roku", Client: "Sashimi",
         SupportsRemoteControl: true,
         PlayState: { PositionTicks: 12440000000&, IsPaused: false, PlayMethod: "Transcode" },
         NowPlayingItem: {
@@ -153,7 +153,7 @@ end sub
 sub testAdminGate(t as object)
     ok(t, "admin", AdminDash_isAdministrator({ Policy: { IsAdministrator: true } }))
     ok(t, "not admin", not AdminDash_isAdministrator({ Policy: { IsAdministrator: false } }))
-    ok(t, "no policy", not AdminDash_isAdministrator({ Name: "mom" }))
+    ok(t, "no policy", not AdminDash_isAdministrator({ Name: "max" }))
     ok(t, "string true is not a policy", not AdminDash_isAdministrator({ Policy: { IsAdministrator: "true" } }))
     ok(t, "no user", not AdminDash_isAdministrator(invalid))
     ok(t, "401 denied", AdminDash_isDenied(401))
@@ -223,13 +223,13 @@ sub testBitrate(t as object)
     eq(t, "kbps", AdminDash_formatBitrate(720000), "720 kbps")
     eq(t, "61 Mbps", AdminDash_formatBitrate(61400000), "61 Mbps")
     eq(t, "nothing", AdminDash_formatBitrate(0), "")
-    idle = { Id: "idle", UserName: "ozzy" }
+    idle = { Id: "idle", UserName: "zoe" }
     total = AdminDash_totalBitrate([session({ IsVideoDirect: false, Bitrate: 8000000 }), session(invalid), idle])
     eq(t, "total ignores idle", AdminDash_formatBitrate(total), "68 Mbps")
 end sub
 
 sub testCounts(t as object)
-    idle = { Id: "idle", UserName: "ozzy" }
+    idle = { Id: "idle", UserName: "zoe" }
     list = [session(invalid), session({ IsVideoDirect: true, IsAudioDirect: false }), session({ IsVideoDirect: false }), idle]
     eq(t, "playing excludes idle", AdminDash_playing(list).count(), 3)
     c = AdminDash_counts(list)
@@ -240,9 +240,9 @@ sub testCounts(t as object)
     ' /Sessions answers most-recently-active first, so the order shuffles from
     ' one poll to the next; the cards keep a stable order (user, device, id)
     ' or a highlighted card would swap under the remote.
-    a = session(invalid, { Id: "a", UserName: "ozzy", DeviceName: "Fire TV" })
-    b = session(invalid, { Id: "b", UserName: "Mom", DeviceName: "Roku" })
-    c = session(invalid, { Id: "c", UserName: "mom", DeviceName: "Apple TV" })
+    a = session(invalid, { Id: "a", UserName: "zoe", DeviceName: "Fire TV" })
+    b = session(invalid, { Id: "b", UserName: "Max", DeviceName: "Roku" })
+    c = session(invalid, { Id: "c", UserName: "max", DeviceName: "Apple TV" })
     sorted = AdminDash_playing([a, b, c])
     eq(t, "sorted 1", sorted[0].Id, "c")
     eq(t, "sorted 2", sorted[1].Id, "b")
@@ -257,12 +257,12 @@ sub testActivity(t as object)
     a = AdminDash_activityLine({ Name: "Failed login attempt from admin", Type: "AuthenticationFailed", Severity: "Error", ShortOverview: "IP address: 185.220.101.4" })
     eq(t, "failed text", a.text, "Failed sign-in for admin · 185.x.x.x")
     eq(t, "failed red", a.color, "#FF6B6BFF")
-    a = AdminDash_activityLine({ Name: "ozzy is online from Fire TV", Type: "SessionStarted", Severity: "Information", ShortOverview: "IP address: 72.1.2.3" })
-    eq(t, "session started keeps no ip", a.text, "ozzy is online from Fire TV")
+    a = AdminDash_activityLine({ Name: "zoe is online from Fire TV", Type: "SessionStarted", Severity: "Information", ShortOverview: "IP address: 72.1.2.3" })
+    eq(t, "session started keeps no ip", a.text, "zoe is online from Fire TV")
     eq(t, "session blue", a.color, "#8CC2FFFF")
-    a = AdminDash_activityLine({ Name: "mom is playing 300 on Sashimi Roku", Type: "VideoPlayback", Severity: "Information" })
+    a = AdminDash_activityLine({ Name: "max is playing 300 on Sashimi Roku", Type: "VideoPlayback", Severity: "Information" })
     eq(t, "playback accent", a.color, "#BD3EEDFF")
-    a = AdminDash_activityLine({ Name: "mom has finished playing 300 on Sashimi Roku", Type: "VideoPlaybackStopped", Severity: "Information" })
+    a = AdminDash_activityLine({ Name: "max has finished playing 300 on Sashimi Roku", Type: "VideoPlaybackStopped", Severity: "Information" })
     eq(t, "stop grey", a.color, "#6B7684FF")
     a = AdminDash_activityLine({ Name: "Login from 10.1.2.3", Type: "Custom", Severity: "Warning" })
     eq(t, "ip in name", a.text, "Login from 10.x.x.x")
@@ -333,15 +333,15 @@ sub testTitles(t as object)
     tl = AdminDash_titleLines({ Type: "Movie", Name: "300", ProductionYear: 2006 })
     eq(t, "movie title", tl.title, "300")
     eq(t, "movie sub", tl.subtitle, "2006")
-    eq(t, "who", AdminDash_whoLine(session(invalid)), "mom · Living Room Roku")
-    eq(t, "stop message", AdminDash_stopMessage(session(invalid)), "mom is watching 300 on Living Room Roku. It stops on their screen right away.")
+    eq(t, "who", AdminDash_whoLine(session(invalid)), "max · Living Room Roku")
+    eq(t, "stop message", AdminDash_stopMessage(session(invalid)), "max is watching 300 on Living Room Roku. It stops on their screen right away.")
 end sub
 
 sub testDetails(t as object)
     s = session({ IsVideoDirect: false, IsAudioDirect: false, VideoCodec: "h264", AudioCodec: "aac", Width: 1920, Height: 1080, Bitrate: 8000000, HardwareAccelerationType: "qsv", TranscodeReasons: ["ContainerBitrateExceedsLimit"] })
     s.RemoteEndPoint = "72.14.3.99"
     d = AdminDash_detailsText(s)
-    ok(t, "details has user", Instr(1, d, "mom") > 0)
+    ok(t, "details has user", Instr(1, d, "max") > 0)
     ok(t, "details has source", Instr(1, d, "HEVC") > 0)
     ok(t, "details has delivery", Instr(1, d, "H.264") > 0)
     ok(t, "details has reason", Instr(1, d, "Bitrate cap") > 0)
@@ -395,7 +395,7 @@ sub testCardPeople(t as object)
     eq(t, "device line", AdminDash_deviceLine(session(invalid)), "Sashimi · Living Room Roku")
     eq(t, "device only", AdminDash_deviceLine({ DeviceName: "Pixel 8" }), "Pixel 8")
     eq(t, "client only", AdminDash_deviceLine({ Client: "Jellyfin Web" }), "Jellyfin Web")
-    eq(t, "initial", AdminDash_initialOf("mom"), "M")
+    eq(t, "initial", AdminDash_initialOf("max"), "M")
     eq(t, "no name", AdminDash_initialOf(""), "?")
     eq(t, "no name invalid", AdminDash_initialOf(invalid), "?")
 end sub

@@ -704,6 +704,17 @@ end function
 
 ' The programme ended; ask the channel what is on now.
 sub onChannelRolledOver(r as object)
+    ' The schedule could not be read (timeout, server error): ask again on the
+    ' retry beat; only a real answer says the channel is off air.
+    if r.success <> true
+        m.rollRetries = m.rollRetries + 1
+        if m.rollRetries > 6
+            exitPlayer()
+            return
+        end if
+        m.rollRetryTimer.control = "start"
+        return
+    end if
     if r.offAir = true or r.nowPlaying = invalid
         ' Nothing is on: the channel has gone off air. Leave rather than sit on
         ' a frozen last frame.
