@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/PlexTv.bs"
+import "pkg:/source/utils/PlexMap.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 
 ' HTTP to a Plex media server, for the JellyfinApi task (same `m` as
@@ -42,7 +43,8 @@ namespace PlexHttp
             keys.Sort()
             sep = "?"
             for each k in keys
-                out += sep + Http.escape(k) + "=" + Http.escape(query[k])
+                ' Plex's own spelling (PlexMap.paramName): the key's case is lost.
+                out += sep + Http.escape(PlexMap.paramName(k)) + "=" + Http.escape(query[k])
                 sep = "&"
             end for
         end if

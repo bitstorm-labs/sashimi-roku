@@ -319,7 +319,7 @@ namespace PlexPlayback
         out = ""
         for each k in keys
             if out <> "" then out += "&"
-            out += escape(k) + "=" + escape(PlexMap.txt(q[k]))
+            out += escape(PlexMap.paramName(k)) + "=" + escape(PlexMap.txt(q[k]))
         end for
         return out
     end function

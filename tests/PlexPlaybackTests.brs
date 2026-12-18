@@ -14,6 +14,7 @@ sub main()
     testTimeline(t)
     testSegmentsWhole(t)
     testProfileExtra(t)
+    testParamCase(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -300,4 +301,28 @@ sub testProfileExtra(t as object)
     eq(t, "hls target", p.Instr("add-transcode-target(type=videoProfile&context=streaming&protocol=hls") >= 0, true)
     eq(t, "direct play mkv", p.Instr("container=mp4,mkv,mov") > 0, true)
     eq(t, "eac3", p.Instr("audioCodec=aac,ac3,eac3,mp3") > 0, true)
+end sub
+
+' A Roku keeps an associative array's unquoted keys in lower case (literal
+' or q.name = ...), and Plex reads its query parameters case-sensitively:
+' lower-case directplay/maxvideobitrate/videoresolution were ignored, so Plex
+' picked direct play and refused the HLS stream. The url carries Plex's
+' spelling whatever case the key was stored in.
+sub testParamCase(t as object)
+    lower = { directplay: "0", directstream: "0", maxvideobitrate: "4000", videoresolution: "1920x1080", subtitlestreamid: "7", audiostreamid: "8", mediaindex: "0", partindex: "0", fastseek: "1", ratingkey: "5", includemarkers: "1", includeextras: "1", inprogress: "1", firstcharacter: "A" }
+    lower["x-plex-client-identifier"] = "c"
+    qs = PlexPlayback_queryString(lower)
+    for each want in ["directPlay=0", "directStream=0", "maxVideoBitrate=4000", "videoResolution=1920x1080", "subtitleStreamID=7", "audioStreamID=8", "mediaIndex=0", "partIndex=0", "fastSeek=1", "ratingKey=5", "includeMarkers=1", "includeExtras=1", "inProgress=1", "firstCharacter=A", "X-Plex-Client-Identifier=c"]
+        eq(t, "param " + want, qs.Instr(want) >= 0, true)
+    end for
+    eq(t, "unknown kept", PlexMap_paramName("session"), "session")
+    o = opts()
+    o.maxBitrateKbps = 4000
+    o.subtitleStreamId = 7
+    o.audioStreamId = 8
+    qs = PlexPlayback_queryString(PlexPlayback_decisionQuery(o))
+    eq(t, "decision bitrate", qs.Instr("maxVideoBitrate=4000") >= 0, true)
+    eq(t, "decision subtitle", qs.Instr("subtitleStreamID=7") >= 0, true)
+    eq(t, "decision audio", qs.Instr("audioStreamID=8") >= 0, true)
+    eq(t, "decision directPlay", qs.Instr("directPlay=0") >= 0, true)
 end sub

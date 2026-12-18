@@ -361,6 +361,42 @@ namespace PlexMap
         return ""
     end function
 
+    ' A query parameter as Plex spells it. A Roku keeps an associative
+    ' array's unquoted keys in lower case (a literal's and q.name = ...), and
+    ' Plex reads parameters case-sensitively: lower-case directplay,
+    ' maxvideobitrate and videoresolution were ignored, so Plex chose direct
+    ' play and then refused the HLS stream. Every url built for Plex goes
+    ' through this; a parameter not listed is sent as stored.
+    function paramName(key as string) as string
+        known = {
+            "directplay": "directPlay"
+            "directstream": "directStream"
+            "maxvideobitrate": "maxVideoBitrate"
+            "videoresolution": "videoResolution"
+            "subtitlestreamid": "subtitleStreamID"
+            "audiostreamid": "audioStreamID"
+            "mediaindex": "mediaIndex"
+            "partindex": "partIndex"
+            "fastseek": "fastSeek"
+            "ratingkey": "ratingKey"
+            "includemarkers": "includeMarkers"
+            "includeextras": "includeExtras"
+            "inprogress": "inProgress"
+            "firstcharacter": "firstCharacter"
+            "x-plex-token": "X-Plex-Token"
+            "x-plex-client-identifier": "X-Plex-Client-Identifier"
+            "x-plex-client-profile-extra": "X-Plex-Client-Profile-Extra"
+            "x-plex-session-identifier": "X-Plex-Session-Identifier"
+            "x-plex-product": "X-Plex-Product"
+            "x-plex-platform": "X-Plex-Platform"
+            "x-plex-container-start": "X-Plex-Container-Start"
+            "x-plex-container-size": "X-Plex-Container-Size"
+        }
+        name = known[LCase(key)]
+        if name = invalid then return key
+        return name
+    end function
+
     ' A getItems request as the Plex path and query that answer it. An empty
     ' path means there is nothing to browse (no parent). Paging rides the
     ' query (X-Plex-Container-*), which Plex accepts beside the header form.

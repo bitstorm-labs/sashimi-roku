@@ -128,6 +128,13 @@ namespace StreamQuality
         p = Instr(1, host, ":")
         if p > 0 then host = Left(host, p - 1)
         if host = "localhost" or Right(host, 6) = ".local" then return true
+        ' Plex's https names spell the address with dashes in the first label
+        ' (192-168-1-20.<hash>.plex.direct): judge that address.
+        if Right(host, 12) = ".plex.direct"
+            dot = Instr(1, host, ".")
+            host = Left(host, dot - 1).Replace("-", ".")
+            if host.Split(".").Count() <> 4 then return false
+        end if
         parts = host.Split(".")
         if parts.Count() = 1 then return true
         if parts.Count() <> 4 then return false
