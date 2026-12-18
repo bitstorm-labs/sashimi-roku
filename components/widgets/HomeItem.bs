@@ -450,6 +450,12 @@ sub onItemContentChanged()
 
     applyChannelChrome(content)
     applyChannelCaption(content)
+
+    ' The reset above cleared the ring. Content is re-assigned to the card that
+    ' HAS focus too (Home's refresh, a watched-state patch, a YouTube card
+    ' resolving its newest video), and no focus field changes then, so without
+    ' this its ring stayed off until the next key press moved focus.
+    applyCurrentFocus()
 end sub
 
 sub showWrappedCard(content as object)
@@ -590,11 +596,10 @@ sub applyFocusVisuals(fp as float)
     end if
 end sub
 
-sub onFocusChanged()
-    if m.initialized = invalid then return
-    ' focusPercent FREEZES at its last value when the RowList itself loses
-    ' focus (item 0 boots at 1.0) — itemHasFocus is the truthful gate, so a
-    ' ring never shows while the hero or another node owns focus.
+' focusPercent FREEZES at its last value when the RowList itself loses
+' focus (item 0 boots at 1.0) — itemHasFocus is the truthful gate, so a ring
+' never shows while the hero or another node owns focus.
+sub applyCurrentFocus()
     if m.top.itemHasFocus
         applyFocusVisuals(m.top.focusPercent)
     else
@@ -602,13 +607,14 @@ sub onFocusChanged()
     end if
 end sub
 
+sub onFocusChanged()
+    if m.initialized = invalid then return
+    applyCurrentFocus()
+end sub
+
 sub onItemHasFocus()
     if m.initialized = invalid then return
-    if m.top.itemHasFocus
-        applyFocusVisuals(m.top.focusPercent)
-    else
-        applyFocusVisuals(0.0)
-    end if
+    applyCurrentFocus()
 end sub
 
 sub onRowFocusChanged()

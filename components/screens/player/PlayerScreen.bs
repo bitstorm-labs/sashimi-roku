@@ -1,3 +1,4 @@
+import "pkg:/source/utils/StreamLine.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/LanguagePrefs.bs"
@@ -824,26 +825,21 @@ sub onStreamReady(r as object)
         end if
     end if
 
-    ' Stream-info chips: resolution + codec + delivery method, rendered as
-    ' capsule badges so they read separately from the text line
-    chips = []
+    ' Stream line: resolution + codec, delivery (with its status dot), the
+    ' delivered bitrate and the quality in force, as one muted line
+    ' (StreamLine; Apple TV / Android parity).
+    lineRes = ""
+    lineCodec = ""
     if r.videoResolution <> invalid and r.videoResolution <> ""
-        chips.push(r.videoResolution)
-        if r.videoCodec <> invalid and r.videoCodec <> "" then chips.push(r.videoCodec)
+        lineRes = r.videoResolution
+        if r.videoCodec <> invalid then lineCodec = r.videoCodec
     end if
-    ' Viewer-facing wording: DirectPlay vs DirectStream is server plumbing —
-    ' both deliver identical video bits, so both read "Original". Only a
-    ' transcode changes the picture: "Converted".
-    if m.playMethod = "Transcode"
-        chips.push("Converted")
-    else
-        chips.push("Original")
-    end if
-    ' Bitrate chip (e.g. "4 Mbps", "720 kbps"): what is actually delivered
+    ' Delivered bitrate (e.g. "4 Mbps", "720 kbps"): what is actually sent
     m.deliveredBps = 0
+    lineBitrate = ""
     if r.bitrate <> invalid and r.bitrate > 0
         m.deliveredBps = r.bitrate
-        chips.push(StreamQuality.bitrateLabel(r.bitrate))
+        lineBitrate = StreamQuality.bitrateLabel(r.bitrate)
     end if
     m.activeCapBps = 0
     if r.capBps <> invalid then m.activeCapBps = r.capBps
@@ -859,8 +855,7 @@ sub onStreamReady(r as object)
     m.videoCopied = (r.videoCopied = invalid or r.videoCopied = true)
     m.segWindow = { bytes: 0, ms: 0 }
     ' The quality in force, so a step-down or a pick is visible, not inferred.
-    chips.push(qualityInForceLabel())
-    buildChips(chips)
+    buildStreamLine(StreamLine.parts(lineRes, lineCodec, m.playMethod, lineBitrate, qualityInForceLabel()))
 
     content = CreateObject("roSGNode", "ContentNode")
     content.url = r.url
@@ -2116,35 +2111,37 @@ sub populateInfoBar()
     m.osdSubtitle.text = m.subtitleBase
 end sub
 
-' Small capsule badges (resolution / codec / delivery) under the meta line
-sub buildChips(chips as object)
+' The stream line under the meta line: muted text, the delivery word led by
+' its status dot (StreamLine.parts). Laid out by each label's measured width.
+sub buildStreamLine(parts as object)
     while m.osdChips.getChildCount() > 0
         m.osdChips.removeChildIndex(0)
     end while
+    f = CreateObject("roSGNode", "Font")
+    f.uri = "pkg:/fonts/Inter-Medium.ttf"
+    f.size = 26
     x = 0
-    for each c in chips
-        w = 28 + Len(c) * 12
-        bg = CreateObject("roSGNode", "Poster")
-        bg.uri = "pkg:/images/badge_capsule.9.png"
-        bg.width = w
-        bg.height = 34
-        bg.translation = [x, 0]
-        m.osdChips.appendChild(bg)
-
+    for each p in parts
+        if p.dot <> ""
+            dot = CreateObject("roSGNode", "Poster")
+            dot.uri = "pkg:/images/circle_mask.png"
+            dot.width = 12
+            dot.height = 12
+            dot.blendColor = p.dot
+            dot.translation = [x, 11]
+            m.osdChips.appendChild(dot)
+            x += 22
+        end if
         lbl = CreateObject("roSGNode", "Label")
-        lbl.text = c
-        lbl.width = w
-        lbl.height = 34
-        lbl.horizAlign = "center"
-        lbl.vertAlign = "center"
-        lbl.color = "#FFFFFFE6"
-        f = CreateObject("roSGNode", "Font")
-        f.uri = "pkg:/fonts/Inter-Medium.ttf"
-        f.size = 20
         lbl.font = f
+        lbl.text = p.text
+        lbl.height = 34
+        lbl.vertAlign = "center"
+        ' Separators dimmer than the values, as on Apple TV.
+        if p.text = "·" then lbl.color = "#FFFFFF6E" else lbl.color = "#FFFFFFAA"
         lbl.translation = [x, 0]
         m.osdChips.appendChild(lbl)
-        x += w + 12
+        x += lbl.boundingRect().width + 14
     end for
 end sub
 

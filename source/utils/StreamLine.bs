@@ -1,0 +1,56 @@
+' The player's stream line under the title (paused / OSD up), as Apple TV and
+' Android draw it: one muted text line -- "1080p H264 · ● Converted · 14 Mbps ·
+' Auto 29 Mbps" -- whose only colour is the status dot before the delivery
+' word. It replaced a row of bright blue capsules, one per value.
+namespace StreamLine
+
+    ' The parts in order: { text, dot } where dot is a colour or "" and "·"
+    ' separators are their own parts. Empty values are left out.
+    function parts(resolution as dynamic, codec as dynamic, playMethod as dynamic, bitrate as dynamic, inForce as dynamic) as object
+        out = []
+        fmt = joinNonEmpty([str(resolution), str(codec)], " ")
+        if fmt <> "" then add(out, fmt, "")
+        add(out, deliveryWord(playMethod), dotColor(playMethod))
+        if str(bitrate) <> "" then add(out, str(bitrate), "")
+        if str(inForce) <> "" then add(out, str(inForce), "")
+        return out
+    end function
+
+    ' Viewer-facing wording: DirectPlay and DirectStream deliver identical
+    ' video bits, so both read "Original"; only a transcode is "Converted".
+    function deliveryWord(playMethod as dynamic) as string
+        if str(playMethod) = "Transcode" then return "Converted"
+        return "Original"
+    end function
+
+    ' Apple/Android: green direct play, yellow remux (DirectStream), orange
+    ' converted. #RRGGBBAA (alpha last).
+    function dotColor(playMethod as dynamic) as string
+        m_ = str(playMethod)
+        if m_ = "Transcode" then return "#FF9800FF"
+        if m_ = "DirectStream" then return "#FFC107FF"
+        return "#4CAF50FF"
+    end function
+
+    sub add(out as object, text as string, dot as string)
+        if out.Count() > 0 then out.Push({ text: "·", dot: "" })
+        out.Push({ text: text, dot: dot })
+    end sub
+
+    function joinNonEmpty(items as object, sep as string) as string
+        s = ""
+        for each it in items
+            if it <> ""
+                if s <> "" then s += sep
+                s += it
+            end if
+        end for
+        return s
+    end function
+
+    function str(v as dynamic) as string
+        if type(v) = "roString" or type(v) = "String" then return v
+        return ""
+    end function
+
+end namespace
