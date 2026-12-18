@@ -19,6 +19,15 @@ namespace Theme
         return "#FFFFFFFF"
     end function
 
+    ' Up Next's Play label while the countdown fill sweeps under it: white
+    ' over the dark track, the accent's own foreground once the fill reaches
+    ' the label (at = the fill width that covers the label's middle).
+    ' Jellyfin's foreground is white either way.
+    function sweepForeground(kind as string, fillWidth as float, at as float) as string
+        if fillWidth >= at then return onAccent(kind)
+        return "#FFFFFFFF"
+    end function
+
     function assetSuffix(kind as string) as string
         if Caps.isPlex(kind) then return "_plex"
         return ""

@@ -9,6 +9,7 @@ sub main()
     testCapsPlex(t)
     testThemeColours(t)
     testThemeImage(t)
+    testSweepForeground(t)
     testKindOf(t)
     testDuplicatePlex(t)
     testDestinations(t)
@@ -81,6 +82,16 @@ sub testThemeImage(t as object)
     eq(t, "plex nine-patch", Theme_image("pkg:/images/focus_ring_r8.9.png", "plex"), "pkg:/images/focus_ring_r8_plex.9.png")
     eq(t, "plex plain", Theme_image("pkg:/images/nav_home_selected.png", "plex"), "pkg:/images/nav_home_selected_plex.png")
     eq(t, "plex no extension", Theme_image("x", "plex"), "x")
+end sub
+
+' Up Next's countdown: white over the dark track, the dark foreground once
+' the gold fill reaches the label. Jellyfin's stays white throughout.
+sub testSweepForeground(t as object)
+    eq(t, "plex before label", Theme_sweepForeground("plex", 64, 150), "#FFFFFFFF")
+    eq(t, "plex at label", Theme_sweepForeground("plex", 150, 150), "#111111FF")
+    eq(t, "plex past label", Theme_sweepForeground("plex", 280, 150), "#111111FF")
+    eq(t, "jf before label", Theme_sweepForeground("jellyfin", 64, 150), "#FFFFFFFF")
+    eq(t, "jf past label", Theme_sweepForeground("jellyfin", 280, 150), "#FFFFFFFF")
 end sub
 
 sub testKindOf(t as object)
