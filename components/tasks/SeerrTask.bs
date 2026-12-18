@@ -301,11 +301,14 @@ end function
 ' swap servers under a signed-in account.
 function doServerConfig() as object
     before = SeerrStore.server()
-    ' The Requests address is a Jellyfin plugin's setting; a Plex server has
-    ' none, which reads like the plugin's 404 (no address set).
-    c = { code: 404, data: invalid }
-    if Caps.forKind(activeKind()).serverPlugins then c = WatchlistApi.config()
-    if c.code = 404 or (c.code >= 200 and c.code < 300) then SeerrStore.setLocked(Watchlist.requestsAddress(c.code, c.data))
+    ' The Requests address is a Jellyfin plugin's setting. A Plex server has
+    ' no such plugin and is not asked; the address last set stays.
+    readsConfig = Caps.forKind(activeKind()).serverPlugins
+    c = { code: 0, data: invalid }
+    if readsConfig then c = WatchlistApi.config()
+    current = SeerrStore.lockedServer()
+    locked = Watchlist.lockedAfterConfig(readsConfig, c.code, c.data, current)
+    if locked <> current then SeerrStore.setLocked(locked)
     m.global.seerrLocked = (SeerrStore.lockedServer() <> "")
     after = SeerrStore.server()
     if after <> before
@@ -336,12 +339,12 @@ function doRestore() as object
     return { success: true, state: m.global.seerrState }
 end function
 
-function finishSignIn(res as object) as object
+function finishSignIn(res as object, method as string) as object
     if not ok(res) then return failure(res, true)
     c = Seerr.sessionCookie(res.headers)
     if c = "" then return { success: false, error: Seerr.errorMessage("noSession", res.code, invalid), kind: "noSession" }
     if not Seerr.isAA(res.data) then return { success: false, error: Seerr.errorMessage("decoding", res.code, invalid), kind: "decoding" }
-    SeerrStore.saveSignIn(res.data, c)
+    SeerrStore.saveSignIn(res.data, c, method)
     SeerrStore.publishSignedIn(res.data)
     doPublicSettings()
     return { success: true }
@@ -349,7 +352,7 @@ end function
 
 function doSignInLocal(r as object) as object
     body = { email: Seerr.getStr(r, "email").Trim(), password: Seerr.getStr(r, "password") }
-    return finishSignIn(send("POST", apiUrl("auth/local"), body, false))
+    return finishSignIn(send("POST", apiUrl("auth/local"), body, false), "local")
 end function
 
 function plexHeaders() as object
@@ -420,7 +423,7 @@ function doPlexCheck(r as object) as object
     end if
     if route = "noServer" then return { success: false, error: "Set your Seerr server's address first." }
     signIn = send("POST", apiUrl("auth/plex"), { authToken: token }, false)
-    out = finishSignIn(signIn)
+    out = finishSignIn(signIn, "plex")
     #if DEBUG
         print "[SeerrTask] auth/plex: "; signIn.code; " -> "; Seerr.getStr(out, "kind")
     #end if

@@ -175,9 +175,9 @@ end sub
 ' The address that answered last time is tried first; one no longer in the
 ' list is not added back.
 sub testPreferFirst(t as object)
-    ordered = ["http://192.168.0.5:32400", "https://10-0-0-5.0123abcd.plex.direct:32400", "https://relay.example.test:8443"]
+    ordered = ["http://10.0.0.5:32400", "https://10-0-0-5.0123abcd.plex.direct:32400", "https://relay.example.test:8443"]
     got = PlexTv_preferFirst(ordered, "https://10-0-0-5.0123abcd.plex.direct:32400")
-    eq(t, "saved first", got.join("|"), "https://10-0-0-5.0123abcd.plex.direct:32400|http://192.168.0.5:32400|https://relay.example.test:8443")
+    eq(t, "saved first", got.join("|"), "https://10-0-0-5.0123abcd.plex.direct:32400|http://10.0.0.5:32400|https://relay.example.test:8443")
     eq(t, "already first", PlexTv_preferFirst(ordered, ordered[0]).join("|"), ordered.join("|"))
     eq(t, "unknown kept out", PlexTv_preferFirst(ordered, "https://gone.example.test").join("|"), ordered.join("|"))
     eq(t, "empty saved", PlexTv_preferFirst(ordered, "").join("|"), ordered.join("|"))

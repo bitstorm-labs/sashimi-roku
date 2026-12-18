@@ -538,6 +538,7 @@ sub testPlex(t as object)
     eq(t, "requests sign-in", Seerr_plexCheckRoute("", "https://requests.example.com"), "seerr")
     eq(t, "requests sign-in without a server", Seerr_plexCheckRoute("", ""), "noServer")
     testPlexStuckCheck(t)
+    testSignOutWithPlex(t)
 end sub
 
 ' A Plex sign-in that never finished: the code was linked at plex.tv/link
@@ -584,4 +585,14 @@ sub testDetailsExternalIds(t as object)
     none = Seerr_details({ id: 4, title: "Y" })
     eq(t, "no ids: imdb empty", none.imdbId, "")
     eq(t, "no ids: tvdb empty", none.tvdbId, "")
+end sub
+
+' Sign Out of Plex ends a Requests session only when it was made with Plex;
+' a local Seerr login (or one saved before the method was kept) stays.
+sub testSignOutWithPlex(t as object)
+    eq(t, "plex session", Seerr_signOutWithPlex("signedIn", "plex"), true)
+    eq(t, "expired plex session", Seerr_signOutWithPlex("expired", "plex"), true)
+    eq(t, "local session", Seerr_signOutWithPlex("signedIn", "local"), false)
+    eq(t, "unknown method", Seerr_signOutWithPlex("signedIn", ""), false)
+    eq(t, "no session", Seerr_signOutWithPlex("none", "plex"), false)
 end sub

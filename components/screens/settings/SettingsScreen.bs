@@ -13,6 +13,7 @@ import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/ServerKind.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
@@ -494,12 +495,14 @@ sub onAboutButton()
     dialog.close = true
 end sub
 
-' Lists what goes: every Plex server saved here and the Requests sign-in
-' (often the same Plex sign-in). MainScene does the clearing.
+' Lists what goes: every Plex server saved here, and the Requests sign-in
+' when it was made with Plex. MainScene does the clearing.
 sub showPlexSignOutDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = "Sign Out of Plex?"
-    dialog.message = ["This removes:", Chr(8226) + " Plex servers on this Roku", Chr(8226) + " Requests sign-in"]
+    lines = ["This removes:", Chr(8226) + " Plex servers on this Roku"]
+    if Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod()) then lines.push(Chr(8226) + " Requests sign-in")
+    dialog.message = lines
     dialog.buttons = Confirm.buttons("Sign Out of Plex")
     dialog.observeFieldScoped("buttonSelected", "onPlexSignOutButton")
     m.top.getScene().dialog = dialog

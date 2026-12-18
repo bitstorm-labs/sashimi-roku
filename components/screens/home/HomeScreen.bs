@@ -753,7 +753,8 @@ sub applyHomeRowConfig()
     ' apply: visibility gates + library order
     m.heroEnabled = true
     m.cwEnabled = true
-    m.stationsEnabled = true
+    ' A config without a SashimiTV entry still has no Stations on Plex.
+    m.stationsEnabled = m.can.channels
     ordered = []
     for each c in merged
         if c.kind = "hero"

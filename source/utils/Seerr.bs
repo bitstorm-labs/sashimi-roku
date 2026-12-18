@@ -1287,6 +1287,14 @@ namespace Seerr
     ' answered by then never will (its task thread died or wedged).
     const PLEX_CHECK_SECONDS = 70
 
+    ' Whether Sign Out of Plex ends the Requests session too: only one made
+    ' with Plex (method "plex", SeerrStore.signInMethod). A local Seerr login,
+    ' or one saved before the method was kept (""), has nothing to do with
+    ' the Plex account and stays.
+    function signOutWithPlex(state as string, method as string) as boolean
+        return state <> "none" and method = "plex"
+    end function
+
     ' Where a linked Plex code's token goes. "watchlist" (Connect Plex on the
     ' Watchlist) needs no Seerr at all: Requests may never have been set up.
     function plexCheckRoute(purpose as string, server as string) as string

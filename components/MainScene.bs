@@ -8,6 +8,7 @@ import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/Seerr.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -598,19 +599,47 @@ sub onSessionExpired()
 end sub
 
 ' Settings > Plex account > Sign Out of Plex, confirmed: the shared Plex
-' sign-in goes, every Plex server saved on this Roku with it, and the
-' Requests sign-in. The active server falls back as removing it would.
+' sign-in goes, every Plex server saved on this Roku with it, and a Requests
+' session made with Plex (Seerr.signOutWithPlex; a local Seerr login stays).
+' The Requests sign-out runs on its own task and the fallback waits for it:
+' a server switch re-enters enterMainUI, whose serverConfig write to the
+' shared Seerr task in the same tick would drop the sign-out.
 sub onSignOutPlex()
     activeWasPlex = (ServerKind.kindOf(Servers.get(Servers.getActiveId())) = "plex")
+    signOutSeerr = Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod())
     PlexAccount.clear()
     for each s in Servers.getAll()
         if ServerKind.kindOf(s) = "plex" then Servers.remove(s.id)
     end for
-    if m.global.seerrState <> "none" then m.seerrTask.request = { action: "signOut" }
     m.global.toastMessage = { message: "Signed out of Plex." }
+    m.plexSignOutWasActive = activeWasPlex
+    if not signOutSeerr
+        finishPlexSignOut()
+        return
+    end if
+    task = createObject("roSGNode", "SeerrTask")
+    task.observeFieldScoped("response", "onPlexSeerrSignedOut")
+    m.plexSeerrTask = task
+    task.control = "RUN"
+    task.request = { action: "signOut" }
+end sub
+
+sub onPlexSeerrSignedOut()
+    task = m.plexSeerrTask
+    if task = invalid then return
+    r = task.response
+    if r = invalid or r.action <> "signOut" then return
+    task.unobserveFieldScoped("response")
+    task.control = "stop"
+    m.plexSeerrTask = invalid
+    finishPlexSignOut()
+end sub
+
+' The active server falls back as removing it would.
+sub finishPlexSignOut()
     if not Registry.hasAuth()
         onSignOut()
-    else if activeWasPlex
+    else if m.plexSignOutWasActive = true
         m.switchedFromId = ""
         m.global.switchServerId = Servers.getActiveId()
     end if
