@@ -162,6 +162,14 @@ sub testResume(t as object)
     eq(t, "watched", w.UserData.Played, true)
     eq(t, "play count", w.UserData.PlayCount, 2)
     eq(t, "no offset", w.UserData.PlaybackPositionTicks, 0&)
+    ' The cards draw progress from PlayedPercentage (Jellyfin sends it; Plex has
+    ' only viewOffset and duration). 1.9.1: Continue Watching on Plex had no bars.
+    p = PlexMap_item({ ratingKey: "8", type: "movie", viewOffset: 1800000, duration: 7200000 })
+    eq(t, "percent from offset", p.UserData.PlayedPercentage, 25.0)
+    rw = PlexMap_item({ ratingKey: "9", type: "episode", viewOffset: 600000, duration: 2400000, viewCount: 1 })
+    eq(t, "percent on a rewatch", rw.UserData.PlayedPercentage, 25.0)
+    eq(t, "no percent without offset", w.UserData.DoesExist("PlayedPercentage"), false)
+    eq(t, "no percent without duration", r.UserData.DoesExist("PlayedPercentage"), false)
 end sub
 
 function streamsMd() as object
