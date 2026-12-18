@@ -154,8 +154,12 @@ sub testIdentityMatches(t as object)
     eq(t, "same machine", PlexTv_identityMatches(ok, "aaaaaaaa"), true)
     eq(t, "other machine", PlexTv_identityMatches(ok, "bbbbbbbb"), false)
     eq(t, "no id asked", PlexTv_identityMatches(ok, ""), true)
-    eq(t, "no id answered", PlexTv_identityMatches({ MediaContainer: {} }, "aaaaaaaa"), true)
-    eq(t, "no body", PlexTv_identityMatches(invalid, "aaaaaaaa"), true)
+    ' Away from home the server's private address may belong to some other
+    ' device that answers 200: without the right machine id it never wins the
+    ' race (it would then get the server's token, in clear on plain http).
+    eq(t, "no id answered", PlexTv_identityMatches({ MediaContainer: {} }, "aaaaaaaa"), false)
+    eq(t, "no body", PlexTv_identityMatches(invalid, "aaaaaaaa"), false)
+    eq(t, "not json", PlexTv_identityMatches("<html>router</html>", "aaaaaaaa"), false)
 end sub
 
 sub testServerTag(t as object)
@@ -187,7 +191,7 @@ end sub
 
 ' Every address is probed at once. Away from home the private address
 ' never answers and a stale public one may not either: the live public one
-' must still win (Prime, 1.9.0, owner's Roku on another network).
+' must still win (1.9.0: a Roku on another network could not add the server).
 sub testRaceWinner(t as object)
     lan = "https://10-0-0-5.x.plex.direct:32400"
     stale = "https://198-51-100-1.x.plex.direct:32401"

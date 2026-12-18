@@ -45,7 +45,7 @@ const suites = {
     'ListLayoutTests.brs': ['out/source/utils/ListLayout.brs'],
     'EntitiesTests.brs': ['out/source/utils/Entities.brs'],
     'PlayerSessionTests.brs': ['out/source/utils/PlayerSession.brs'],
-    'WatchlistTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/Watchlist.brs'],
+    'WatchlistTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/Watchlist.brs'],
     'SettingsSyncTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/SettingsSync.brs'],
     'WrappedTests.brs': ['out/source/utils/Wrapped.brs']
 };

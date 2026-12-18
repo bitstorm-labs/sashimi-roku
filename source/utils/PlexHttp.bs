@@ -90,6 +90,7 @@ namespace PlexHttp
     ' A request to fullUrl carrying the X-Plex-* headers, answering on port.
     function newRequest(fullUrl as string, tok as string, port as object) as object
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: Plex JSON shrinks several times over
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
         request.SetUrl(fullUrl)

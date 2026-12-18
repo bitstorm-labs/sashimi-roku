@@ -363,6 +363,7 @@ namespace PlexMap
     function plexTypeNumber(jellyfinTypes as string) as string
         if jellyfinTypes.Instr("Movie") >= 0 then return "1"
         if jellyfinTypes.Instr("Series") >= 0 then return "2"
+        if jellyfinTypes.Instr("Episode") >= 0 then return "4"
         return ""
     end function
 
@@ -423,7 +424,9 @@ namespace PlexMap
         ' show or a season as the parent and never say which) come from
         ' allLeaves, which lists a show's or a season's episodes alike, already
         ' in season/episode order. Seasons are a show's children.
-        if types.Instr("Episode") >= 0 or types.Instr("Season") >= 0
+        ' parentIsLibrary: the parent is a library section key, not an item
+        ' (Shuffle's random episode of a whole TV library): the section path.
+        if r.parentIsLibrary <> true and (types.Instr("Episode") >= 0 or types.Instr("Season") >= 0)
             leaf = types.Instr("Episode") >= 0
             path = "/library/metadata/" + parentId + "/children"
             if leaf then path = "/library/metadata/" + parentId + "/allLeaves"

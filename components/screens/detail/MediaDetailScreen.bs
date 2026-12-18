@@ -1704,7 +1704,14 @@ end sub
 ' ---------- Seasons ----------
 
 sub onSeasonsLoaded(response as object)
-    if not response.success then return
+    if not response.success
+        ' Couldn't read the seasons: say so and finish the rest of the page,
+        ' rather than leave it half drawn with nothing to explain why.
+        if response.error <> invalid then m.global.toastMessage = { message: response.error }
+        buildCastRow(m.item)
+        commitRows()
+        return
+    end if
     m.seasons = response.items
 
     m.metaLabel.text = SeriesMeta.line(m.item.ProductionYear, m.seasons.count())
@@ -1723,6 +1730,7 @@ end sub
 sub onEpisodesLoaded(response as object)
     episodes = []
     if response.success and response.items <> invalid then episodes = response.items
+    if not response.success and response.error <> invalid then m.global.toastMessage = { message: response.error }
     m.selectedEpisodes = episodes
 
     ' Rebuild the whole rowContent so the RowList stays a single multi-row list.
@@ -2275,6 +2283,9 @@ sub onWatchRefreshResponse(response as object)
 end sub
 
 sub applyEpisodeRefresh(response as object)
+    ' A failed re-read says nothing about the episodes: keep the row as it is
+    ' (an empty answer would have wiped it).
+    if not response.success then return
     ' The season shown must still be the one fetched.
     if m.itemType = "Series"
         if m.selectedSeasonIndex >= m.seasons.count() or m.seasons[m.selectedSeasonIndex].Id <> response.seasonId then return

@@ -299,6 +299,15 @@ sub testItemsQuery(t as object)
     eq(t, "q added desc", b.query.sort, "addedAt:desc")
     eq(t, "q default start", b.query["X-Plex-Container-Start"], "0")
     eq(t, "q default size", b.query["X-Plex-Container-Size"], "50")
+    ' Shuffle on a TV library asks for a random episode of the LIBRARY. Its
+    ' parentId is a section key ("4"), not an item: /library/metadata/4/allLeaves
+    ' played episodes of whichever show happened to be item 4 (2026-12-18 review).
+    sh = PlexMap_itemsQuery({ parentId: "4", parentIsLibrary: true, includeItemTypes: "Episode", sortBy: "Random", limit: 1 })
+    eq(t, "shuffle path", sh.path, "/library/sections/4/all")
+    eq(t, "shuffle type", sh.query.type, "4")
+    eq(t, "shuffle sort", sh.query.sort, "random")
+    eq(t, "shuffle size", sh.query["X-Plex-Container-Size"], "1")
+    eq(t, "show episodes unchanged", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode" }).path, "/library/metadata/77/allLeaves")
     eq(t, "q premiere", PlexMap_itemsQuery({ parentId: "4", sortBy: "PremiereDate" }).query.sort, "originallyAvailableAt")
     eq(t, "q rating", PlexMap_itemsQuery({ parentId: "4", sortBy: "CommunityRating", sortOrder: "Descending" }).query.sort, "audienceRating:desc")
     eq(t, "q runtime", PlexMap_itemsQuery({ parentId: "4", sortBy: "Runtime" }).query.sort, "duration")

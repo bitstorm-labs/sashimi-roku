@@ -146,15 +146,17 @@ namespace PlexTv
         return { id: id, username: name }
     end function
 
-    ' Whether a server's /identity answer is the server asked for (a private
-    ' address can belong to another network's server). An answer with no
-    ' machine id still passes: only a different id fails.
+    ' Whether a server's /identity answer is the server asked for. A private
+    ' address can belong to another network's device, which would otherwise
+    ' win the race and be sent the server's token, so when the machine id is
+    ' known the answer must carry that same id (Plex's /identity always does,
+    ' without a token).
     function identityMatches(json as dynamic, machineId as string) as boolean
-        if machineId = "" or type(json) <> "roAssociativeArray" then return true
+        if machineId = "" then return true
+        if type(json) <> "roAssociativeArray" then return false
         c = json.MediaContainer
-        if type(c) <> "roAssociativeArray" then return true
-        got = strOf(c.machineIdentifier)
-        return got = "" or got = machineId
+        if type(c) <> "roAssociativeArray" then return false
+        return strOf(c.machineIdentifier) = machineId
     end function
 
     ' The pick list's tag for a server: Offline, Yours, or Shared by <owner>.

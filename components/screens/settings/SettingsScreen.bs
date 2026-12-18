@@ -553,6 +553,9 @@ sub onSignOutButton()
         end if
         Registry.clearAllAuth()
         PlexAccount.clear()
+        ' The Requests session goes too, or the next person to sign in on this
+        ' Roku would be making requests as this one.
+        SeerrStore.forget()
         m.global.serverUrl = ""
         m.global.authToken = ""
         m.global.userId = ""
@@ -993,6 +996,12 @@ end sub
 
 sub removeServer(removedId as string)
     wasActive = (removedId = Servers.getActiveId())
+    ' Sign this Roku out on that server too (Jellyfin only; Plex tokens are the
+    ' account's): left alone, the removed server kept honouring the token.
+    gone = Servers.get(removedId)
+    if gone <> invalid and ServerKind.kindOf(gone) = "jellyfin" and Servers.strOf(gone.token) <> "" and Servers.strOf(gone.url) <> ""
+        m.apiTask.request = { action: "logout", serverUrl: gone.url, token: gone.token }
+    end if
     Servers.remove(removedId)
     m.svList = Servers.getAll()
     if not Registry.hasAuth()

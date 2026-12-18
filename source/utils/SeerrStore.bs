@@ -66,9 +66,14 @@ namespace SeerrStore
         return Registry.read(SECTION, "method")
     end function
 
+    ' Every Requests session this Roku holds, not just the current address's:
+    ' a cookie for an earlier address stayed behind and signed the next person
+    ' in. plexClientId and the title are kept (they belong to the install).
     sub forget()
         sec = CreateObject("roRegistrySection", SECTION)
-        sec.Delete(Seerr.cookieKey(server()))
+        for each k in sec.GetKeyList()
+            if Left(k, 8) = "session." then sec.Delete(k)
+        end for
         sec.Delete("user")
         sec.Delete("method")
         sec.Flush()

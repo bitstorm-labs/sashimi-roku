@@ -196,7 +196,9 @@ namespace Servers
         return invalid
     end function
 
-    ' Remove a server; if it was active, activate the first remaining.
+    ' Remove a server; if it was active, activate the first remaining one with
+    ' a login (an expired first entry stranded people on the welcome screen with
+    ' no Cancel while a working login sat further down), else the first.
     ' Returns true if a server remains active, false if none left.
     function remove(id as string) as boolean
         list = getAll()
@@ -207,7 +209,12 @@ namespace Servers
         saveAll(out)
         if getActiveId() = id
             if out.count() > 0
-                activate(out[0].id)
+                fallback = usableFallback(id)
+                if fallback <> invalid
+                    activate(fallback.id)
+                else
+                    activate(out[0].id)
+                end if
                 return true
             end if
             ' Last server removed: clear the list too, not just "auth"

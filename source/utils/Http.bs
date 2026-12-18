@@ -72,6 +72,7 @@ namespace Http
     ' passes a much shorter budget (SignInError.TIMEOUT_MS).
     function getJson(url as string, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -124,6 +125,7 @@ namespace Http
     ' on any non-2xx, with the same { statusCode } meta convention as getJson.
     function getText(url as string, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -162,6 +164,7 @@ namespace Http
     ' server or a timeout, and the sign-in screen has to say which.
     function postJson(url as string, body as dynamic, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -222,6 +225,7 @@ namespace Http
     function send(method as string, path as string, body = invalid as dynamic) as object
         result = { ok: false, code: -1, data: invalid, detail: "" }
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -280,6 +284,7 @@ namespace Http
 
     function deleteRequest(url as string, timeoutMs = 0 as integer) as integer
         request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")

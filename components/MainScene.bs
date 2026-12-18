@@ -250,6 +250,10 @@ end sub
 sub onLaunchMilestone()
     milestone = m.global.launchMilestone
     if milestone = "home" then m.homeRendered = true
+    if (milestone = "home" or milestone = "playback") and m.probeAfterLaunch = true
+        m.probeAfterLaunch = false
+        measureConnection()
+    end if
     if milestone = "home" and m.awaitingLaunchPlayback then return
     if milestone = "home" or milestone = "playback" then signalLaunchComplete()
 end sub
@@ -1024,7 +1028,14 @@ end sub
 
 sub enterMainUI()
     can = Caps.forKind(m.global.serverKind)
-    measureConnection()
+    ' The probe downloads up to 8 MB; at launch that competes with Home's own
+    ' requests on the 15 s budget (cert 3.2), so it waits for the first Home
+    ' (or launch playback). Later entries (sign-in, server switch) probe now.
+    if m.homeRendered = true
+        measureConnection()
+    else
+        m.probeAfterLaunch = true
+    end if
     if can.adminDashboard
         refreshAdministrator()
     else

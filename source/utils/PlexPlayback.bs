@@ -214,6 +214,34 @@ namespace PlexPlayback
 
     ' ---- helpers ----
 
+    ' The track picks to write to the media part before deciding (Plex plays
+    ' the part's selected tracks): only ones that differ from what is already
+    ' selected. "Subtitles off" (index <= 0) is never written: the Roku shows
+    ' only burned subtitles, which the decision query controls, and writing 0
+    ' cleared the viewer's saved choice (a forced track) on every Plex client.
+    function trackPut(md as dynamic, audioIdx as integer, subIdx as integer) as object
+        curAudio = ""
+        curSub = ""
+        if type(md) = "roAssociativeArray" and type(md.Media) = "roArray" and md.Media.Count() > 0
+            media = md.Media[0]
+            if type(media) = "roAssociativeArray" and type(media.Part) = "roArray" and media.Part.Count() > 0
+                part = media.Part[0]
+                if type(part) = "roAssociativeArray" and type(part.Stream) = "roArray"
+                    for each st in part.Stream
+                        if type(st) = "roAssociativeArray" and st.selected = true
+                            if intOf(st.streamType) = 2 then curAudio = PlexMap.txt(intOf(st.id))
+                            if intOf(st.streamType) = 3 then curSub = PlexMap.txt(intOf(st.id))
+                        end if
+                    end for
+                end if
+            end if
+        end if
+        pick = {}
+        if audioIdx >= 0 and PlexMap.txt(audioIdx) <> curAudio then pick.audioStreamID = PlexMap.txt(audioIdx)
+        if subIdx > 0 and PlexMap.txt(subIdx) <> curSub then pick.subtitleStreamID = PlexMap.txt(subIdx)
+        return pick
+    end function
+
     function isNumber(v as dynamic) as boolean
         return PlexMap.isNum(v)
     end function
