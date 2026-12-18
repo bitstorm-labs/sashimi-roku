@@ -91,6 +91,14 @@ namespace PlexMap
 
     ' ---- translation ----
 
+    ' Epoch seconds as the UTC ISO-8601 string Jellyfin sends
+    ' ("2022-06-13T03:03:08.0000000Z"); ContinueWatching reads the first 19.
+    function isoFromEpoch(secs as dynamic) as string
+        dt = CreateObject("roDateTime")
+        dt.FromSeconds(Int(secs))
+        return Left(dt.ToISOString(), 19) + ".0000000Z"
+    end function
+
     function item(md as object) as object
         md = aa(md)
         kind = typeOf(txt(md.type))
@@ -183,6 +191,7 @@ namespace PlexMap
             IsFavorite: false
         }
         if isNum(md.viewCount) then out.UserData.PlayCount = Int(md.viewCount)
+        if isNum(md.lastViewedAt) and md.lastViewedAt > 0 then out.UserData.LastPlayedDate = isoFromEpoch(md.lastViewedAt)
         return out
     end function
 
