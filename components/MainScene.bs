@@ -607,8 +607,8 @@ end sub
 
 ' ---------- Auth ----------
 
-' prefill: a saved server entry to sign back in to (its url and user name
-' fill the form), or invalid for a blank form.
+' prefill: a saved server entry to sign back in to (a Jellyfin one fills the
+' form, a Plex one reopens Plex sign-in), or invalid for the kind choice.
 sub showAuthScreen(prefill = invalid as dynamic)
     m.top.signalBeacon("AppDialogInitiate")
     clearAllScreens()
@@ -646,8 +646,7 @@ sub onKindChosen(event as object)
     end if
 end sub
 
-' prefill: a saved server entry to sign back in to (its url and user name
-' fill the form), or invalid for a blank form.
+' The Jellyfin sign-in form; a prefill entry fills its address and user name.
 sub showJellyfinAuth(prefill as dynamic)
     dismissAuthScreen()
     screen = createObject("roSGNode", "ServerConnectionScreen")

@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Caps.bs"
 ' Accent colours per server kind: purple for Jellyfin as always, Plex gold
 ' with a dark foreground (white on gold is unreadable). Colours are
 ' #RRGGBBAA. assetSuffix names the baked PNG variants (e.g. focus rings).

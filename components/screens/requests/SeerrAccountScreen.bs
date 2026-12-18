@@ -245,6 +245,19 @@ sub stopPlex()
 end sub
 
 sub onPoll()
+    if m.reusing = true and m.pin = invalid
+        ' The stored-token check never answered: its task is stuck.
+        if CreateObject("roDateTime").AsSeconds() - m.checkStarted >= Seerr.PLEX_CHECK_SECONDS
+            m.pollTimer.control = "stop"
+            m.reusing = false
+            m.checking = false
+            m.busy = false
+            restartTask()
+            showError(Seerr.PLEX_SLOW_MESSAGE)
+            render()
+        end if
+        return
+    end if
     if m.pin = invalid then return
     now = CreateObject("roDateTime").AsSeconds()
     stage = Seerr.plexPollStep(m.pin.started, now, m.checking = true, m.checkStarted)
@@ -292,7 +305,11 @@ sub onResponse()
             m.reusing = true
             m.checking = true
             m.checkStarted = CreateObject("roDateTime").AsSeconds()
-            m.task.request = { action: "plexCheck", reuse: true, purpose: m.top.purpose, context: 0 }
+            m.busy = true
+            ' The poll timer only watches this check for going silent.
+            m.pollTimer.control = "start"
+            m.task.request = { action: "plexCheck", reuse: true, purpose: m.top.purpose, context: "reuse" }
+            render()
             return
         else if r.success = true
             m.pin = { id: r.pinId, code: r.code, started: CreateObject("roDateTime").AsSeconds() }
@@ -310,9 +327,12 @@ sub onResponse()
         m.checkStarted = -1
         ' An answer about a code since cancelled or replaced is not this one's.
         if m.reusing = true
+            ' An answer about a check since given up on is not this one's.
+            if Seerr.getStr(r, "context") <> "reuse" then return
             m.reusing = false
             m.busy = false
-        else if m.pin = invalid or Seerr.getInt(r, "context") <> m.pin.id
+            m.pollTimer.control = "stop"
+        else if m.pin = invalid or Seerr.getStr(r, "context") <> m.pin.id
             return
         end if
         if r.waiting = true

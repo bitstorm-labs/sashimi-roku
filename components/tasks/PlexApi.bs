@@ -82,7 +82,7 @@ namespace PlexApi
     end function
 
     function tvPinStart() as object
-        r = PlexHttp.sendTo("POST", Seerr.plexPinUrl(-1), "", 0)
+        r = PlexHttp.sendTo("POST", Seerr.plexPinUrl(""), "", 0)
         pin = invalid
         if r.ok then pin = Seerr.plexPin(r.data)
         if pin = invalid then return { success: false, error: "Couldn't start Plex sign-in. Try again." }
@@ -90,7 +90,7 @@ namespace PlexApi
     end function
 
     function tvPinCheck(request as object) as object
-        r = PlexHttp.sendTo("GET", Seerr.plexPinUrl(Seerr.getInt(request, "pinId")), "", 0)
+        r = PlexHttp.sendTo("GET", Seerr.plexPinUrl(Seerr.getStr(request, "pinId")), "", 0)
         pinStep = Seerr.plexPinStep(r.code, r.data)
         if pinStep = "gone" then return { success: false, error: Seerr.plexPinMessage(pinStep), kind: "pinGone" }
         if pinStep <> "linked" then return { success: true, waiting: true, warning: Seerr.plexPinMessage(pinStep) }

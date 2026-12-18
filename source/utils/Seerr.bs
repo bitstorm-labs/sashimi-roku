@@ -1241,13 +1241,22 @@ namespace Seerr
 
     ' Plex's PIN flow: POST https://plex.tv/api/v2/pins?strong=false shows a
     ' four-character code for plex.tv/link; GET .../pins/{id} until authToken
-    ' is set; the token is handed to Seerr (POST /auth/plex) once and never
-    ' stored.
-    function plexPinUrl(pinId as integer) as string
-        if pinId < 0 then return "https://plex.tv/api/v2/pins?strong=false"
-        ' StrI, not Str: Str() prints a PIN id of a billion or more in
-        ' scientific notation on a device ("1.8069e+09"), a 404 at plex.tv.
-        return "https://plex.tv/api/v2/pins/" + StrI(pinId, 10).Trim()
+    ' is set. The token goes to Seerr (POST /auth/plex) or the Watchlist, and
+    ' is kept as the shared Plex account (PlexAccount).
+    ' The id travels as a STRING: it is past 2^31 for some PINs, and an
+    ' Integer read through Int()/Str() loses digits or turns negative on a
+    ' device. "" asks for a new PIN.
+    function plexPinUrl(pinId as string) as string
+        if pinId = "" then return "https://plex.tv/api/v2/pins?strong=false"
+        return "https://plex.tv/api/v2/pins/" + pinId
+    end function
+
+    ' A JSON number or string id as its digits ("" when it is neither).
+    function plexPinId(v as dynamic) as string
+        t = type(v)
+        if t = "roString" or t = "String" then return v.Trim()
+        if t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" then return v.ToStr().Trim()
+        return ""
     end function
 
     function plexHeaders(clientId as string, version as string) as object
@@ -1261,12 +1270,12 @@ namespace Seerr
         }
     end function
 
-    ' A PIN answer: { id, code, token } ("" until linked), or invalid.
+    ' A PIN answer: { id (a string), code, token } ("" until linked), or invalid.
     function plexPin(raw as dynamic) as dynamic
         if not isAA(raw) then return invalid
-        id = getInt(raw, "id")
+        id = plexPinId(raw.id)
         code = getStr(raw, "code")
-        if id < 0 or code = "" then return invalid
+        if id = "" or code = "" then return invalid
         return { id: id, code: code, token: getStr(raw, "authToken") }
     end function
 

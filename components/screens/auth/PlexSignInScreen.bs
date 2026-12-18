@@ -1,10 +1,8 @@
-import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/PlexTv.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/Servers.bs"
-import "pkg:/source/utils/Registry.bs"
 
 ' Stages: "starting" (asking plex.tv for a code), "code" (plex.tv/link panel,
 ' polled every 2 s for 900 s), "loading" (reading the account's servers),
@@ -85,6 +83,9 @@ end sub
 sub startPin()
     m.stage = "starting"
     m.pin = invalid
+    ' The poll timer also watches this request for going silent (onPoll).
+    m.startedAt = CreateObject("roDateTime").AsSeconds()
+    m.pollTimer.control = "start"
     m.titleLabel.text = "Sign in with Plex"
     m.subLabel.text = ""
     render()
@@ -101,7 +102,20 @@ sub send(request as object)
 end sub
 
 sub onPoll()
-    if m.pin = invalid then return
+    if m.pin = invalid
+        if m.stage = "starting"
+            now = CreateObject("roDateTime").AsSeconds()
+            if Seerr.plexPollStep(m.startedAt, now, true, m.startedAt) = "timeout"
+                ' plexPinStart never answered: its task is stuck.
+                m.pollTimer.control = "stop"
+                restartTask()
+                m.stage = "expired"
+                showError(Seerr.PLEX_SLOW_MESSAGE)
+                render()
+            end if
+        end if
+        return
+    end if
     now = CreateObject("roDateTime").AsSeconds()
     pollStage = Seerr.plexPollStep(m.pin.started, now, m.checking, m.checkStarted)
     if pollStage = "expire"
@@ -155,6 +169,7 @@ sub onResponse()
             m.stage = "code"
             m.pollTimer.control = "start"
         else
+            m.pollTimer.control = "stop"
             m.stage = "expired"
             showError(Seerr.failureText(r))
         end if
@@ -162,7 +177,7 @@ sub onResponse()
     else if action = "plexPinCheck"
         m.checking = false
         m.checkStarted = -1
-        if m.pin = invalid or Seerr.getInt(r, "context") <> m.pin.id then return
+        if m.pin = invalid or Seerr.getStr(r, "context") <> m.pin.id then return
         if r.waiting = true
             showError(Seerr.getStr(r, "warning"))
             return
@@ -180,7 +195,6 @@ sub onResponse()
         if r.success = true
             m.servers = r.servers
             m.userName = Seerr.getStr(r, "username")
-            m.accountId = Seerr.getStr(r, "accountId")
             m.ticked = {}
             for each s in m.servers
                 if PlexTv.preselect(s) then m.ticked[s.machineId] = true
@@ -229,7 +243,6 @@ sub probeNext()
     end if
     s = m.pending[0]
     m.pending.delete(0)
-    m.probing = s.name
     render()
     send({ action: "plexResolve", machineId: s.machineId, connections: s.connections, context: m.gen })
 end sub
@@ -277,7 +290,7 @@ sub render()
     else if m.stage = "loading"
         m.body.appendChild(label("Loading your servers" + Chr(8230), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 36), "#AAAAAAFF"))
     else if m.stage = "failed"
-        m.body.appendChild(label("Press Back to leave.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
+        m.body.appendChild(label("Press Select to try again, or Back to leave.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
     else
         drawList()
     end if
@@ -379,6 +392,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.stage = "expired" and key = "OK"
         showError("")
         startPin()
+        return true
+    end if
+    if m.stage = "failed" and key = "OK"
+        showError("")
+        loadServers()
         return true
     end if
     if m.stage <> "list" then return true
