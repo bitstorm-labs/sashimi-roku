@@ -10,12 +10,12 @@ namespace ServerKind
     end function
 
     ' The same Plex server shared to the same account is one entry, however
-    ' many times the account's resource list is read.
-    function isDuplicatePlex(list as object, machineId as string, accountId as string) as boolean
+    ' many times the account's resource list is read: that entry, or invalid.
+    function findPlex(list as object, machineId as string, accountId as string) as dynamic
         for each s in list
-            if kindOf(s) = "plex" and s.machineId = machineId and s.userId = accountId then return true
+            if kindOf(s) = "plex" and s.machineId = machineId and s.userId = accountId then return s
         end for
-        return false
+        return invalid
     end function
 
     ' The switcher's kind label: Jellyfin, Plex, or Plex · shared.

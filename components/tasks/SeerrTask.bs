@@ -434,7 +434,9 @@ function doPlexCheck(r as object) as object
     ' The sign-in answers now; linking the Watchlist is a separate request
     ' (watchlistAutoLink), so a missing plugin or a slow server never holds
     ' up or fails it. The token waits here, on this thread, until then.
-    if out.success = true
+    ' Not on Plex: the Watchlist is Jellyfin's plugin, and the plex.tv
+    ' account token must never go to a (possibly a friend's) Plex server.
+    if out.success = true and Caps.forKind(activeKind()).watchlist
         m.autoLinkToken = token
         out.autoLink = true
     end if
@@ -458,6 +460,7 @@ end function
 ' token; a different account is never switched silently: the token is held
 ' here, on this thread, until the person answers watchlistReplace.
 function linkWatchlist(token as string, auto as boolean) as object
+    if not Caps.forKind(activeKind()).watchlist then return {}
     stage = "first"
     if auto
         stage = Watchlist.autoLinkStep(WatchlistApi.view())

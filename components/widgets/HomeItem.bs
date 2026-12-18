@@ -6,7 +6,6 @@ sub init()
     m.top.findNode("countdownLabel").color = Theme.accent(kind)
     ' Ring art is baked per accent colour; the screen is rebuilt on a server
     ' switch, so the kind cannot change under this item.
-    kind = m.global.serverKind
     m.top.findNode("focusRing").uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
     m.top.findNode("wrappedRing").uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
     m.top.findNode("circularGlow").uri = Theme.image("pkg:/images/circle_ring.png", kind)

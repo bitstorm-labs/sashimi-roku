@@ -1,4 +1,3 @@
-import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Theme.bs"
 
 ' Welcome / Add Server: Jellyfin or Plex. Focus is virtual (the screen keeps

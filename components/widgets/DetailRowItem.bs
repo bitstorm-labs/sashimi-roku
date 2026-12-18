@@ -9,7 +9,6 @@ sub init()
     m.top.findNode("epProgress").color = Theme.accent(kind)
     ' Ring art is baked per accent colour; the screen is rebuilt on a server
     ' switch, so the kind cannot change under this item.
-    kind = m.global.serverKind
     m.top.findNode("epFocus").uri = Theme.image("pkg:/images/focus_ring_r8.9.png", kind)
     m.top.findNode("castRing").uri = Theme.image("pkg:/images/circle_ring.png", kind)
     m.pillGroup = m.top.findNode("pillGroup")

@@ -6,14 +6,6 @@ import "pkg:/source/utils/ServerKind.bs"
 ' the ACTIVE server so every existing consumer keeps working unchanged.
 namespace Servers
 
-    function kindOf(entry as dynamic) as string
-        return ServerKind.kindOf(entry)
-    end function
-
-    function isDuplicatePlex(list as object, machineId as string, accountId as string) as boolean
-        return ServerKind.isDuplicatePlex(list, machineId, accountId)
-    end function
-
     function getAll() as object
         list = Registry.readJson("servers", "list")
         if list = invalid or type(list) <> "roArray" then return []
@@ -107,10 +99,7 @@ namespace Servers
         list = getAll()
         firstId = ""
         for each e in entries
-            entry = invalid
-            for each s in list
-                if ServerKind.kindOf(s) = "plex" and s.machineId = e.machineId and s.userId = accountId then entry = s
-            end for
+            entry = ServerKind.findPlex(list, e.machineId, accountId)
             if entry = invalid
                 entry = { id: CreateObject("roDeviceInfo").GetRandomUUID() }
                 list.push(entry)

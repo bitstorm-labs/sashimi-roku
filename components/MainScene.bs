@@ -1059,7 +1059,10 @@ sub enterMainUI()
 
     liftOverlays()
     m.sidebar.visible = true
-    m.reminderBanner.active = true
+    ' SashimiTV reminders are Jellyfin channel airings: on Plex one would ring
+    ' and Play could not tune it (and it would be used up). They wait for a
+    ' Jellyfin server.
+    m.reminderBanner.active = can.channels
 
     ' Focus the content so the app opens with the rail resting (collapsed);
     ' LEFT from content reveals/expands the rail (Plex behavior).

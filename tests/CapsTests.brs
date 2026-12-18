@@ -106,10 +106,10 @@ sub testDuplicatePlex(t as object)
         { id: "a", url: "http://x", userId: "1" }
         { id: "b", kind: "plex", machineId: "aaaa", userId: "42" }
     ]
-    eq(t, "same machine+account", ServerKind_isDuplicatePlex(list, "aaaa", "42"), true)
-    eq(t, "other account", ServerKind_isDuplicatePlex(list, "aaaa", "43"), false)
-    eq(t, "other machine", ServerKind_isDuplicatePlex(list, "bbbb", "42"), false)
-    eq(t, "jellyfin entry never matches", ServerKind_isDuplicatePlex([{ id: "a", machineId: "aaaa", userId: "42" }], "aaaa", "42"), false)
+    eq(t, "same machine+account", ServerKind_findPlex(list, "aaaa", "42").id, "b")
+    eq(t, "other account", ServerKind_findPlex(list, "aaaa", "43"), invalid)
+    eq(t, "other machine", ServerKind_findPlex(list, "bbbb", "42"), invalid)
+    eq(t, "jellyfin entry never matches", ServerKind_findPlex([{ id: "a", machineId: "aaaa", userId: "42" }], "aaaa", "42"), invalid)
 end sub
 
 ' Side-menu and Home destinations a kind offers: SashimiTV, Lists, the
