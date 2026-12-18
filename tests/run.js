@@ -21,6 +21,7 @@ const suites = {
     'SeriesMetaTests.brs': ['out/source/utils/SeriesMeta.brs'],
     'ImageUrlTests.brs': ['out/source/utils/ImageUrl.brs'],
     'RowWindowTests.brs': ['out/source/utils/RowWindow.brs'],
+    'CapsTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs'],
     'RemoteControlTests.brs': ['out/source/utils/RemoteControl.brs'],

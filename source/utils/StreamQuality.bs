@@ -449,13 +449,13 @@ namespace StreamQuality
     ' decode it plays for two seconds and then freezes on, with no error to
     ' retry from (Oct 2026, a remote viewer's every episode). AAC is held to
     ' stereo unless the device says it decodes six channels.
-    function audioProfile(caps as object) as object
+    function audioProfile(deviceCaps as object) as object
         dolby = []
-        if caps.ac3 then dolby.push("ac3")
-        if caps.eac3 then dolby.push("eac3")
-        surroundAac = caps.surround and caps.aac6
+        if deviceCaps.ac3 then dolby.push("ac3")
+        if deviceCaps.eac3 then dolby.push("eac3")
+        surroundAac = deviceCaps.surround and deviceCaps.aac6
         channels = "2"
-        if caps.surround and (surroundAac or dolby.Count() > 0) then channels = "6"
+        if deviceCaps.surround and (surroundAac or dolby.Count() > 0) then channels = "6"
         stream = "aac"
         if dolby.Count() > 0
             if channels = "6"

@@ -1,0 +1,21 @@
+' Pure helpers over saved-server entries, kept apart from Servers.bs because
+' that module imports the registry and cannot load in the off-device tests.
+namespace ServerKind
+
+    ' Entries saved before Plex existed carry no kind: they are Jellyfin.
+    function kindOf(entry as dynamic) as string
+        if entry = invalid or type(entry) <> "roAssociativeArray" then return "jellyfin"
+        if entry.kind = invalid or entry.kind = "" then return "jellyfin"
+        return entry.kind
+    end function
+
+    ' The same Plex server shared to the same account is one entry, however
+    ' many times the account's resource list is read.
+    function isDuplicatePlex(list as object, machineId as string, accountId as string) as boolean
+        for each s in list
+            if kindOf(s) = "plex" and s.machineId = machineId and s.userId = accountId then return true
+        end for
+        return false
+    end function
+
+end namespace

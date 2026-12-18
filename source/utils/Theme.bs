@@ -1,0 +1,26 @@
+' Accent colours per server kind: purple for Jellyfin as always, Plex gold
+' with a dark foreground (white on gold is unreadable). Colours are
+' #RRGGBBAA. assetSuffix names the baked PNG variants (e.g. focus rings).
+namespace Theme
+
+    function accent(kind as string) as string
+        if Caps.isPlex(kind) then return "#E5A00DFF"
+        return "#8C5CC7FF"
+    end function
+
+    function accentBright(kind as string) as string
+        if Caps.isPlex(kind) then return "#E5A00DFF"
+        return "#BD3EEDFF"
+    end function
+
+    function onAccent(kind as string) as string
+        if Caps.isPlex(kind) then return "#111111FF"
+        return "#FFFFFFFF"
+    end function
+
+    function assetSuffix(kind as string) as string
+        if Caps.isPlex(kind) then return "_plex"
+        return ""
+    end function
+
+end namespace
