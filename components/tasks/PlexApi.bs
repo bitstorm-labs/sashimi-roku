@@ -122,22 +122,57 @@ namespace PlexApi
         }
     end function
 
-    ' The first of a server's addresses that answers /identity within 3 s
-    ' ("" when none does within the 6 s budget). The caller sends the raw
-    ' connections list.
+    ' The best of a server's addresses that answers /identity within the 6 s
+    ' budget ("" when none does). All are asked at once: tried one after
+    ' another, a private address that cannot answer away from home and a
+    ' stale public one used up the budget before the live one was tried
+    ' (1.9.0: "Prime could not be reached" on a Roku on another network).
+    ' The caller sends the raw connections list.
     function tvResolve(request as object) as object
         machineId = ""
         if type(request.machineId) = "roString" or type(request.machineId) = "String" then machineId = request.machineId
-        clock = CreateObject("roTimespan")
-        for each uri in PlexTv.preferFirst(PlexTv.orderConnections(request.connections), request.preferUri)
-            waitMs = PlexTv.probeWaitMs(clock.TotalMilliseconds(), RESOLVE_BUDGET_MS, PROBE_TIMEOUT_MS)
-            if waitMs = 0 then exit for
+        ordered = PlexTv.preferFirst(PlexTv.orderConnections(request.connections), request.preferUri)
+        relay = PlexTv.relaySet(request.connections)
+        port = CreateObject("roMessagePort")
+        pending = {}     ' source identity -> { uri, request }
+        answered = {}
+        finished = {}
+        for each uri in ordered
             base = uri
             if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
-            r = PlexHttp.sendTo("GET", base + "/identity", "", waitMs)
-            if r.ok and PlexTv.identityMatches(r.data, machineId) then return { success: true, uri: uri, machineId: machineId }
+            req = PlexHttp.newRequest(base + "/identity", "", port)
+            if req.AsyncGetToString()
+                pending[req.GetIdentity().ToStr()] = { uri: uri, request: req }
+            else
+                finished[uri] = true
+            end if
         end for
-        return { success: true, uri: "", machineId: machineId }
+        clock = CreateObject("roTimespan")
+        winner = PlexTv.raceWinner(ordered, relay, answered, finished)
+        while winner = "" and pending.Count() > 0
+            remainMs = RESOLVE_BUDGET_MS - clock.TotalMilliseconds()
+            if remainMs <= 0 then exit while
+            msg = wait(remainMs, port)
+            if msg = invalid then exit while
+            if type(msg) = "roUrlEvent" and msg.GetInt() = 1
+                id = msg.GetSourceIdentity().ToStr()
+                p = pending[id]
+                if p <> invalid
+                    pending.Delete(id)
+                    finished[p.uri] = true
+                    code = msg.GetResponseCode()
+                    if code >= 200 and code < 300 and PlexTv.identityMatches(ParseJSON(Http.stripBom(msg.GetString())), machineId) then answered[p.uri] = true
+                    winner = PlexTv.raceWinner(ordered, relay, answered, finished)
+                end if
+            end if
+        end while
+        ' Out of time: whatever answered counts, a relay included.
+        for each id in pending
+            pending[id].request.AsyncCancel()
+            finished[pending[id].uri] = true
+        end for
+        if winner = "" then winner = PlexTv.raceWinner(ordered, relay, answered, finished)
+        return { success: true, uri: winner, machineId: machineId }
     end function
 
     function unsupported(action as dynamic) as object

@@ -17,7 +17,7 @@ sub main()
     testServerTag(t)
     testAddLabel(t)
     testPreferFirst(t)
-    testProbeWait(t)
+    testRaceWinner(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -185,25 +185,40 @@ sub testPreferFirst(t as object)
     eq(t, "invalid saved", PlexTv_preferFirst(ordered, invalid).join("|"), ordered.join("|"))
 end sub
 
-' The launch probe's budget: each address gets up to 3 s, all of them
-' together 6 s, so a server that is off reaches Home's "Could not reach your
-' server." well inside cert 3.2's 15 s. 0 = stop probing.
-sub testProbeWait(t as object)
-    eq(t, "first probe full", PlexTv_probeWaitMs(0, 6000, 3000), 3000)
-    eq(t, "second probe full", PlexTv_probeWaitMs(3000, 6000, 3000), 3000)
-    eq(t, "third probe trimmed", PlexTv_probeWaitMs(4500, 6000, 3000), 1500)
-    eq(t, "budget spent", PlexTv_probeWaitMs(6000, 6000, 3000), 0)
-    eq(t, "past budget", PlexTv_probeWaitMs(9000, 6000, 3000), 0)
-    eq(t, "too little left to bother", PlexTv_probeWaitMs(5700, 6000, 3000), 0)
-    ' Three dead addresses at their full wait still stop at the budget.
-    elapsed = 0
-    probes = 0
-    w = PlexTv_probeWaitMs(elapsed, 6000, 3000)
-    while w > 0
-        probes = probes + 1
-        elapsed = elapsed + w
-        w = PlexTv_probeWaitMs(elapsed, 6000, 3000)
-    end while
-    eq(t, "dead addresses within budget", elapsed <= 6000, true)
-    eq(t, "dead addresses probe count", probes, 2)
+' Every address is probed at once. Away from home the private address
+' never answers and a stale public one may not either: the live public one
+' must still win (Prime, 1.9.0, owner's Roku on another network).
+sub testRaceWinner(t as object)
+    lan = "https://10-0-0-5.x.plex.direct:32400"
+    stale = "https://198-51-100-1.x.plex.direct:32401"
+    live = "https://203-0-113-9.x.plex.direct:32401"
+    rel = "https://10-9-9-9.x.plex.direct:8443"
+    ordered = [lan, stale, live, rel]
+    relay = PlexTv_relaySet([{ uri: lan, local: true }, { uri: stale }, { uri: live }, { uri: rel, relay: true }])
+    eq(t, "relay set", relay.DoesExist(rel) and relay.Count() = 1, true)
+    eq(t, "nothing yet", PlexTv_raceWinner(ordered, relay, {}, {}), "")
+    ' The live remote answers while LAN and the stale one are still hanging.
+    ans = {}
+    ans[live] = true
+    eq(t, "live remote wins before dead ones time out", PlexTv_raceWinner(ordered, relay, ans, ans), live)
+    ' At home: LAN answers first and wins.
+    home = {}
+    home[lan] = true
+    eq(t, "lan wins", PlexTv_raceWinner(ordered, relay, home, home), lan)
+    ' Both answered: the better-ranked one.
+    both = {}
+    both[lan] = true
+    both[live] = true
+    eq(t, "rank breaks a tie", PlexTv_raceWinner(ordered, relay, both, both), lan)
+    ' Only the relay answered: wait while a direct address may still answer.
+    r = {}
+    r[rel] = true
+    eq(t, "relay waits for direct ones", PlexTv_raceWinner(ordered, relay, r, r), "")
+    all = {}
+    for each u in ordered
+        all[u] = true
+    end for
+    eq(t, "relay once direct ones failed", PlexTv_raceWinner(ordered, relay, r, all), rel)
+    eq(t, "none answered", PlexTv_raceWinner(ordered, relay, {}, all), "")
+    eq(t, "no addresses", PlexTv_raceWinner([], {}, {}, {}), "")
 end sub
