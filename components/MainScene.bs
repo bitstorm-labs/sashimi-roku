@@ -41,6 +41,9 @@ sub init()
         memoryTier: budget.tier
         memoryLimitKb: budget.limitKb
         reminderShowing: false
+        ' The launch probe found none of the active Plex server's addresses
+        ' answering: its library read waits the probe's 3 s, not 30 s.
+        plexUnreachable: false
     })
 
     initDeviceId()
@@ -433,6 +436,7 @@ sub openActiveSession(deepLink as boolean, detailItem = invalid as dynamic)
     ' A probe for a server switched away from meanwhile is dropped with it.
     stopResolve()
     m.pendingOpen = invalid
+    m.global.plexUnreachable = false
     if m.global.serverKind <> "plex" or entry = invalid or ServerKind.kindOf(entry) <> "plex"
         m.deepLinkCover.visible = false
         finishOpen(deepLink, detailItem)
@@ -467,6 +471,7 @@ sub onActiveResolved()
     if pending.id <> Servers.getActiveId() then return
     uri = ""
     if r.uri <> invalid then uri = r.uri
+    m.global.plexUnreachable = (uri = "")
     entry = Servers.get(pending.id)
     if uri <> "" and entry <> invalid and entry.uri <> uri
         Servers.setPlexUri(pending.id, uri)
@@ -828,6 +833,7 @@ sub onPlexAdded(event as object)
     m.switchedFromId = ""
     dismissAuthScreen()
     restoreSession()
+    m.global.plexUnreachable = false
     enterMainUI()
     processDeepLink()
 end sub

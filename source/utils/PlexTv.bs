@@ -95,6 +95,16 @@ namespace PlexTv
         return out
     end function
 
+    ' How long the next connection probe may wait, elapsedMs into a resolve
+    ' with budgetMs for all of them: perProbeMs, trimmed to what is left, or
+    ' 0 to stop (under half a second left is too little for an answer).
+    function probeWaitMs(elapsedMs as integer, budgetMs as integer, perProbeMs as integer) as integer
+        left = budgetMs - elapsedMs
+        if left < 500 then return 0
+        if left < perProbeMs then return left
+        return perProbeMs
+    end function
+
     function userUrl() as string
         return "https://plex.tv/api/v2/user"
     end function

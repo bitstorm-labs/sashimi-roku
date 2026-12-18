@@ -13,8 +13,11 @@ namespace PlexApi
     ' limit of its own.
     const DEFAULT_ROW = 20
 
-    ' How long one server address gets to answer /identity.
+    ' How long one server address gets to answer /identity, and all of a
+    ' server's addresses together: with the server off, Home still says
+    ' "Could not reach your server." well inside cert 3.2's 15 s.
     const PROBE_TIMEOUT_MS = 3000
+    const RESOLVE_BUDGET_MS = 6000
 
     function handle(request as object) as object
         action = request.action
@@ -120,14 +123,18 @@ namespace PlexApi
     end function
 
     ' The first of a server's addresses that answers /identity within 3 s
-    ' ("" when none does). The caller sends the raw connections list.
+    ' ("" when none does within the 6 s budget). The caller sends the raw
+    ' connections list.
     function tvResolve(request as object) as object
         machineId = ""
         if type(request.machineId) = "roString" or type(request.machineId) = "String" then machineId = request.machineId
+        clock = CreateObject("roTimespan")
         for each uri in PlexTv.preferFirst(PlexTv.orderConnections(request.connections), request.preferUri)
+            waitMs = PlexTv.probeWaitMs(clock.TotalMilliseconds(), RESOLVE_BUDGET_MS, PROBE_TIMEOUT_MS)
+            if waitMs = 0 then exit for
             base = uri
             if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
-            r = PlexHttp.sendTo("GET", base + "/identity", "", PROBE_TIMEOUT_MS)
+            r = PlexHttp.sendTo("GET", base + "/identity", "", waitMs)
             if r.ok and PlexTv.identityMatches(r.data, machineId) then return { success: true, uri: uri, machineId: machineId }
         end for
         return { success: true, uri: "", machineId: machineId }
@@ -172,9 +179,14 @@ namespace PlexApi
     ' ---- views ----
 
     function plexDoGetLibraryViews() as object
+        ' The launch probe found no address answering (MainScene): ask the
+        ' saved one with the probe's wait, not 30 s, so Home says so at once.
+        ' A later reload that gets through clears it.
+        if m.global.plexUnreachable = true and (m.httpTimeoutMs = invalid or m.httpTimeoutMs = 0) then m.httpTimeoutMs = PROBE_TIMEOUT_MS
         meta = {}
         c = PlexHttp.getJson("/library/sections", invalid, meta)
         if c <> invalid
+            if m.global.plexUnreachable = true then m.global.plexUnreachable = false
             return { success: true, action: "getLibraryViews", items: PlexMap.views(c).Items }
         end if
         code = 0
@@ -573,7 +585,6 @@ namespace PlexApi
         if meta.statusCode <> invalid then code = meta.statusCode
         return { success: true, action: "getThemeMedia", itemId: itemId, streamUrl: streamUrl, resolved: (code >= 200 and code < 300) }
     end function
-
 
     ' ---- playback ----
 

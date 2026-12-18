@@ -17,6 +17,7 @@ sub main()
     testServerTag(t)
     testAddLabel(t)
     testPreferFirst(t)
+    testProbeWait(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -182,4 +183,27 @@ sub testPreferFirst(t as object)
     eq(t, "unknown kept out", PlexTv_preferFirst(ordered, "https://gone.example.test").join("|"), ordered.join("|"))
     eq(t, "empty saved", PlexTv_preferFirst(ordered, "").join("|"), ordered.join("|"))
     eq(t, "invalid saved", PlexTv_preferFirst(ordered, invalid).join("|"), ordered.join("|"))
+end sub
+
+' The launch probe's budget: each address gets up to 3 s, all of them
+' together 6 s, so a server that is off reaches Home's "Could not reach your
+' server." well inside cert 3.2's 15 s. 0 = stop probing.
+sub testProbeWait(t as object)
+    eq(t, "first probe full", PlexTv_probeWaitMs(0, 6000, 3000), 3000)
+    eq(t, "second probe full", PlexTv_probeWaitMs(3000, 6000, 3000), 3000)
+    eq(t, "third probe trimmed", PlexTv_probeWaitMs(4500, 6000, 3000), 1500)
+    eq(t, "budget spent", PlexTv_probeWaitMs(6000, 6000, 3000), 0)
+    eq(t, "past budget", PlexTv_probeWaitMs(9000, 6000, 3000), 0)
+    eq(t, "too little left to bother", PlexTv_probeWaitMs(5700, 6000, 3000), 0)
+    ' Three dead addresses at their full wait still stop at the budget.
+    elapsed = 0
+    probes = 0
+    w = PlexTv_probeWaitMs(elapsed, 6000, 3000)
+    while w > 0
+        probes = probes + 1
+        elapsed = elapsed + w
+        w = PlexTv_probeWaitMs(elapsed, 6000, 3000)
+    end while
+    eq(t, "dead addresses within budget", elapsed <= 6000, true)
+    eq(t, "dead addresses probe count", probes, 2)
 end sub
