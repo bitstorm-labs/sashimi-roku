@@ -24,4 +24,17 @@ namespace Theme
         return ""
     end function
 
+    ' A baked PNG's path for the kind: "x.9.png" -> "x_plex.9.png", "x.png" ->
+    ' "x_plex.png". Jellyfin gets the path back untouched, so its assets stay
+    ' exactly the files that shipped. Only tinted assets (focus rings, the
+    ' sidebar's selected icons) have _plex twins.
+    function image(path as string, kind as string) as string
+        suffix = assetSuffix(kind)
+        if suffix = "" then return path
+        n = Len(path)
+        if n > 6 and Right(path, 6) = ".9.png" then return Left(path, n - 6) + suffix + ".9.png"
+        if n > 4 and Right(path, 4) = ".png" then return Left(path, n - 4) + suffix + ".png"
+        return path
+    end function
+
 end namespace

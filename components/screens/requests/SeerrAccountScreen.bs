@@ -2,6 +2,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/Watchlist.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' The Seerr account (Apple's RequestsSettingsView). Each person signs in as
 ' themselves, with Plex (a PIN shown here, linked at plex.tv/link) or a Seerr
@@ -119,7 +120,7 @@ sub drawButtons()
         bg.width = 900
         bg.height = 80
         isOn = focused and i = m.btnIdx
-        if isOn then bg.uri = "pkg:/images/btn_white_focus.9.png" else bg.uri = "pkg:/images/btn_dark.9.png"
+        if isOn then bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/btn_dark.9.png"
         cell.appendChild(bg)
         lbl = CreateObject("roSGNode", "Label")
         lbl.text = b.label

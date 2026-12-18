@@ -1,8 +1,12 @@
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Fades.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("heroChannelLabel").color = Theme.accent(kind)
     m.tmdbLogo = m.top.findNode("tmdbLogo")
     m.heroImage = m.top.findNode("heroImage")
     m.heroFadeLeft = m.top.findNode("heroFadeLeft")

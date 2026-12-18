@@ -57,5 +57,20 @@ for (const f of files) {
         }
     });
 }
+
+// The accent is Theme.bs's to name: purple on Jellyfin, gold on Plex. A raw
+// purple anywhere else would stay purple while a Plex server is active.
+// (Baked PNGs get their colour from scripts/, which this does not scan.)
+const accentLiteral = /8C5CC7|BD3EED/i;
+const themeFile = path.join('source', 'utils', 'Theme.bs');
+for (const f of files) {
+    if (path.relative(root, f) === themeFile) continue;
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        if (accentLiteral.test(line)) {
+            console.error(`${path.relative(root, f)}:${i + 1}: raw accent colour; use Theme.accent(kind) / Theme.accentBright(kind) so Plex gets its gold`);
+            failed = true;
+        }
+    });
+}
 if (failed) process.exit(1);
-console.log('colors: no alpha-first colours');
+console.log('colors: no alpha-first colours, no raw accent literals');

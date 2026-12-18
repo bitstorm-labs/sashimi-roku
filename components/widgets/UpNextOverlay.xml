@@ -39,7 +39,7 @@
                             loadDisplayMode="scaleToZoom" />
                 </MaskGroup>
 
-                <Label id="eyebrowLabel" text="" color="#8C5CC7" width="880" maxLines="1" translation="[900, 0]">
+                <Label id="eyebrowLabel" text="" width="880" maxLines="1" translation="[900, 0]">
                     <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="26" />
                 </Label>
                 <Label id="titleLabel" text="" color="#FFFFFF" width="880" maxLines="2" wrap="true"
@@ -72,8 +72,8 @@
                          rounded ends at every width (a MaskGroup over a
                          Rectangle left the animated fill unmasked on device). -->
                     <Group id="playBtn" visible="false">
-                        <Poster id="playTrack" uri="pkg:/images/pill64.9.png" width="280" height="64" blendColor="#8C5CC7" />
-                        <Poster id="playFill" uri="pkg:/images/pill64.9.png" width="64" height="64" blendColor="#8C5CC7" visible="false" />
+                        <Poster id="playTrack" uri="pkg:/images/pill64.9.png" width="280" height="64" />
+                        <Poster id="playFill" uri="pkg:/images/pill64.9.png" width="64" height="64" visible="false" />
                         <Poster id="playIcon" uri="pkg:/images/icon_play.png" width="26" height="26" />
                         <Label id="playText" text="Play" color="#FFFFFF" height="64" vertAlign="center">
                             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="28" />

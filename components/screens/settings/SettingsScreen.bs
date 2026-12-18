@@ -15,6 +15,7 @@ import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -407,7 +408,7 @@ sub updateFocus()
     for i = 0 to m.rows.count() - 1
         r = m.rows[i]
         if hasFocus and i = m.focusIndex
-            r.bg.uri = "pkg:/images/card_r16_focus.9.png"
+            r.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
             r.group.scale = [1.02, 1.02]
             r.group.scaleRotateCenter = [m.rowW / 2, m.rowH / 2]
         else
@@ -695,7 +696,7 @@ sub renderHomeRows()
         bg.width = 800
         bg.height = 60
         if i = m.hrIndex
-            bg.uri = "pkg:/images/btn_white_focus.9.png"
+            bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
         else
             bg.uri = "pkg:/images/btn_dark.9.png"
         end if
@@ -903,7 +904,7 @@ sub renderServers()
         bg.width = 800
         bg.height = 60
         if i = m.svIndex
-            bg.uri = "pkg:/images/btn_white_focus.9.png"
+            bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
         else
             bg.uri = "pkg:/images/btn_dark.9.png"
         end if

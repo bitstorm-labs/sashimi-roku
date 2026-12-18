@@ -12,6 +12,7 @@ import "pkg:/source/utils/SkipPill.bs"
 import "pkg:/source/utils/HiddenStore.bs"
 import "pkg:/source/utils/PlayerSession.bs"
 import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -23,6 +24,14 @@ import "pkg:/source/utils/Caps.bs"
 '  - Track/quality changes restart the stream at the current position.
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("bannerStatus").color = Theme.accent(kind)
+    m.top.findNode("bannerFill").color = Theme.accent(kind)
+    m.top.findNode("upNextWhen").color = Theme.accent(kind)
+    m.top.findNode("osdScrubFill").color = Theme.accent(kind)
+    m.top.findNode("osdScrubKnob").color = Theme.accent(kind)
+    m.top.findNode("skipFill").color = Theme.accent(kind)
     m.video = m.top.findNode("video")
     m.statusLabel = m.top.findNode("statusLabel")
     m.apiTask = m.top.findNode("apiTask")
@@ -1417,7 +1426,7 @@ sub restyleButtons()
     for i = 0 to m.buttons.count() - 1
         b = m.buttons[i]
         if m.zone = "buttons" and i = m.btnIdx
-            b.bg.uri = "pkg:/images/btn_white_focus.9.png"
+            b.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
             b.lbl.color = "#000000"
         else
             b.bg.uri = "pkg:/images/btn_dark.9.png"
@@ -1606,7 +1615,7 @@ sub restyleMenu()
     for w = 0 to m.menuRowNodes.count() - 1
         r = m.menuRowNodes[w]
         if m.menuScroll + w = m.menuIdx
-            r.bg.uri = "pkg:/images/btn_white_focus.9.png"
+            r.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
             r.lbl.color = "#000000"
         else
             r.bg.uri = ""

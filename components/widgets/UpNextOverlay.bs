@@ -1,6 +1,7 @@
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/NextEpisode.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 const PLAY_W = 280
 const BTN_H = 64
@@ -9,6 +10,11 @@ const CARD_TOP = 0
 const CARD_H = 405
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("eyebrowLabel").color = Theme.accent(kind)
+    m.top.findNode("playTrack").blendColor = Theme.accent(kind)
+    m.top.findNode("playFill").blendColor = Theme.accent(kind)
     m.root = m.top.findNode("root")
     m.content = m.top.findNode("content")
     m.bg = m.top.findNode("bg")
@@ -247,14 +253,18 @@ sub onSweep()
     m.sweepAnim.control = "stop"
     if secs > 0
         m.playTrack.blendColor = "#FFFFFF"
+        m.playText.color = "#FFFFFF"
         m.playTrack.opacity = 0.16
         m.playFill.width = 64
         m.playFill.visible = true
         m.sweepAnim.duration = secs
         m.sweepAnim.control = "start"
     else
-        m.playTrack.blendColor = "#8C5CC7"
+        m.playTrack.blendColor = Theme.accent(m.global.serverKind)
         m.playTrack.opacity = 1.0
+        ' Solid accent: dark text on gold. (During the sweep the unfilled part
+        ' is a dark track, so white stays.)
+        m.playText.color = Theme.onAccent(m.global.serverKind)
         m.playFill.visible = false
     end if
 end sub

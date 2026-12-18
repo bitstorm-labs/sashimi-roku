@@ -67,6 +67,15 @@ sub testThemeColours(t as object)
     eq(t, "accent unknown", Theme_accent(""), "#8C5CC7FF")
 end sub
 
+sub testThemeImage(t as object)
+    eq(t, "jf nine-patch untouched", Theme_image("pkg:/images/focus_ring_r8.9.png", "jellyfin"), "pkg:/images/focus_ring_r8.9.png")
+    eq(t, "jf plain untouched", Theme_image("pkg:/images/nav_home_selected.png", "jellyfin"), "pkg:/images/nav_home_selected.png")
+    eq(t, "unknown kind untouched", Theme_image("pkg:/images/circle_ring.png", ""), "pkg:/images/circle_ring.png")
+    eq(t, "plex nine-patch", Theme_image("pkg:/images/focus_ring_r8.9.png", "plex"), "pkg:/images/focus_ring_r8_plex.9.png")
+    eq(t, "plex plain", Theme_image("pkg:/images/nav_home_selected.png", "plex"), "pkg:/images/nav_home_selected_plex.png")
+    eq(t, "plex no extension", Theme_image("x", "plex"), "x")
+end sub
+
 sub testKindOf(t as object)
     eq(t, "empty entry", ServerKind_kindOf({}), "jellyfin")
     eq(t, "empty kind", ServerKind_kindOf({ kind: "" }), "jellyfin")

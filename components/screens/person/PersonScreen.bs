@@ -2,6 +2,7 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/Filmography.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' A cast or crew member and what else they are in, across every saved server
 ' (tvOS PersonDetailView; the multi-server part is #120, after
@@ -24,6 +25,10 @@ import "pkg:/source/utils/Filmography.bs"
 const REQUEST_TIMEOUT_MS = 12000
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("retryBg").color = Theme.accent(kind)
+    m.top.findNode("retryLabel").color = Theme.onAccent(kind)
     m.personImage = m.top.findNode("personImage")
     m.personInitial = m.top.findNode("personInitial")
     m.nameLabel = m.top.findNode("nameLabel")

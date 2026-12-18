@@ -32,7 +32,7 @@
         <!-- Shuffle button (header; focusable via Up from the grid) -->
         <Group id="shuffleBtn" translation="[1490, 20]">
             <Rectangle id="shuffleBg" width="220" height="50" color="#2A2A33FF" />
-            <Label text="Shuffle" color="#FFFFFF" width="220" height="50" horizAlign="center" vertAlign="center">
+            <Label id="shuffleLabel" text="Shuffle" color="#FFFFFF" width="220" height="50" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>
@@ -75,8 +75,8 @@
             visible="false"
         />
         <Group id="retryBtn" translation="[860, 560]" visible="false">
-            <Rectangle width="200" height="56" color="#8C5CC7FF" />
-            <Label text="Retry" color="#FFFFFF" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Rectangle id="retryBg" width="200" height="56" />
+            <Label id="retryLabel" text="Retry" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

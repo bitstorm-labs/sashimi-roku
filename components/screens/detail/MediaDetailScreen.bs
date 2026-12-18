@@ -20,6 +20,7 @@ import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' tvOS MediaDetailView parity with a Roku-native focus model:
 '  - Fixed header (backdrop/logo/title/meta/ratings/badges/overview)
@@ -30,6 +31,11 @@ import "pkg:/source/utils/Entities.bs"
 '    fight this; a single multi-row list is the working pattern.)
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("endsAtLabel").color = Theme.accent(kind)
+    m.top.findNode("errorRetryBg").color = Theme.accent(kind)
+    m.top.findNode("errorRetryLabel").color = Theme.onAccent(kind)
     m.statusPill = invalid
     m.badgesEndX = 0
     m.seriesStatus = invalid

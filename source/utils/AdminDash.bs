@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Theme.bs"
 ' The admin dashboard's decisions: which play-mode badge a stream gets and why,
 ' who may see the screen, what an activity line says (with addresses
 ' redacted), and which health rows show in which colour. Pure functions only,
@@ -19,8 +20,6 @@ namespace AdminDash
     const AMBER = "#F2B84BFF"
     const RED = "#FF6B6BFF"
     const GREY = "#6B7684FF"
-    ' The app's accent (the rail's selected purple), not the mockup's salmon.
-    const ACCENT = "#BD3EEDFF"
     const STORAGE_WARN_PCT = 85
 
     ' ---------- Play mode ----------
@@ -910,7 +909,7 @@ namespace AdminDash
         else if sev = "Warning"
             color = AMBER
         else if kind = "VideoPlayback" or kind = "AudioPlayback"
-            color = ACCENT
+            color = Theme.accentBright("jellyfin")   ' the dashboard is Jellyfin-only
         else if kind = "SessionStarted" or kind = "AuthenticationSucceeded"
             color = BLUE
         end if

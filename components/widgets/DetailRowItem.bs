@@ -1,8 +1,17 @@
+import "pkg:/source/utils/Theme.bs"
 ' Polymorphic detail-screen row item: renders as a season pill, an episode
 ' card, or a cast circle based on content.kind. One component so the detail
 ' screen can use a SINGLE multi-row RowList (native vertical nav between rows).
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("epProgress").color = Theme.accent(kind)
+    ' Ring art is baked per accent colour; the screen is rebuilt on a server
+    ' switch, so the kind cannot change under this item.
+    kind = m.global.serverKind
+    m.top.findNode("epFocus").uri = Theme.image("pkg:/images/focus_ring_r8.9.png", kind)
+    m.top.findNode("castRing").uri = Theme.image("pkg:/images/circle_ring.png", kind)
     m.pillGroup = m.top.findNode("pillGroup")
     m.pillBg = m.top.findNode("pillBg")
     m.pillLabel = m.top.findNode("pillLabel")
@@ -105,13 +114,13 @@ end sub
 sub applyPillState(fp as float)
     if m.isSelected
         if fp > 0.5
-            m.pillBg.uri = "pkg:/images/pill_selected_focus.9.png"
+            m.pillBg.uri = Theme.image("pkg:/images/pill_selected_focus.9.png", m.global.serverKind)
         else
             m.pillBg.uri = "pkg:/images/pill_selected.9.png"
         end if
     else
         if fp > 0.5
-            m.pillBg.uri = "pkg:/images/btn_dark_focus.9.png"
+            m.pillBg.uri = Theme.image("pkg:/images/btn_dark_focus.9.png", m.global.serverKind)
         else
             m.pillBg.uri = "pkg:/images/btn_dark.9.png"
         end if

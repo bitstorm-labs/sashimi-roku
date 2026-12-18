@@ -4,6 +4,7 @@ import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' Virtual-focus widget (the sidebar node holds focus; rows never do). Up/down
 ' roams the highlight, switching content on the move (Plex behavior); OK/right
@@ -272,7 +273,7 @@ sub buildRows()
         row.translation = [0, y]
 
         hl = CreateObject("roSGNode", "Poster")
-        hl.uri = "pkg:/images/card_r16_focus.9.png"
+        hl.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
         hl.height = m.rowPitch - 12
         hl.translation = [m.iconX - 14, 6]
         hl.width = m.iconSize + 28
@@ -408,11 +409,14 @@ end sub
 
 sub updateStyles()
     hasFocus = m.top.isInFocusChain()
+    ' The rail outlives a server switch; reloadSession rebuilds it, and every
+    ' redraw reads the kind afresh so the accent follows.
+    kind = m.global.serverKind
     for i = 0 to m.rows.count() - 1
         r = m.rows[i]
         r.hl.visible = (hasFocus and i = m.focusIndex)
         if i = m.selectedIndex
-            r.label.color = "#BD3EED"   ' Jellyfin purple (matches the logo)
+            r.label.color = Theme.accentBright(kind)   ' Jellyfin purple (matches the logo) / Plex gold
         else if hasFocus and i = m.focusIndex
             r.label.color = "#FFFFFF"
         else
@@ -427,7 +431,7 @@ sub updateStyles()
         if r.icon <> invalid
             it = m.items[i]
             if i = m.selectedIndex and it.iconSelected <> invalid
-                r.icon.uri = it.iconSelected
+                r.icon.uri = Theme.image(it.iconSelected, kind)
                 r.icon.opacity = 1.0
             else
                 r.icon.uri = it.iconLocal

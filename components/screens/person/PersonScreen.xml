@@ -68,8 +68,8 @@
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
         <Group id="retryBtn" translation="[860, 610]" visible="false">
-            <Rectangle width="200" height="56" color="#8C5CC7FF" />
-            <Label text="Retry" color="#FFFFFF" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Rectangle id="retryBg" width="200" height="56" />
+            <Label id="retryLabel" text="Retry" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

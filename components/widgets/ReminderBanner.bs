@@ -1,7 +1,12 @@
 import "pkg:/source/utils/TimeFormat.bs"
 import "pkg:/source/utils/Reminders.bs"
+import "pkg:/source/utils/Theme.bs"
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = "jellyfin"
+    m.top.findNode("reminderBar").color = Theme.accent(kind)
+    m.top.findNode("hint").color = Theme.accent(kind)
     m.panel = m.top.findNode("panel")
     m.checkTimer = m.top.findNode("checkTimer")
     m.hideTimer = m.top.findNode("hideTimer")

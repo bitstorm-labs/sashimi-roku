@@ -1,4 +1,8 @@
+import "pkg:/source/utils/Theme.bs"
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = "jellyfin"
+    m.top.findNode("accent").color = Theme.accentBright(kind)
     m.card = m.top.findNode("card")
     m.cardBg = m.top.findNode("cardBg")
     m.accent = m.top.findNode("accent")
