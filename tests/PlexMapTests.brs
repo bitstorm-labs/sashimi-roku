@@ -299,11 +299,18 @@ sub testItemsQuery(t as object)
     eq(t, "q letter", PlexMap_itemsQuery({ parentId: "3", nameStartsWith: "B" }).query.firstCharacter, "B")
     eq(t, "q hash bucket", PlexMap_itemsQuery({ parentId: "3", nameLessThan: "A" }).query.firstCharacter, "#")
 
-    ' a season's episodes
-    c = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "SortName", limit: 200 })
-    eq(t, "q children path", c.path, "/library/metadata/77/children")
-    eq(t, "q children no type", type(c.query.type), "Invalid")
-    eq(t, "q children no sort", type(c.query.sort), "Invalid")
+    ' episodes of a show (series Play) or a season: allLeaves, never /children
+    c = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "ParentIndexNumber,IndexNumber", limit: 1, isPlayed: false })
+    eq(t, "q leaves path", c.path, "/library/metadata/77/allLeaves")
+    eq(t, "q leaves unwatched", c.query.unwatched, "1")
+    eq(t, "q leaves size", c.query["X-Plex-Container-Size"], "1")
+    eq(t, "q leaves no type", type(c.query.type), "Invalid")
+    eq(t, "q leaves ordered by default", type(c.query.sort), "Invalid")
+    eq(t, "q leaves random", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "Random", limit: 1 }).query.sort, "random")
+    ' a show's seasons
+    d = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Season" })
+    eq(t, "q seasons path", d.path, "/library/metadata/77/children")
+    eq(t, "q random in section", PlexMap_itemsQuery({ parentId: "3", includeItemTypes: "Movie", sortBy: "Random" }).query.sort, "random")
 
     ' nothing to browse
     eq(t, "q no parent", PlexMap_itemsQuery({}).path, "")

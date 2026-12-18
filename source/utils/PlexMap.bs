@@ -342,7 +342,16 @@ namespace PlexMap
         if name = "CommunityRating" then return "audienceRating"
         if name = "Runtime" then return "duration"
         if name = "ProductionYear" then return "year"
+        if name = "Random" then return "random"
         return "titleSort"
+    end function
+
+    ' The plex sort key of a request's first SortBy name (no direction).
+    function sortKeyOf(r as object) as string
+        sortBy = txt(r.sortBy)
+        comma = sortBy.Instr(",")
+        if comma >= 0 then sortBy = Left(sortBy, comma)
+        return sortKey(sortBy)
     end function
 
     function plexTypeNumber(jellyfinTypes as string) as string
@@ -368,9 +377,21 @@ namespace PlexMap
         }
         if parentId = "" then return { path: "", query: query }
 
-        ' A season's episodes are its children; no sort or filter applies.
+        ' A show's /children are its seasons, so episodes (the callers send a
+        ' show or a season as the parent and never say which) come from
+        ' allLeaves, which lists a show's or a season's episodes alike, already
+        ' in season/episode order. Seasons are a show's children.
         if types.Instr("Episode") >= 0 or types.Instr("Season") >= 0
-            return { path: "/library/metadata/" + parentId + "/children", query: query }
+            leaf = types.Instr("Episode") >= 0
+            path = "/library/metadata/" + parentId + "/children"
+            if leaf then path = "/library/metadata/" + parentId + "/allLeaves"
+            if r.isPlayed = true then
+                query.unwatched = "0"
+            else if r.isPlayed = false then
+                query.unwatched = "1"
+            end if
+            if leaf and sortKeyOf(r) = "random" then query.sort = "random"
+            return { path: path, query: query }
         end if
 
         sortBy = txt(r.sortBy)
