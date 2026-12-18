@@ -50,6 +50,45 @@ namespace ServerKind
         return serverUrl
     end function
 
+    ' Sign-in and server discovery talk to plex.tv, not to the active server.
+    function isPlexTvAction(action as dynamic) as boolean
+        return action = "plexPinStart" or action = "plexPinCheck" or action = "plexResources" or action = "plexResolve"
+    end function
+
+    ' A Jellyfin sign-in or probe names its own address (request.serverUrl)
+    ' and is never about the active server, whatever kind that is.
+    function isSignInAction(action as dynamic) as boolean
+        a = text(action)
+        return a = "authenticate" or a = "quickConnectEnabled" or a = "quickConnectInitiate" or a = "quickConnectPoll" or a = "authenticateQuickConnect" or a = "getPublicInfo" or a = "logout"
+    end function
+
+    ' Who answers a JellyfinApi request: "plextv", "plex" or "jellyfin".
+    ' server: the request's own server ({ url, kind? }) or invalid. It names
+    ' its own kind; a saved entry without one is Jellyfin, so a stale override
+    ' never sends a Jellyfin address to Plex. Without one the active kind
+    ' decides.
+    function routeFor(action as dynamic, server as dynamic, activeKind as dynamic) as string
+        if isPlexTvAction(action) then return "plextv"
+        if isSignInAction(action) then return "jellyfin"
+        kind = text(activeKind)
+        if type(server) = "roAssociativeArray" and text(server.url) <> ""
+            kind = "jellyfin"
+            if text(server.kind) <> "" then kind = server.kind
+        end if
+        if kind = "plex" then return "plex"
+        return "jellyfin"
+    end function
+
+    ' The per-request server for a Jellyfin sign-in made while a Plex server
+    ' is active: its own address and no token, because Http.authHeader would
+    ' otherwise send the active Plex server's token to the Jellyfin address.
+    ' invalid (no override) on Jellyfin, which keeps its headers as they were.
+    function signInServer(action as dynamic, activeKind as dynamic, serverUrl as dynamic) as dynamic
+        if text(activeKind) <> "plex" or not isSignInAction(action) then return invalid
+        if text(serverUrl) = "" then return invalid
+        return { url: serverUrl, token: "", kind: "jellyfin" }
+    end function
+
     function text(v as dynamic) as string
         if type(v) = "String" or type(v) = "roString" then return v
         return ""

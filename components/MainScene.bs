@@ -814,7 +814,7 @@ sub onPlexRemoveServer(event as object)
         clearAllScreens()
         openActiveSession(false)
     else
-        showAuthScreen()
+        onSignOut()
     end if
 end sub
 
@@ -857,7 +857,13 @@ sub onLoginSuccess()
     processDeepLink()
 end sub
 
+' Every way out of the last session (Settings > Sign Out, removing the last
+' server, Sign Out of Plex or Remove leaving nothing) lands here. With no
+' saved login left, m.global follows the cleared registry: an empty session of
+' kind "jellyfin". A kind or token left over from a Plex server sent the next
+' Jellyfin sign-in to Plex, or the Plex token along with it.
 sub onSignOut()
+    if not hasSavedSession() then restoreSession()
     showAuthScreen()
 end sub
 

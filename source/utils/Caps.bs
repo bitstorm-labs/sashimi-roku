@@ -1,7 +1,7 @@
 ' What a server kind can do. Screens ask here instead of testing for "plex"
 ' so a feature is hidden by one key, not by scattered kind checks. Jellyfin
 ' (and any unknown or empty kind, e.g. a saved server from before kinds
-' existed) has everything; Plex has only Seerr requests.
+' existed) has everything; Plex has none of these (Seerr requests work on both).
 namespace Caps
 
     function forKind(kind as string) as object
@@ -13,13 +13,10 @@ namespace Caps
             watchlist: not plex
             favorites: not plex
             adminDashboard: not plex
-            quickConnect: not plex
             serverPlugins: not plex
             settingsSync: not plex
             remoteControl: not plex
             trickplay: not plex
-            adaptiveQuality: not plex
-            requests: true
         }
     end function
 

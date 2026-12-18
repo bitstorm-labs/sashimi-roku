@@ -8,11 +8,17 @@ sub main()
     testCapsJellyfin(t)
     testCapsPlex(t)
     testThemeColours(t)
+    testThemeImage(t)
     testKindOf(t)
     testDuplicatePlex(t)
     testDestinations(t)
     testServerLabels(t)
     testHiddenKey(t)
+    testRouteSignIn(t)
+    testRouteBrowse(t)
+    testRouteOverride(t)
+    testRoutePlexTv(t)
+    testSignInServer(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -32,7 +38,7 @@ sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
 end sub
 
 function capKeys() as object
-    return ["channels", "wrapped", "lists", "watchlist", "favorites", "adminDashboard", "quickConnect", "serverPlugins", "settingsSync", "remoteControl", "trickplay", "adaptiveQuality", "requests"]
+    return ["channels", "wrapped", "lists", "watchlist", "favorites", "adminDashboard", "serverPlugins", "settingsSync", "remoteControl", "trickplay"]
 end function
 
 sub testCapsJellyfin(t as object)
@@ -48,8 +54,9 @@ end sub
 sub testCapsPlex(t as object)
     caps = Caps_forKind("plex")
     for each k in capKeys()
-        eq(t, "plex " + k, caps[k], (k = "requests"))
+        eq(t, "plex " + k, caps[k], false)
     end for
+    eq(t, "plex no extra keys", caps.count(), capKeys().count())
     eq(t, "isPlex plex", Caps_isPlex("plex"), true)
     eq(t, "isPlex jellyfin", Caps_isPlex("jellyfin"), false)
     eq(t, "isPlex empty", Caps_isPlex(""), false)
@@ -132,4 +139,76 @@ sub testHiddenKey(t as object)
     eq(t, "jellyfin keeps url key", ServerKind_hiddenServerKey("jellyfin", "id1", "http://jf:8096"), "http://jf:8096")
     eq(t, "plex by entry id", ServerKind_hiddenServerKey("plex", "id1", "https://a.example.test:32400"), "plex:id1")
     eq(t, "plex servers differ", ServerKind_hiddenServerKey("plex", "id1", "u") <> ServerKind_hiddenServerKey("plex", "id2", "u"), true)
+end sub
+
+function signInActions() as object
+    return ["authenticate", "quickConnectEnabled", "quickConnectInitiate", "quickConnectPoll", "authenticateQuickConnect", "getPublicInfo", "logout"]
+end function
+
+' A Jellyfin sign-in names its own address and must reach Jellyfin whatever
+' kind is active: adding a Jellyfin server while on Plex, re-auth of an
+' expired Jellyfin entry, a sign-in after signing out of Plex.
+sub testRouteSignIn(t as object)
+    for each action in signInActions()
+        eq(t, action + " on plex", ServerKind_routeFor(action, invalid, "plex"), "jellyfin")
+        eq(t, action + " on jellyfin", ServerKind_routeFor(action, invalid, "jellyfin"), "jellyfin")
+        eq(t, action + " no kind", ServerKind_routeFor(action, invalid, invalid), "jellyfin")
+    end for
+end sub
+
+sub testRouteBrowse(t as object)
+    for each action in ["getItems", "getResumeItems", "validateSession", "getPlaybackStream", "getChannelGuide"]
+        eq(t, action + " on plex", ServerKind_routeFor(action, invalid, "plex"), "plex")
+        eq(t, action + " on jellyfin", ServerKind_routeFor(action, invalid, "jellyfin"), "jellyfin")
+        eq(t, action + " empty kind", ServerKind_routeFor(action, invalid, ""), "jellyfin")
+        eq(t, action + " invalid kind", ServerKind_routeFor(action, invalid, invalid), "jellyfin")
+    end for
+end sub
+
+' A per-request server names its own kind; a saved entry without one is
+' Jellyfin, so a stale override never sends a Jellyfin address to Plex.
+sub testRouteOverride(t as object)
+    jf = { url: "http://jf.example.test:8096", token: "TOKEN", userId: "u" }
+    eq(t, "override no kind on plex", ServerKind_routeFor("getItems", jf, "plex"), "jellyfin")
+    eq(t, "override jellyfin on plex", ServerKind_routeFor("getItems", { url: "http://jf.example.test", kind: "jellyfin" }, "plex"), "jellyfin")
+    eq(t, "override plex on jellyfin", ServerKind_routeFor("getItems", { url: "https://0123abcd.plex.direct:32400", kind: "plex" }, "jellyfin"), "plex")
+    eq(t, "empty override url ignored", ServerKind_routeFor("getItems", { url: "" }, "plex"), "plex")
+    eq(t, "override without url ignored", ServerKind_routeFor("getItems", {}, "plex"), "plex")
+    eq(t, "sign-in with plex override still jellyfin", ServerKind_routeFor("authenticate", { url: "https://0123abcd.plex.direct:32400", kind: "plex" }, "plex"), "jellyfin")
+end sub
+
+sub testRoutePlexTv(t as object)
+    for each action in ["plexPinStart", "plexPinCheck", "plexResources", "plexResolve"]
+        eq(t, action + " on jellyfin", ServerKind_routeFor(action, invalid, "jellyfin"), "plextv")
+        eq(t, action + " on plex", ServerKind_routeFor(action, invalid, "plex"), "plextv")
+        eq(t, action + " with override", ServerKind_routeFor(action, { url: "http://jf.example.test" }, "jellyfin"), "plextv")
+        eq(t, action + " is plex.tv", ServerKind_isPlexTvAction(action), true)
+    end for
+    eq(t, "getItems not plex.tv", ServerKind_isPlexTvAction("getItems"), false)
+    eq(t, "authenticate not plex.tv", ServerKind_isPlexTvAction("authenticate"), false)
+    eq(t, "seerr plexStart not plex.tv", ServerKind_isPlexTvAction("plexStart"), false)
+    eq(t, "empty not plex.tv", ServerKind_isPlexTvAction(""), false)
+    eq(t, "invalid not plex.tv", ServerKind_isPlexTvAction(invalid), false)
+    eq(t, "invalid action jellyfin", ServerKind_routeFor(invalid, invalid, "jellyfin"), "jellyfin")
+end sub
+
+' A Jellyfin sign-in made while a Plex server is active must not carry the
+' active Plex token to the Jellyfin address (Http.authHeader adds the active
+' token). On Jellyfin nothing changes: no override, the headers are the
+' ones every Jellyfin sign-in has always sent.
+sub testSignInServer(t as object)
+    for each action in signInActions()
+        eq(t, action + " jellyfin untouched", ServerKind_signInServer(action, "jellyfin", "http://jf.example.test"), invalid)
+        eq(t, action + " no kind untouched", ServerKind_signInServer(action, invalid, "http://jf.example.test"), invalid)
+        s = ServerKind_signInServer(action, "plex", "http://jf.example.test")
+        eq(t, action + " plex override", type(s), "roAssociativeArray")
+        if type(s) = "roAssociativeArray"
+            eq(t, action + " plex url", s.url, "http://jf.example.test")
+            eq(t, action + " plex no token", s.token, "")
+            eq(t, action + " plex kind", s.kind, "jellyfin")
+        end if
+    end for
+    eq(t, "browse on plex", ServerKind_signInServer("getItems", "plex", "http://jf.example.test"), invalid)
+    eq(t, "no address", ServerKind_signInServer("authenticate", "plex", ""), invalid)
+    eq(t, "invalid address", ServerKind_signInServer("authenticate", "plex", invalid), invalid)
 end sub

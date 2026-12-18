@@ -10,7 +10,7 @@ import "pkg:/source/utils/WatchState.bs"
 import "pkg:/source/utils/ListsApi.bs"
 import "pkg:/source/utils/WrappedApi.bs"
 import "pkg:/components/tasks/PlexApi.bs"
-import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/ServerKind.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -62,25 +62,23 @@ sub processRequest()
         print "[API] Action: " + action
     #end if
 
-    ' Plex sign-in talks to plex.tv whatever server is active.
-    if PlexApi.isTvAction(action)
+    ' Plex sign-in talks to plex.tv whatever server is active, a Jellyfin
+    ' sign-in to the address it names, and anything else to the request's
+    ' own server or else the active one (ServerKind.routeFor).
+    activeKind = m.global.serverKind
+    route = ServerKind.routeFor(action, request.server, activeKind)
+    if route = "plextv"
         m.top.response = PlexApi.handleTv(request)
         return
     end if
-
-    ' A Plex server answers from PlexApi in the same response shapes. A
-    ' per-request server names its own kind; a saved server without one is
-    ' Jellyfin, so a stale override never sends a Jellyfin address to Plex.
-    kind = ""
-    if m.global.serverKind <> invalid then kind = m.global.serverKind
-    if m.httpServer <> invalid
-        kind = "jellyfin"
-        if m.httpServer.kind <> invalid then kind = m.httpServer.kind
-    end if
-    if Caps.isPlex(kind)
+    if route = "plex"
         m.top.response = PlexApi.handle(request)
         return
     end if
+    ' A Jellyfin sign-in under an active Plex server goes out without the
+    ' Plex token (no-op on Jellyfin).
+    signIn = ServerKind.signInServer(action, activeKind, request.serverUrl)
+    if signIn <> invalid then m.httpServer = signIn
 
     if action = "authenticate"
         doAuthenticate(request)

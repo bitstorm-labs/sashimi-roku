@@ -7,7 +7,6 @@ import "pkg:/source/utils/PlexPlayback.bs"
 ' The JellyfinApi task's answers when the active server is Plex: each handler
 ' returns the same response AA its Jellyfin twin sets, so screens do not
 ' change. Shares the task's `m` (m.httpServer, m.global) like Http.bs.
-' Task 5/6 extend `handle`'s dispatch with more actions.
 namespace PlexApi
 
     ' Plex's maximum answer a single call is asked for when the request has no
@@ -55,12 +54,6 @@ namespace PlexApi
     end function
 
     ' ---------- plex.tv (any active server) ----------
-
-    ' Sign-in and server discovery talk to plex.tv, not to the active server,
-    ' so JellyfinApi answers these whatever kind is active.
-    function isTvAction(action as dynamic) as boolean
-        return action = "plexPinStart" or action = "plexPinCheck" or action = "plexResources" or action = "plexResolve"
-    end function
 
     ' The answer always carries the request's action and context, so a screen
     ' can drop one about a code it has since cancelled. The account token is
