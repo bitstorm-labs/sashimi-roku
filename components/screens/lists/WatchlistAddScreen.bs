@@ -1,5 +1,6 @@
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Watchlist.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' + Add on the Watchlist (Watchlist v2). Live, debounced search against the
 ' plugin (which searches the server's metadata providers on the person's
@@ -194,7 +195,7 @@ sub drawHit(row as object, y as integer, focused as boolean)
     bg = CreateObject("roSGNode", "Poster")
     bg.width = 1040
     bg.height = ROW_H - 12
-    if focused and m.col = 0 then bg.uri = "pkg:/images/card_r16_focus.9.png" else bg.uri = "pkg:/images/card_r16.9.png"
+    if focused and m.col = 0 then bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/card_r16.9.png"
     g.appendChild(bg)
     p = CreateObject("roSGNode", "Poster")
     p.translation = [14, 9]
@@ -219,7 +220,7 @@ sub drawHit(row as object, y as integer, focused as boolean)
     b.height = 54
     ' A capsule that reads on the row's own dark card.
     if btnOn
-        b.uri = "pkg:/images/btn_white_focus.9.png"
+        b.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
     else
         b.uri = "pkg:/images/pill_white.9.png"
         b.blendColor = "#3A3946FF"

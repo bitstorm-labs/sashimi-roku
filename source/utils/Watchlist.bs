@@ -659,6 +659,17 @@ namespace Watchlist
 
     ' GET /SashimiLists/Config: the address when the admin set one, "" when
     ' not, or on a 404 (older plugin) or any failure: today's address box.
+    ' The locked Requests address after a /SashimiLists/Config read. Only a
+    ' clear answer changes it (an address, none, or an older plugin's 404);
+    ' a failed read keeps the last known one. readsConfig is false on a Plex
+    ' server, which has no such plugin: the address a Jellyfin server set
+    ' stays in use, so Requests stay on Plex.
+    function lockedAfterConfig(readsConfig as boolean, code as integer, data as dynamic, current as string) as string
+        if not readsConfig then return current
+        if code = 404 or (code >= 200 and code < 300) then return requestsAddress(code, data)
+        return current
+    end function
+
     function requestsAddress(code as integer, data as dynamic) as string
         if code < 200 or code >= 300 or not Seerr.isAA(data) then return ""
         url = Seerr.getStr(data, "requestsUrl")

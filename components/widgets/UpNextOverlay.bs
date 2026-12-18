@@ -1,6 +1,7 @@
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/NextEpisode.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 const PLAY_W = 280
 const BTN_H = 64
@@ -9,6 +10,11 @@ const CARD_TOP = 0
 const CARD_H = 405
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("eyebrowLabel").color = Theme.accent(kind)
+    m.top.findNode("playTrack").blendColor = Theme.accent(kind)
+    m.top.findNode("playFill").blendColor = Theme.accent(kind)
     m.root = m.top.findNode("root")
     m.content = m.top.findNode("content")
     m.bg = m.top.findNode("bg")
@@ -209,6 +215,8 @@ sub setPlayText(text as string)
     startX = Int((PLAY_W - 26 - 14 - tw) / 2)
     m.playIcon.translation = [startX, Int((BTN_H - 26) / 2)]
     m.playText.translation = [startX + 26 + 14, 0]
+    ' Where the sweeping fill covers the label's middle (onSweepWidth).
+    m.playTextMid = startX + 26 + 14 + tw / 2
 end sub
 
 ' The OSD's convention: the highlighted button is the white one, with the
@@ -245,16 +253,42 @@ end sub
 sub onSweep()
     secs = m.top.sweepSecs
     m.sweepAnim.control = "stop"
+    kind = m.global.serverKind
+    m.playFill.unobserveField("width")
     if secs > 0
         m.playTrack.blendColor = "#FFFFFF"
+        m.playText.color = "#FFFFFF"
         m.playTrack.opacity = 0.16
         m.playFill.width = 64
         m.playFill.visible = true
+        ' White over the dark track; on Plex the label turns dark once the
+        ' gold fill reaches it (white on gold is unreadable). Jellyfin's
+        ' foreground is white either way, so it needs no observer.
+        if Theme.onAccent(kind) <> "#FFFFFFFF"
+            setPlayForeground("#FFFFFFFF")
+            m.playFill.observeField("width", "onSweepWidth")
+        end if
         m.sweepAnim.duration = secs
         m.sweepAnim.control = "start"
     else
-        m.playTrack.blendColor = "#8C5CC7"
+        m.playTrack.blendColor = Theme.accent(kind)
         m.playTrack.opacity = 1.0
+        ' Solid accent: dark text and icon on gold.
+        setPlayForeground(Theme.onAccent(kind))
         m.playFill.visible = false
     end if
+end sub
+
+sub onSweepWidth()
+    if m.playTextMid = invalid then return
+    c = Theme.sweepForeground(m.global.serverKind, m.playFill.width, m.playTextMid)
+    if m.playFg <> c then setPlayForeground(c)
+end sub
+
+' m.playFg remembers the last colour so the per-frame width callback only
+' writes on the one change.
+sub setPlayForeground(c as string)
+    m.playFg = c
+    m.playText.color = c
+    m.playIcon.blendColor = c
 end sub

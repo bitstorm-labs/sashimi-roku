@@ -581,7 +581,10 @@ sub completeLogin(response as object)
         response.userId,
         response.userName
     )
+    ' A Jellyfin sign-in: clear any Plex kind left by the previous active server.
+    Registry.write("auth", "serverKind", "jellyfin")
 
+    m.global.serverKind = "jellyfin"
     m.global.serverUrl = response.serverUrl
     m.global.authToken = response.accessToken
     m.global.userId = response.userId

@@ -1,0 +1,45 @@
+' What a server kind can do. Screens ask here instead of testing for "plex"
+' so a feature is hidden by one key, not by scattered kind checks. Jellyfin
+' (and any unknown or empty kind, e.g. a saved server from before kinds
+' existed) has everything; Plex has none of these (Seerr requests work on both).
+namespace Caps
+
+    function forKind(kind as string) as object
+        plex = isPlex(kind)
+        return {
+            channels: not plex
+            wrapped: not plex
+            lists: not plex
+            watchlist: not plex
+            favorites: not plex
+            adminDashboard: not plex
+            serverPlugins: not plex
+            settingsSync: not plex
+            remoteControl: not plex
+            trickplay: not plex
+        }
+    end function
+
+    ' Whether a side-menu or Home & Side Menu entry (RailItems ids, plus
+    ' Home's "wrapped" row and "list_<id>" subscriptions) exists on this kind.
+    function showsDestination(kind as string, id as string) as boolean
+        can = forKind(kind)
+        if id = "fintv" then return can.channels
+        if id = "lists" or Left(id, 5) = "list_" then return can.lists
+        if id = "watchlist" then return can.watchlist
+        if id = "dashboard" then return can.adminDashboard
+        if id = "wrapped" then return can.wrapped
+        return true
+    end function
+
+    ' A cast member's "what else they're in" (PersonScreen): Jellyfin's
+    ' person ids and item queries; Plex answers none of them.
+    function hasFilmography(kind as string) as boolean
+        return not isPlex(kind)
+    end function
+
+    function isPlex(kind as string) as boolean
+        return kind = "plex"
+    end function
+
+end namespace

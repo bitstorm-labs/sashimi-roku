@@ -1,0 +1,168 @@
+' plex.tv's side of Plex: the request headers, the account's resources list
+' read into servers, and the order a server's addresses are tried in. Pure
+' (no registry, no network) so tests/PlexTvTests.brs can run it off-device;
+' PlexAccount holds the stored sign-in and the task does the HTTP.
+namespace PlexTv
+
+    ' Headers for every plex.tv and server call. The base set is Seerr's PIN
+    ' header set (same product, client id and device); the token travels in
+    ' the header, never in a URL, except on Poster/Video URIs.
+    function headers(clientId as string, version as string, token as string) as object
+        h = Seerr.plexHeaders(clientId, version)
+        if token <> "" then h["X-Plex-Token"] = token
+        return h
+    end function
+
+    function resourcesUrl() as string
+        return "https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1"
+    end function
+
+    ' The resources answer as servers, dropping players and other clients.
+    ' A shared server's owner is plex.tv's sourceTitle.
+    function parseResources(json as dynamic) as object
+        out = []
+        if type(json) <> "roArray" then return out
+        for each r in json
+            if type(r) <> "roAssociativeArray" then continue for
+            provides = strOf(r.provides)
+            if provides.Instr("server") < 0 then continue for
+            conns = []
+            if type(r.connections) = "roArray"
+                for each c in r.connections
+                    if type(c) <> "roAssociativeArray" then continue for
+                    uri = strOf(c.uri)
+                    if uri = "" then continue for
+                    conns.push({ uri: uri, local: (c.local = true), relay: (c.relay = true) })
+                end for
+            end if
+            out.push({
+                name: strOf(r.name)
+                machineId: strOf(r.clientIdentifier)
+                accessToken: strOf(r.accessToken)
+                owned: (r.owned = true)
+                ownerName: strOf(r.sourceTitle)
+                online: (r.presence = true)
+                connections: conns
+            })
+        end for
+        return out
+    end function
+
+    ' Addresses to try, best first: local, then remote https, then relay.
+    ' Plain-http remote addresses are dropped (the token would cross the
+    ' internet in clear). Empty when nothing is usable: the caller reports the
+    ' server unreachable.
+    function orderConnections(conns as dynamic) as object
+        local = []
+        remote = []
+        relay = []
+        if type(conns) <> "roArray" then return local
+        for each c in conns
+            if type(c) <> "roAssociativeArray" then continue for
+            uri = strOf(c.uri)
+            if uri = "" then continue for
+            if c.relay = true
+                relay.push(uri)
+            else if c.local = true
+                local.push(uri)
+            else if LCase(Left(uri, 8)) = "https://"
+                remote.push(uri)
+            end if
+        end for
+        for each u in remote
+            local.push(u)
+        end for
+        for each u in relay
+            local.push(u)
+        end for
+        return local
+    end function
+
+    ' The ordered addresses with the one that answered last time first (it
+    ' usually answers again, so a launch costs one probe). An address no
+    ' longer in the list is not added back.
+    function preferFirst(ordered as object, saved as dynamic) as object
+        uri = strOf(saved)
+        if uri = "" then return ordered
+        found = false
+        rest = []
+        for each u in ordered
+            if u = uri then found = true else rest.push(u)
+        end for
+        if not found then return ordered
+        out = [uri]
+        out.append(rest)
+        return out
+    end function
+
+    ' How long the next connection probe may wait, elapsedMs into a resolve
+    ' with budgetMs for all of them: perProbeMs, trimmed to what is left, or
+    ' 0 to stop (under half a second left is too little for an answer).
+    function probeWaitMs(elapsedMs as integer, budgetMs as integer, perProbeMs as integer) as integer
+        left = budgetMs - elapsedMs
+        if left < 500 then return 0
+        if left < perProbeMs then return left
+        return perProbeMs
+    end function
+
+    function userUrl() as string
+        return "https://plex.tv/api/v2/user"
+    end function
+
+    ' plex.tv's account answer as { id, username }, or invalid without an id.
+    function parseUser(json as dynamic) as dynamic
+        if type(json) <> "roAssociativeArray" then return invalid
+        id = ""
+        t = type(json.id)
+        if t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger"
+            id = json.id.ToStr().Trim()
+        else
+            id = strOf(json.id)
+        end if
+        if id = "" then return invalid
+        name = strOf(json.username)
+        if name = "" then name = strOf(json.title)
+        return { id: id, username: name }
+    end function
+
+    ' Whether a server's /identity answer is the server asked for (a private
+    ' address can belong to another network's server). An answer with no
+    ' machine id still passes: only a different id fails.
+    function identityMatches(json as dynamic, machineId as string) as boolean
+        if machineId = "" or type(json) <> "roAssociativeArray" then return true
+        c = json.MediaContainer
+        if type(c) <> "roAssociativeArray" then return true
+        got = strOf(c.machineIdentifier)
+        return got = "" or got = machineId
+    end function
+
+    ' The pick list's tag for a server: Offline, Yours, or Shared by <owner>.
+    function serverTag(server as object) as string
+        if server.online <> true then return "Offline"
+        if server.owned = true then return "Yours"
+        if server.ownerName <> "" then return "Shared by " + server.ownerName
+        return "Shared"
+    end function
+
+    ' The add button for n ticked servers.
+    function addLabel(n as integer) as string
+        if n <= 0 then return "Add servers"
+        if n = 1 then return "Add 1 server"
+        return "Add " + n.ToStr().Trim() + " servers"
+    end function
+
+    function unreachableText(name as string) as string
+        return "Couldn't reach " + name + ". Check it's on."
+    end function
+
+    ' Servers ticked by default on the pick list.
+    function preselect(server as object) as boolean
+        return server.owned = true or server.online = true
+    end function
+
+    function strOf(v as dynamic) as string
+        if type(v) = "roString" or type(v) = "String" then return v
+        return ""
+    end function
+
+end namespace

@@ -2,6 +2,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrSeasons.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Watchlist.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' A Seerr title's request page. The rules (the main button, the season plan,
 ' the quota line) are Seerr.bs / SeerrSeasons.bs; this draws them. Focus is
@@ -173,7 +174,7 @@ sub drawButtons()
         bg.translation = [x, 0]
         bg.width = w
         bg.height = 76
-        if isOn then bg.uri = "pkg:/images/btn_white_focus.9.png" else bg.uri = "pkg:/images/btn_dark.9.png"
+        if isOn then bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/btn_dark.9.png"
         m.buttonsGroup.appendChild(bg)
         lbl = CreateObject("roSGNode", "Label")
         lbl.text = b.label
@@ -340,7 +341,7 @@ sub drawPicker()
         bg.translation = [0, y]
         bg.width = 800
         bg.height = 64
-        if isOn then bg.uri = "pkg:/images/btn_white_focus.9.png" else bg.uri = "pkg:/images/btn_dark.9.png"
+        if isOn then bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/btn_dark.9.png"
         m.pickerRows.appendChild(bg)
         text = ""
         detail = ""

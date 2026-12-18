@@ -252,12 +252,12 @@ sub onTrailerResolved(trailer as dynamic)
     c = HeroTrailer.clip(trailer.seconds, m.toEnd.DoesExist(m.pending.sourceId))
     ' The host sizes the trailer's rectangle to its picture (heroTrailerAttach).
     c.aspect = trailer.aspect
-    caps = HeroTrailer.streamCaps()
+    deviceCaps = HeroTrailer.streamCaps()
     enqueue({
         action: "getPlaybackStream"
         itemId: trailer.id
-        maxBitrate: caps.maxBitrate
-        maxWidth: caps.maxWidth
+        maxBitrate: deviceCaps.maxBitrate
+        maxWidth: deviceCaps.maxWidth
         forceTranscode: true
         allowVideoStreamCopy: false
         skipTrickplay: true
@@ -357,7 +357,12 @@ sub onVideoState()
     state = m.video.state
     #if DEBUG
         print "[HeroTrailer] state "; state
-        if state = "error" then print "[HeroTrailer] error "; m.video.errorCode; " "; m.video.errorMsg; " "; FormatJson(m.video.errorInfo)
+        if state = "error"
+            print "[HeroTrailer] error "; m.video.errorCode
+            ' errorMsg/errorInfo can carry the stream url; a Plex trailer's
+            ' carries X-Plex-Token (the account's), so not on Plex at all.
+            if m.global.serverKind <> "plex" then print "[HeroTrailer] "; m.video.errorMsg; " "; FormatJson(m.video.errorInfo)
+        end if
     #end if
     ' The natural end of the stream, or a failure, ends the clip early. A
     ' "finished" at position 0 after an error is still an end.

@@ -114,7 +114,7 @@
             </Label>
             <!-- Progress bar (tvOS: track #404040, fill accent) -->
             <Rectangle id="progressBg" translation="[0, 325]" width="220" height="5" color="#404040" visible="false" />
-            <Rectangle id="progressBar" translation="[0, 325]" width="0" height="5" color="#8C5CC7" visible="false" />
+            <Rectangle id="progressBar" translation="[0, 325]" width="0" height="5" visible="false" />
         </Group>
         <!-- Title below poster (tvOS: centered 22 medium, single line) -->
         <Label
@@ -147,7 +147,6 @@
         <Label
             id="countdownLabel"
             text=""
-            color="#8C5CC7"
             width="200"
             maxLines="1"
             visible="false"

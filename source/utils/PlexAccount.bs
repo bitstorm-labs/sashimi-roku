@@ -1,0 +1,36 @@
+' The stored plex.tv sign-in (registry section "plex"): one account token
+' shared by every Plex server entry. Kept apart from PlexTv so that stays
+' pure.
+namespace PlexAccount
+
+    const SECTION = "plex"
+
+    function token() as string
+        return Registry.read(SECTION, "token")
+    end function
+
+    function username() as string
+        return Registry.read(SECTION, "username")
+    end function
+
+    function id() as string
+        return Registry.read(SECTION, "id")
+    end function
+
+    ' Parameter names must not match this namespace's functions: bsc would
+    ' compile them as the function (tests/shadowing.js).
+    sub save(tok as string, name as string, accountId as string)
+        Registry.write(SECTION, "token", tok)
+        Registry.write(SECTION, "username", name)
+        Registry.write(SECTION, "id", accountId)
+    end sub
+
+    sub clear()
+        Registry.deleteSection(SECTION)
+    end sub
+
+    function signedIn() as boolean
+        return token() <> ""
+    end function
+
+end namespace

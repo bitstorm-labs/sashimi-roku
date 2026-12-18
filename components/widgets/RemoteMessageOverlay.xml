@@ -11,7 +11,7 @@
     <children>
         <Group id="card" visible="false" translation="[360, 168]">
             <Rectangle id="cardBg" width="1200" height="160" color="#16161E" opacity="0.94" />
-            <Rectangle id="accent" width="8" height="160" color="#BD3EED" />
+            <Rectangle id="accent" width="8" height="160" />
             <Label id="headerLabel" text="" font="font:MediumBoldSystemFont" color="#FFFFFF"
                    width="1124" translation="[44, 28]" />
             <Label id="bodyLabel" text="" font="font:SmallSystemFont" color="#FFFFFFD9"

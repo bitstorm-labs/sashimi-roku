@@ -9,6 +9,8 @@ import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
 import "pkg:/source/utils/ListsApi.bs"
 import "pkg:/source/utils/WrappedApi.bs"
+import "pkg:/components/tasks/PlexApi.bs"
+import "pkg:/source/utils/ServerKind.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -59,6 +61,24 @@ sub processRequest()
     #if DEBUG
         print "[API] Action: " + action
     #end if
+
+    ' Plex sign-in talks to plex.tv whatever server is active, a Jellyfin
+    ' sign-in to the address it names, and anything else to the request's
+    ' own server or else the active one (ServerKind.routeFor).
+    activeKind = m.global.serverKind
+    route = ServerKind.routeFor(action, request.server, activeKind)
+    if route = "plextv"
+        m.top.response = PlexApi.handleTv(request)
+        return
+    end if
+    if route = "plex"
+        m.top.response = PlexApi.handle(request)
+        return
+    end if
+    ' A Jellyfin sign-in under an active Plex server goes out without the
+    ' Plex token (no-op on Jellyfin).
+    signIn = ServerKind.signInServer(action, activeKind, request.serverUrl)
+    if signIn <> invalid then m.httpServer = signIn
 
     if action = "authenticate"
         doAuthenticate(request)
@@ -2001,22 +2021,22 @@ end function
 ' re-encode alike, since the audio was copied each time).
 function rokuCapabilities() as object
     di = CreateObject("roDeviceInfo")
-    caps = { ac3: false, eac3: false, aac6: false, hevc: false, surround: false, uhd: false, dolbyVision: false }
-    if di = invalid then return caps
-    caps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
-    caps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
-    caps.aac6 = canDecode(di.CanDecodeAudio({ Codec: "aac", ChCnt: 6 }))
-    caps.hevc = canDecode(di.CanDecodeVideo({ Codec: "hevc" }))
+    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, surround: false, uhd: false, dolbyVision: false }
+    if di = invalid then return deviceCaps
+    deviceCaps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
+    deviceCaps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
+    deviceCaps.aac6 = canDecode(di.CanDecodeAudio({ Codec: "aac", ChCnt: 6 }))
+    deviceCaps.hevc = canDecode(di.CanDecodeVideo({ Codec: "hevc" }))
     channels = LCase(di.GetAudioOutputChannel())
-    caps.surround = Instr(1, channels, "5.1") > 0 or Instr(1, channels, "7.1") > 0
-    caps.uhd = Instr(1, di.GetVideoMode(), "2160") > 0
+    deviceCaps.surround = Instr(1, channels, "5.1") > 0 or Instr(1, channels, "7.1") > 0
+    deviceCaps.uhd = Instr(1, di.GetVideoMode(), "2160") > 0
     ' The attached display, read over HDMI on a stick or soundbar.
     display = di.GetDisplayProperties()
-    caps.dolbyVision = (display <> invalid and display.DolbyVision <> invalid and display.DolbyVision = true)
+    deviceCaps.dolbyVision = (display <> invalid and display.DolbyVision <> invalid and display.DolbyVision = true)
     #if DEBUG
         if display <> invalid then print "[Caps] display hdr10="; display.Hdr10; " hlg="; display.HLG; " dv="; display.DolbyVision; " conn="; di.GetConnectionType()
     #end if
-    return caps
+    return deviceCaps
 end function
 
 function canDecode(answer as dynamic) as boolean
@@ -2028,23 +2048,23 @@ end function
 ' an HEVC source's video copied as-is when only its audio/container changes.
 ' Dolby codecs are offered only when the device says it can play them, so the
 ' server converts them to AAC otherwise (StreamQuality.audioProfile).
-function rokuDeviceProfile(streamingBitrate as integer, caps = invalid as object, maxWidth = 0 as integer) as object
-    if caps = invalid then caps = rokuCapabilities()
-    sound = StreamQuality.audioProfile(caps)
+function rokuDeviceProfile(streamingBitrate as integer, deviceCaps = invalid as object, maxWidth = 0 as integer) as object
+    if deviceCaps = invalid then deviceCaps = rokuCapabilities()
+    sound = StreamQuality.audioProfile(deviceCaps)
     video = "h264"
-    if caps.hevc then video += ",hevc"
+    if deviceCaps.hevc then video += ",hevc"
 
     ' Width/height limits: the HD-output cap, and a quality tier's width (a
     ' bitrate cap alone leaves the server encoding at the source resolution).
     codecProfiles = sound.profiles
-    conditions = StreamQuality.videoConditions(caps.uhd, maxWidth)
+    conditions = StreamQuality.videoConditions(deviceCaps.uhd, maxWidth)
     if conditions.count() > 0
         for each codec in ["h264", "hevc"]
             codecProfiles.push({ Type: "Video", Codec: codec, Conditions: conditions })
         end for
     end if
     ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
-    if caps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(caps.dolbyVision = true))
+    if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
 
     return {
         MaxStreamingBitrate: streamingBitrate
@@ -2054,7 +2074,7 @@ function rokuDeviceProfile(streamingBitrate as integer, caps = invalid as object
             { Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }
         ]
         TranscodingProfiles: [
-            { Container: "ts", Type: "Video", VideoCodec: StreamQuality.transcodeVideoCodecs(caps.hevc), AudioCodec: sound.stream, Protocol: "hls", Context: "Streaming", MaxAudioChannels: sound.channels, MinSegments: "2", BreakOnNonKeyFrames: true }
+            { Container: "ts", Type: "Video", VideoCodec: StreamQuality.transcodeVideoCodecs(deviceCaps.hevc), AudioCodec: sound.stream, Protocol: "hls", Context: "Streaming", MaxAudioChannels: sound.channels, MinSegments: "2", BreakOnNonKeyFrames: true }
         ]
         ContainerProfiles: []
         CodecProfiles: codecProfiles

@@ -1,4 +1,8 @@
+import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/PlexHttp.bs"
+import "pkg:/source/utils/PlexTv.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrSeasons.bs"
 import "pkg:/source/utils/SeerrStore.bs"
@@ -97,6 +101,11 @@ function dispatch(r as object, a as string) as dynamic
 end function
 
 ' ---------- Plumbing ----------
+
+function activeKind() as string
+    if m.global.serverKind = invalid then return "jellyfin"
+    return m.global.serverKind
+end function
 
 function clockNow() as integer
     d = CreateObject("roDateTime")
@@ -292,8 +301,14 @@ end function
 ' swap servers under a signed-in account.
 function doServerConfig() as object
     before = SeerrStore.server()
-    c = WatchlistApi.config()
-    if c.code = 404 or (c.code >= 200 and c.code < 300) then SeerrStore.setLocked(Watchlist.requestsAddress(c.code, c.data))
+    ' The Requests address is a Jellyfin plugin's setting. A Plex server has
+    ' no such plugin and is not asked; the address last set stays.
+    readsConfig = Caps.forKind(activeKind()).serverPlugins
+    c = { code: 0, data: invalid }
+    if readsConfig then c = WatchlistApi.config()
+    current = SeerrStore.lockedServer()
+    locked = Watchlist.lockedAfterConfig(readsConfig, c.code, c.data, current)
+    if locked <> current then SeerrStore.setLocked(locked)
     m.global.seerrLocked = (SeerrStore.lockedServer() <> "")
     after = SeerrStore.server()
     if after <> before
@@ -324,12 +339,12 @@ function doRestore() as object
     return { success: true, state: m.global.seerrState }
 end function
 
-function finishSignIn(res as object) as object
+function finishSignIn(res as object, method as string) as object
     if not ok(res) then return failure(res, true)
     c = Seerr.sessionCookie(res.headers)
     if c = "" then return { success: false, error: Seerr.errorMessage("noSession", res.code, invalid), kind: "noSession" }
     if not Seerr.isAA(res.data) then return { success: false, error: Seerr.errorMessage("decoding", res.code, invalid), kind: "decoding" }
-    SeerrStore.saveSignIn(res.data, c)
+    SeerrStore.saveSignIn(res.data, c, method)
     SeerrStore.publishSignedIn(res.data)
     doPublicSettings()
     return { success: true }
@@ -337,7 +352,7 @@ end function
 
 function doSignInLocal(r as object) as object
     body = { email: Seerr.getStr(r, "email").Trim(), password: Seerr.getStr(r, "password") }
-    return finishSignIn(send("POST", apiUrl("auth/local"), body, false))
+    return finishSignIn(send("POST", apiUrl("auth/local"), body, false), "local")
 end function
 
 function plexHeaders() as object
@@ -345,7 +360,19 @@ function plexHeaders() as object
 end function
 
 function doPlexStart() as object
-    res = send("POST", Seerr.plexPinUrl(-1), invalid, false, plexHeaders())
+    ' Already signed in to Plex (Sign in with Plex on the Roku, or an earlier
+    ' Requests / Watchlist link): reuse that token, no code.
+    ' A token plex.tv refuses (revoked or expired) is dropped, and this same
+    ' attempt carries on to a fresh code; an unreachable plex.tv leaves it.
+    if PlexAccount.signedIn()
+        probe = PlexHttp.sendTo("GET", PlexTv.userUrl(), PlexAccount.token(), 15000)
+        if probe.code = 401 or probe.code = 403
+            PlexAccount.clear()
+        else
+            return { success: true, reuse: true }
+        end if
+    end if
+    res = send("POST", Seerr.plexPinUrl(""), invalid, false, plexHeaders())
     pin = invalid
     if ok(res) then pin = Seerr.plexPin(res.data)
     if pin = invalid then return { success: false, error: "Couldn't start Plex sign-in. Try again." }
@@ -359,13 +386,18 @@ end function
 function doPlexCheck(r as object) as object
     purpose = Seerr.getStr(r, "purpose")
     token = ""
+    if r.reuse = true
+        token = PlexAccount.token()
+        ' Cleared since the start (signed out of Plex meanwhile): start over.
+        if token = "" then return { success: false, error: "Your Plex sign-in ended. Try again.", kind: "pinGone" }
+    end if
     #if DEBUG
         ' Drives the Watchlist's link outcomes on a dev box without a Plex
         ' account (debugWatchlistLink); never compiled into a release.
         if purpose = "watchlist" and debugWatchlistLink() <> "" then token = "debug"
     #end if
     if token = ""
-        res = send("GET", Seerr.plexPinUrl(Seerr.getInt(r, "pinId")), invalid, false, plexHeaders())
+        res = send("GET", Seerr.plexPinUrl(Seerr.getStr(r, "pinId")), invalid, false, plexHeaders())
         pinStep = Seerr.plexPinStep(res.code, res.data)
         #if DEBUG
             print "[SeerrTask] plex pin read: "; res.code; " -> "; pinStep
@@ -375,6 +407,10 @@ function doPlexCheck(r as object) as object
         if pinStep = "gone" then return { success: false, error: Seerr.plexPinMessage(pinStep), kind: "pinGone" }
         if pinStep <> "linked" then return { success: true, waiting: true, warning: Seerr.plexPinMessage(pinStep) }
         token = Seerr.plexPin(res.data).token
+        ' The account is kept for every Plex use on this Roku; the token
+        ' still goes nowhere else.
+        user = PlexHttp.fetchUser(token)
+        if user <> invalid then PlexAccount.save(token, user.username, user.id)
     end if
     route = Seerr.plexCheckRoute(purpose, m.global.seerrServer)
     #if DEBUG
@@ -387,7 +423,7 @@ function doPlexCheck(r as object) as object
     end if
     if route = "noServer" then return { success: false, error: "Set your Seerr server's address first." }
     signIn = send("POST", apiUrl("auth/plex"), { authToken: token }, false)
-    out = finishSignIn(signIn)
+    out = finishSignIn(signIn, "plex")
     #if DEBUG
         print "[SeerrTask] auth/plex: "; signIn.code; " -> "; Seerr.getStr(out, "kind")
     #end if
@@ -398,7 +434,9 @@ function doPlexCheck(r as object) as object
     ' The sign-in answers now; linking the Watchlist is a separate request
     ' (watchlistAutoLink), so a missing plugin or a slow server never holds
     ' up or fails it. The token waits here, on this thread, until then.
-    if out.success = true
+    ' Not on Plex: the Watchlist is Jellyfin's plugin, and the plex.tv
+    ' account token must never go to a (possibly a friend's) Plex server.
+    if out.success = true and Caps.forKind(activeKind()).watchlist
         m.autoLinkToken = token
         out.autoLink = true
     end if
@@ -422,6 +460,7 @@ end function
 ' token; a different account is never switched silently: the token is held
 ' here, on this thread, until the person answers watchlistReplace.
 function linkWatchlist(token as string, auto as boolean) as object
+    if not Caps.forKind(activeKind()).watchlist then return {}
     stage = "first"
     if auto
         stage = Watchlist.autoLinkStep(WatchlistApi.view())
@@ -516,6 +555,8 @@ end function
 ' search results for its name.
 function findInLibrary(d as object) as dynamic
     if m.global.serverUrl = "" or m.global.userId = "" then return invalid
+    ' A Jellyfin item query; on Plex the title page offers no library link.
+    if Caps.isPlex(activeKind()) then return invalid
     url = Http.apiUrl("/Users/" + m.global.userId + "/Items")
     url = url + "?SearchTerm=" + Http.escape(d.title) + "&Limit=20&Recursive=true&IncludeItemTypes=Movie,Series&Fields=ProviderIds,Overview"
     res = Http.getJson(url)

@@ -1,6 +1,11 @@
+import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/ListLayout.bs"
 
 sub init()
+    ' Ring art is baked per accent colour; the screen is rebuilt on a server
+    ' switch, so the kind cannot change under this item.
+    kind = m.global.serverKind
+    m.top.findNode("focusRing").uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
     m.layers = []
     m.posters = []
     m.bgs = []

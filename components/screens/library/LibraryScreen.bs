@@ -1,7 +1,9 @@
 import "pkg:/source/utils/AppSettings.bs"
+import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/YouTube.bs"
+import "pkg:/source/utils/Theme.bs"
 
 sub init()
     m.headerTitle = m.top.findNode("headerTitle")
@@ -12,6 +14,9 @@ sub init()
     m.alphaBar = m.top.findNode("alphaBar")
     m.shuffleBtn = m.top.findNode("shuffleBtn")
     m.shuffleBg = m.top.findNode("shuffleBg")
+    m.shuffleLabel = m.top.findNode("shuffleLabel")
+    m.top.findNode("retryBg").color = Theme.accent(m.global.serverKind)
+    m.top.findNode("retryLabel").color = Theme.onAccent(m.global.serverKind)
     m.statusLabel = m.top.findNode("statusLabel")
     m.retryBtn = m.top.findNode("retryBtn")
     m.apiTask = m.top.findNode("apiTask")
@@ -494,10 +499,12 @@ end function
 ' Toggle focus/highlight between the header Shuffle button and the grid.
 sub focusShuffle(on as boolean)
     if on
-        m.shuffleBg.color = "#8C5CC7FF"
+        m.shuffleBg.color = Theme.accent(m.global.serverKind)
+        m.shuffleLabel.color = Theme.onAccent(m.global.serverKind)
         m.shuffleBtn.setFocus(true)
     else
         m.shuffleBg.color = "#2A2A33FF"
+        m.shuffleLabel.color = "#FFFFFFFF"
         m.posterGrid.setFocus(true)
     end if
 end sub
@@ -608,7 +615,12 @@ end sub
 sub showFilterDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = "Filter"
-    dialog.buttons = ["All", "Unwatched", "Watched", "Favorites", "Cancel"]
+    ' Plex has no favourites to filter by.
+    if Caps.forKind(m.global.serverKind).favorites
+        dialog.buttons = ["All", "Unwatched", "Watched", "Favorites", "Cancel"]
+    else
+        dialog.buttons = ["All", "Unwatched", "Watched", "Cancel"]
+    end if
     dialog.observeFieldScoped("buttonSelected", "onFilterButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -617,18 +629,21 @@ sub onFilterButton()
     dialog = m.top.getScene().dialog
     if dialog = invalid then return
     index = dialog.buttonSelected
+    ' By label: the Favorites button is not always there.
+    choice = ""
+    if index >= 0 and index < dialog.buttons.count() then choice = dialog.buttons[index]
     dialog.close = true
     handled = true
-    if index = 0
+    if choice = "All"
         m.filterPlayed = invalid
         m.filterFavorite = invalid
-    else if index = 1
+    else if choice = "Unwatched"
         m.filterPlayed = false
         m.filterFavorite = invalid
-    else if index = 2
+    else if choice = "Watched"
         m.filterPlayed = true
         m.filterFavorite = invalid
-    else if index = 3
+    else if choice = "Favorites"
         m.filterFavorite = true
         m.filterPlayed = invalid
     else

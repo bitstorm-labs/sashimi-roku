@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Theme.bs"
 ' Focusable capsule button row (tvOS ActionButtons). A real focusable node so
 ' the detail screen can hand focus back to it from the RowList — a plain Group
 ' can't hold focus, which is why m.top.setFocus() left focus stuck in the list.
@@ -67,10 +68,10 @@ sub restyle()
         b = m.buttons[i]
         isFocus = hasFocus and i = m.index
         if b.primary
-            if isFocus then b.bg.uri = "pkg:/images/btn_white_focus.9.png" else b.bg.uri = "pkg:/images/btn_white.9.png"
+            if isFocus then b.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else b.bg.uri = "pkg:/images/btn_white.9.png"
             b.lbl.color = "#000000"
         else
-            if isFocus then b.bg.uri = "pkg:/images/btn_dark_focus.9.png" else b.bg.uri = "pkg:/images/btn_dark.9.png"
+            if isFocus then b.bg.uri = Theme.image("pkg:/images/btn_dark_focus.9.png", m.global.serverKind) else b.bg.uri = "pkg:/images/btn_dark.9.png"
             b.lbl.color = "#FFFFFF"
         end if
     end for

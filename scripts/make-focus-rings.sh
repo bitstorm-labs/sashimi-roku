@@ -12,6 +12,10 @@
 # ACCENT is the purple the rest of the app already uses ("Ends at", progress
 # bars, guide and channel accents).
 #
+# Everything coloured is written twice: the purple files the app has always
+# had, and a "_plex" twin in Plex gold (PLEX_ACCENT) that Theme.image() picks
+# while a Plex server is active. The white ones are not tinted, so no twin.
+#
 # Also written, from the same templates, in their original white:
 #   current_ring_r8.9.png  the current-episode marker on episode cards. It used
 #                          to share focus_ring_r8 with focus; it stays white so
@@ -23,9 +27,16 @@ cd "$(dirname "$0")"
 SRC=focus-rings
 OUT=../images
 ACCENT="#8C5CC7"
+PLEX_ACCENT="#E5A00D"
 
-# recolour <template> <ring colour> <output>
-recolour() { paint "$1" "$2" "$ACCENT" "$3"; }
+# recolour <template> <ring colour> <output>: purple, then the _plex twin
+# ("x.9.png" -> "x_plex.9.png", "x.png" -> "x_plex.png").
+recolour() {
+    paint "$1" "$2" "$ACCENT" "$3"
+    local plex="${3%.9.png}"
+    if [ "$plex" != "$3" ]; then plex="${plex}_plex.9.png"; else plex="${3%.png}_plex.png"; fi
+    paint "$1" "$2" "$PLEX_ACCENT" "$plex"
+}
 
 # paint <template> <ring colour> <new colour> <output>: the match runs on the
 # colour with alpha switched off, then the template's own alpha goes back on,

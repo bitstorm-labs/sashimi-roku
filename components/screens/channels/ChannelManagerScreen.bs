@@ -1,5 +1,6 @@
 import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/Confirm.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' Add to Channel / New Channel / Manage Channels (sashimi-apple #565 parity).
 '
@@ -26,6 +27,9 @@ const TILE_GAP = 24
 const TILES_PER_LINE = 6
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("workingLabel").color = Theme.accent(kind)
     m.titleLabel = m.top.findNode("titleLabel")
     m.subtitleLabel = m.top.findNode("subtitleLabel")
     m.workingLabel = m.top.findNode("workingLabel")
@@ -545,7 +549,7 @@ sub addRow(key as string, o as object)
         mark.translation = [ROW_W - trailW - 28, 0]
         if trailing = "check"
             mark.text = Chr(10003)
-            mark.color = "#8C5CC7"
+            mark.color = Theme.accent(m.global.serverKind)
             mark.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 34)
         else if trailing = "via"
             ' Checked through a rule: shown, dimmed, with its reason -- and
@@ -667,11 +671,11 @@ sub addLogoTiles(selected as string, actionType as string)
             ring.uri = "pkg:/images/ring_r16_white.9.png"
             ring.width = TILE_SIZE
             ring.height = TILE_SIZE
-            ring.blendColor = "#8C5CC7"
+            ring.blendColor = Theme.accent(m.global.serverKind)
             ring.visible = isSelected
             check = cell.createChild("Label")
             check.text = Chr(10003)
-            check.color = "#8C5CC7"
+            check.color = Theme.accent(m.global.serverKind)
             check.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 28)
             check.width = 36
             check.horizAlign = "center"
@@ -803,7 +807,7 @@ sub restyle()
         focused = (hasFocus and i = m.focus)
         if entry.kind = "row"
             if focused
-                entry.bg.uri = "pkg:/images/card_r16_focus.9.png"
+                entry.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
                 entry.group.scale = [1.02, 1.02]
                 entry.group.scaleRotateCenter = [ROW_W / 2, entry.h / 2]
             else
@@ -817,7 +821,7 @@ sub restyle()
             for c = 0 to entry.items.count() - 1
                 tile = entry.items[c]
                 if focused and c = m.col
-                    tile.bg.uri = "pkg:/images/card_r16_focus.9.png"
+                    tile.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
                     tile.cell.scale = [1.06, 1.06]
                     tile.cell.scaleRotateCenter = [TILE_SIZE / 2, TILE_SIZE / 2]
                 else
@@ -830,10 +834,10 @@ sub restyle()
                 b = entry.items[c]
                 isFocus = (focused and c = m.col)
                 if b.primary
-                    if isFocus then b.bg.uri = "pkg:/images/btn_white_focus.9.png" else b.bg.uri = "pkg:/images/btn_white.9.png"
+                    if isFocus then b.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else b.bg.uri = "pkg:/images/btn_white.9.png"
                     b.label.color = "#000000"
                 else
-                    if isFocus then b.bg.uri = "pkg:/images/btn_dark_focus.9.png" else b.bg.uri = "pkg:/images/btn_dark.9.png"
+                    if isFocus then b.bg.uri = Theme.image("pkg:/images/btn_dark_focus.9.png", m.global.serverKind) else b.bg.uri = "pkg:/images/btn_dark.9.png"
                     if b.danger then b.label.color = "#FF5555" else b.label.color = "#FFFFFF"
                 end if
             end for

@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/ServerKind.bs"
 
 ' Multi-server store (Plex-style switcher). List + activeServerId persist as
 ' Registry JSON; the classic single-server Registry auth keys always mirror
@@ -66,8 +67,17 @@ namespace Servers
     function activate(id as string) as dynamic
         for each s in getAll()
             if s.id = id
-                Registry.write("auth", "serverUrl", s.url)
-                Registry.write("auth", "authToken", s.token)
+                kind = ServerKind.kindOf(s)
+                if kind = "plex"
+                    ' A Plex entry has no single url or token: the chosen
+                    ' connection (uri) and the server's own access token.
+                    Registry.write("auth", "serverUrl", strOf(s.uri))
+                    Registry.write("auth", "authToken", strOf(s.accessToken))
+                else
+                    Registry.write("auth", "serverUrl", s.url)
+                    Registry.write("auth", "authToken", s.token)
+                end if
+                Registry.write("auth", "serverKind", kind)
                 Registry.write("auth", "userId", s.userId)
                 Registry.write("auth", "userName", s.userName)
                 Registry.write("servers", "activeId", s.id)
@@ -76,6 +86,51 @@ namespace Servers
         end for
         return invalid
     end function
+
+    function strOf(v as dynamic) as string
+        if v = invalid or type(v) <> "String" and type(v) <> "roString" then return ""
+        return v
+    end function
+
+    ' Add (or refresh) the Plex servers one account can reach. Each entry is
+    ' keyed by machineId + account, so signing in twice updates in place.
+    ' Returns the id of the first entry ("" when there were none).
+    function addPlex(entries as object, accountId as string, userName as string) as string
+        list = getAll()
+        firstId = ""
+        for each e in entries
+            entry = ServerKind.findPlex(list, e.machineId, accountId)
+            if entry = invalid
+                entry = { id: CreateObject("roDeviceInfo").GetRandomUUID() }
+                list.push(entry)
+            end if
+            entry.kind = "plex"
+            entry.name = e.name
+            entry.url = ""
+            entry.token = e.token
+            entry.userId = accountId
+            entry.userName = userName
+            entry.machineId = e.machineId
+            entry.accessToken = e.accessToken
+            entry.connections = e.connections
+            if e.uri <> invalid then entry.uri = e.uri
+            if entry.uri = invalid then entry.uri = ""
+            entry.owned = e.owned
+            entry.ownerName = e.ownerName
+            if firstId = "" then firstId = entry.id
+        end for
+        saveAll(list)
+        return firstId
+    end function
+
+    ' The connection the launch probe settled on for a Plex server.
+    sub setPlexUri(id as string, uri as string)
+        list = getAll()
+        for each s in list
+            if s.id = id then s.uri = uri
+        end for
+        saveAll(list)
+    end sub
 
     function get(id as string) as dynamic
         if id = "" then return invalid

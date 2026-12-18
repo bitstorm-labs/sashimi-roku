@@ -1,10 +1,14 @@
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Wrapped.bs"
+import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/Seerr.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -20,6 +24,7 @@ sub init()
     budget = readMemoryBudget()
     m.global.addFields({
         serverUrl: ""
+        serverKind: "jellyfin"
         authToken: ""
         userId: ""
         deviceId: ""
@@ -36,6 +41,9 @@ sub init()
         memoryTier: budget.tier
         memoryLimitKb: budget.limitKb
         reminderShowing: false
+        ' The launch probe found none of the active Plex server's addresses
+        ' answering: its library read waits the probe's 3 s, not 30 s.
+        plexUnreachable: false
     })
 
     initDeviceId()
@@ -230,9 +238,7 @@ sub init()
     end if
 
     if hasSavedSession()
-        restoreSession()
-        enterMainUI()
-        processDeepLink()
+        openActiveSession(true)
     else
         ' Nothing to restore. If the last server is still saved, offer to sign
         ' back in to it rather than a blank form.
@@ -365,11 +371,9 @@ sub showServerSwitchDialog()
     buttons = []
     activeId = Servers.getActiveId()
     for each s in m.svChoices
-        label = s.userName + " " + Chr(8226) + " " + s.name
-        if s.id = activeId then label = label + " (active)"
-        buttons.push(label)
+        buttons.push(ServerKind.switchLabel(s, s.id = activeId))
     end for
-    buttons.push("Add Server")
+    buttons.push("+ Add Server")
     buttons.push("Cancel")
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onServerDialogButton")
@@ -415,8 +419,73 @@ sub onSwitchServer()
     entry = Servers.activate(id)
     if entry = invalid then return
     clearAllScreens()
+    openActiveSession(false)
+end sub
+
+' ---------- Opening the active login ----------
+
+' Every launch, switch and detail-screen switch: the active login into
+' m.global, then the main UI. A Plex server first finds which of its
+' addresses answers (the one that answered last time is tried first, so it
+' usually costs one quick probe) behind the "Loading..." cover. None
+' answering keeps the saved address, and Home shows the usual "Could not
+' reach your server." with the rail to switch elsewhere.
+sub openActiveSession(deepLink as boolean, detailItem = invalid as dynamic)
     restoreSession()
+    entry = Servers.get(Servers.getActiveId())
+    ' A probe for a server switched away from meanwhile is dropped with it.
+    stopResolve()
+    m.pendingOpen = invalid
+    m.global.plexUnreachable = false
+    if m.global.serverKind <> "plex" or entry = invalid or ServerKind.kindOf(entry) <> "plex"
+        m.deepLinkCover.visible = false
+        finishOpen(deepLink, detailItem)
+        return
+    end if
+    m.pendingOpen = { id: entry.id, deepLink: deepLink, detailItem: detailItem }
+    task = createObject("roSGNode", "JellyfinApi")
+    task.observeFieldScoped("response", "onActiveResolved")
+    m.resolveTask = task
+    task.control = "RUN"
+    uri = ""
+    if entry.uri <> invalid then uri = entry.uri
+    task.request = { action: "plexResolve", machineId: entry.machineId, connections: entry.connections, preferUri: uri, context: entry.id }
+    m.deepLinkCover.visible = true
+end sub
+
+sub stopResolve()
+    if m.resolveTask = invalid then return
+    m.resolveTask.unobserveFieldScoped("response")
+    m.resolveTask.control = "stop"
+    m.resolveTask = invalid
+end sub
+
+sub onActiveResolved()
+    if m.resolveTask = invalid then return
+    r = m.resolveTask.response
+    stopResolve()
+    pending = m.pendingOpen
+    m.pendingOpen = invalid
+    ' A newer switch replaced this one (its own probe is under way).
+    if pending = invalid or r = invalid or r.context <> pending.id then return
+    if pending.id <> Servers.getActiveId() then return
+    uri = ""
+    if r.uri <> invalid then uri = r.uri
+    m.global.plexUnreachable = (uri = "")
+    entry = Servers.get(pending.id)
+    if uri <> "" and entry <> invalid and entry.uri <> uri
+        Servers.setPlexUri(pending.id, uri)
+        Servers.activate(pending.id)
+        restoreSession()
+    end if
+    m.deepLinkCover.visible = false
+    finishOpen(pending.deepLink, pending.detailItem)
+end sub
+
+sub finishOpen(deepLink as boolean, detailItem as dynamic)
     enterMainUI()
+    if detailItem <> invalid then showDetailScreen(detailItem)
+    if deepLink then processDeepLink()
 end sub
 
 ' ---------- Memory budget ----------
@@ -499,6 +568,7 @@ end function
 
 sub restoreSession()
     m.global.serverUrl = Registry.getServerUrl()
+    m.global.serverKind = Registry.getServerKind()
     m.global.authToken = Registry.getAuthToken()
     m.global.userId = Registry.getUserId()
 end sub
@@ -523,6 +593,7 @@ sub onSessionExpired()
     Registry.clearAuth()
     m.remoteTask.session = {}
     m.global.serverUrl = ""
+    m.global.serverKind = "jellyfin"
     m.global.authToken = ""
     m.global.userId = ""
     fallback = Servers.usableFallback(expiredId, m.switchedFromId)
@@ -530,6 +601,53 @@ sub onSessionExpired()
     if fallback <> invalid then Servers.activate(fallback.id)
     m.global.toastMessage = { message: "Session expired. Please sign in again." }
     showAuthScreen(expired)
+end sub
+
+' Settings > Plex account > Sign Out of Plex, confirmed: the shared Plex
+' sign-in goes, every Plex server saved on this Roku with it, and a Requests
+' session made with Plex (Seerr.signOutWithPlex; a local Seerr login stays).
+' The Requests sign-out runs on its own task and the fallback waits for it:
+' a server switch re-enters enterMainUI, whose serverConfig write to the
+' shared Seerr task in the same tick would drop the sign-out.
+sub onSignOutPlex()
+    activeWasPlex = (ServerKind.kindOf(Servers.get(Servers.getActiveId())) = "plex")
+    signOutSeerr = Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod())
+    PlexAccount.clear()
+    for each s in Servers.getAll()
+        if ServerKind.kindOf(s) = "plex" then Servers.remove(s.id)
+    end for
+    m.global.toastMessage = { message: "Signed out of Plex." }
+    m.plexSignOutWasActive = activeWasPlex
+    if not signOutSeerr
+        finishPlexSignOut()
+        return
+    end if
+    task = createObject("roSGNode", "SeerrTask")
+    task.observeFieldScoped("response", "onPlexSeerrSignedOut")
+    m.plexSeerrTask = task
+    task.control = "RUN"
+    task.request = { action: "signOut" }
+end sub
+
+sub onPlexSeerrSignedOut()
+    task = m.plexSeerrTask
+    if task = invalid then return
+    r = task.response
+    if r = invalid or r.action <> "signOut" then return
+    task.unobserveFieldScoped("response")
+    task.control = "stop"
+    m.plexSeerrTask = invalid
+    finishPlexSignOut()
+end sub
+
+' The active server falls back as removing it would.
+sub finishPlexSignOut()
+    if not Registry.hasAuth()
+        onSignOut()
+    else if m.plexSignOutWasActive = true
+        m.switchedFromId = ""
+        m.global.switchServerId = Servers.getActiveId()
+    end if
 end sub
 
 '---------- Remote control (#224) ----------
@@ -569,6 +687,7 @@ end sub
 ' ---------- Settings sync (WORK-106) ----------
 
 sub onSettingsSyncPing()
+    if not Caps.forKind(m.global.serverKind).settingsSync then return
     m.syncTask.trigger = true
 end sub
 
@@ -603,14 +722,47 @@ end sub
 
 ' ---------- Auth ----------
 
-' prefill: a saved server entry to sign back in to (its url and user name
-' fill the form), or invalid for a blank form.
+' prefill: a saved server entry to sign back in to (a Jellyfin one fills the
+' form, a Plex one reopens Plex sign-in), or invalid for the kind choice.
 sub showAuthScreen(prefill = invalid as dynamic)
     m.top.signalBeacon("AppDialogInitiate")
     clearAllScreens()
     ' A second login screen appended over the first is full-screen, unfocused
     ' and unreachable — only the newest is ever removed on success, so the dead
     ' one stays on top of the app forever. Never keep more than one.
+    dismissAuthScreen()
+    if prefill <> invalid and ServerKind.kindOf(prefill) = "plex"
+        showPlexSignIn(prefill.id)
+    else if prefill <> invalid and prefill.url <> invalid and prefill.url <> ""
+        ' Signing back in to a known Jellyfin server: no kind to choose.
+        showJellyfinAuth(prefill)
+    else
+        showKindScreen()
+    end if
+end sub
+
+' Welcome / Add Server: Jellyfin or Plex.
+sub showKindScreen()
+    dismissAuthScreen()
+    screen = createObject("roSGNode", "ServerKindScreen")
+    screen.canCancel = hasSavedSession()
+    screen.observeFieldScoped("choice", "onKindChosen")
+    screen.observeFieldScoped("cancelled", "onAuthCancelled")
+    m.top.appendChild(screen)
+    m.authScreen = screen
+    screen.setFocus(true)
+end sub
+
+sub onKindChosen(event as object)
+    if event.getData() = "plex"
+        showPlexSignIn()
+    else
+        showJellyfinAuth(invalid)
+    end if
+end sub
+
+' The Jellyfin sign-in form; a prefill entry fills its address and user name.
+sub showJellyfinAuth(prefill as dynamic)
     dismissAuthScreen()
     screen = createObject("roSGNode", "ServerConnectionScreen")
     ' Adding a server while already signed in — let the user cancel back to
@@ -626,6 +778,64 @@ sub showAuthScreen(prefill = invalid as dynamic)
     m.top.appendChild(screen)
     m.authScreen = screen
     screen.setFocus(true)
+end sub
+
+' reauthId: a saved Plex server whose login expired. Its sign-in reads the
+' account's servers again with the shared Plex sign-in (the code panel only
+' when there is none) and refreshes that one entry.
+sub showPlexSignIn(reauthId = "" as string)
+    dismissAuthScreen()
+    m.plexReauth = (reauthId <> "")
+    screen = createObject("roSGNode", "PlexSignInScreen")
+    screen.reauthId = reauthId
+    screen.observeFieldScoped("added", "onPlexAdded")
+    screen.observeFieldScoped("cancelled", "onPlexCancelled")
+    screen.observeFieldScoped("removeServer", "onPlexRemoveServer")
+    m.top.appendChild(screen)
+    m.authScreen = screen
+    screen.setFocus(true)
+end sub
+
+' Back from Plex sign-in returns to the kind choice; from a re-auth, to the
+' session still active underneath (or the choice when there is none).
+sub onPlexCancelled()
+    if m.plexReauth = true and hasSavedSession()
+        onAuthCancelled()
+        return
+    end if
+    showKindScreen()
+end sub
+
+' Re-auth found the server no longer shared with this account, and the
+' viewer chose Remove.
+sub onPlexRemoveServer(event as object)
+    id = event.getData()
+    if id = invalid or id = "" then return
+    m.top.signalBeacon("AppDialogComplete")
+    dismissAuthScreen()
+    Servers.remove(id)
+    if hasSavedSession()
+        m.switchedFromId = ""
+        clearAllScreens()
+        openActiveSession(false)
+    else
+        onSignOut()
+    end if
+end sub
+
+' The first reachable Plex server added becomes the active one.
+sub onPlexAdded(event as object)
+    id = event.getData()
+    if id = invalid or id = "" then return
+    entry = Servers.activate(id)
+    if entry = invalid then return
+    m.top.signalBeacon("AppDialogComplete")
+    m.switchedFromId = ""
+    dismissAuthScreen()
+    restoreSession()
+    m.global.plexUnreachable = false
+    enterMainUI()
+    processDeepLink()
 end sub
 
 sub dismissAuthScreen()
@@ -653,7 +863,13 @@ sub onLoginSuccess()
     processDeepLink()
 end sub
 
+' Every way out of the last session (Settings > Sign Out, removing the last
+' server, Sign Out of Plex or Remove leaving nothing) lands here. With no
+' saved login left, m.global follows the cleared registry: an empty session of
+' kind "jellyfin". A kind or token left over from a Plex server sent the next
+' Jellyfin sign-in to Plex, or the Plex token along with it.
 sub onSignOut()
+    if not hasSavedSession() then restoreSession()
     showAuthScreen()
 end sub
 
@@ -687,7 +903,8 @@ end sub
 sub onBandwidthMeasured()
     if m.bwTask = invalid then return
     r = m.bwTask.response
-    if r <> invalid and r.action = "measureBandwidth" and r.bitrate > 0
+    ' A Plex server answers unsupported, with no bitrate.
+    if r <> invalid and r.action = "measureBandwidth" and r.bitrate <> invalid and r.bitrate > 0
         m.global.measuredBitrate = r.bitrate
         m.global.probedBitrate = r.bitrate
         #if DEBUG
@@ -806,8 +1023,16 @@ sub onChannelManagerDone()
 end sub
 
 sub enterMainUI()
+    can = Caps.forKind(m.global.serverKind)
     measureConnection()
-    refreshAdministrator()
+    if can.adminDashboard
+        refreshAdministrator()
+    else
+        ' Plex has no Jellyfin policy to read: no admin tools, no probe.
+        if m.adminTask <> invalid then m.adminTask.control = "stop"
+        m.adminTask = invalid
+        m.global.isAdministrator = false
+    end if
     switchSelection({ kind: "home" })
     ' Every way in (session restore, either sign-in path, auth cancel, server
     ' switch) now has its final credentials in place, so this is the moment the
@@ -818,16 +1043,26 @@ sub enterMainUI()
     ' rewrote the same url, so nothing reloaded: no Movies/TV/YouTube and a "?"
     ' avatar until a relaunch (#162).
     m.sidebar.callFunc("reloadSession")
-    connectRemoteControl()
+    if can.remoteControl
+        connectRemoteControl()
+    else
+        ' Jellyfin's /socket; a Plex login has none. Drop the previous one.
+        m.remoteTask.session = {}
+    end if
     ' The Requests address the server sets, now that its session is in place;
     ' it re-runs the launch check, so a "restore" coalesced with it isn't lost.
+    ' On Plex the task skips the Jellyfin plugin's config and only re-checks.
     m.seerrTask.request = { action: "serverConfig" }
     ' Launch, sign-in and a server or user switch all come through here.
-    m.syncTask.trigger = true
+    ' Settings sync lives in Jellyfin's DisplayPreferences: none on Plex.
+    if can.settingsSync then m.syncTask.trigger = true
 
     liftOverlays()
     m.sidebar.visible = true
-    m.reminderBanner.active = true
+    ' SashimiTV reminders are Jellyfin channel airings: on Plex one would ring
+    ' and Play could not tune it (and it would be used up). They wait for a
+    ' Jellyfin server.
+    m.reminderBanner.active = can.channels
 
     ' Focus the content so the app opens with the rail resting (collapsed);
     ' LEFT from content reveals/expands the rail (Plex behavior).
@@ -876,6 +1111,7 @@ function getOrCreateRootScreen(choice as object) as object
     else if kind = "settings"
         screen = createObject("roSGNode", "SettingsScreen")
         screen.observeFieldScoped("signOut", "onSignOut")
+        screen.observeFieldScoped("signOutPlex", "onSignOutPlex")
         screen.observeFieldScoped("openSeerr", "onOpenSeerr")
         screen.observeFieldScoped("connectPlex", "onConnectPlex")
         screen.observeFieldScoped("openWrapped", "onOpenWrapped")
@@ -1012,9 +1248,7 @@ sub onDetailSwitchServer(event as object)
         return
     end if
     clearAllScreens()
-    restoreSession()
-    enterMainUI()
-    showDetailScreen(req.item)
+    openActiveSession(false, req.item)
 end sub
 
 '' A list's page (shared lists), from the Lists page or a Home row's * menu.

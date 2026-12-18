@@ -1,6 +1,7 @@
 import "pkg:/source/utils/TimeFormat.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Reminders.bs"
+import "pkg:/source/utils/Theme.bs"
 ' The Stations guide: channels down, time across.
 '
 ' Focus is managed by hand rather than by a RowList. The cells are not uniform —
@@ -46,6 +47,10 @@ const CHIPS_Y = 54
 const MIN_BLOCK_W = 240
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("nowLine").color = Theme.accent(kind)
+    m.top.findNode("detailChannel").color = Theme.accent(kind)
     m.apiTask = m.top.findNode("apiTask")
     m.grid = m.top.findNode("grid")
     m.viewport = m.top.findNode("viewport")
@@ -350,7 +355,7 @@ sub updateFocus()
             ' separate "now" asset — the ordinary card is tinted, which keeps
             ' the corner radius identical across all three states.
             if focused
-                cell.bg.uri = "pkg:/images/card_r16_focus.9.png"
+                cell.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
                 cell.bg.blendColor = "#FFFFFF"
             else
                 cell.bg.uri = "pkg:/images/card_r16.9.png"
@@ -592,13 +597,13 @@ sub updateChips()
         focused = (m.chipsFocused and i = m.chipIndex)
         picked = (i = m.jumpIndex)
         if focused
-            n.bg.uri = "pkg:/images/pill_selected_focus.9.png"
+            n.bg.uri = Theme.image("pkg:/images/pill_selected_focus.9.png", m.global.serverKind)
             n.bg.blendColor = "#FFFFFF"
             n.text.color = "#000000"
         else if picked
             n.bg.uri = "pkg:/images/pill_selected.9.png"
-            n.bg.blendColor = "#8C5CC7"
-            n.text.color = "#FFFFFF"
+            n.bg.blendColor = Theme.accent(m.global.serverKind)
+            n.text.color = Theme.onAccent(m.global.serverKind)
         else
             n.bg.uri = "pkg:/images/pill_selected.9.png"
             n.bg.blendColor = "#2A2A2A"

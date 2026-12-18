@@ -42,6 +42,14 @@ namespace Registry
         return read("auth", "serverUrl")
     end function
 
+    ' "jellyfin" unless the active login is a Plex server (no key = saved
+    ' before kinds existed).
+    function getServerKind() as string
+        kind = read("auth", "serverKind")
+        if kind = "" then return "jellyfin"
+        return kind
+    end function
+
     function getUserId() as string
         return read("auth", "userId")
     end function
@@ -72,8 +80,11 @@ namespace Registry
         deleteSection("servers")
     end sub
 
+    ' A Plex login may have no address yet: none of its connections answered
+    ' when it was added. It is still a session; the launch probe looks again.
     function hasAuth() as boolean
-        return getServerUrl() <> "" and getAuthToken() <> "" and getUserId() <> ""
+        if getAuthToken() = "" or getUserId() = "" then return false
+        return getServerUrl() <> "" or getServerKind() = "plex"
     end function
 
 end namespace

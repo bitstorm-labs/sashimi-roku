@@ -1,0 +1,479 @@
+import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Seerr.bs"
+import "pkg:/source/utils/PlexTv.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/Servers.bs"
+
+' Stages: "starting" (asking plex.tv for a code), "code" (plex.tv/link panel,
+' polled every 2 s for 900 s), "loading" (reading the account's servers),
+' "list" (pick), "adding" (probing each ticked server's addresses), "gone"
+' (re-auth: the server is no longer shared with this account).
+' m.idx: 0..n-1 are server rows, n is the Add button.
+
+const VISIBLE_ROWS = 6
+
+sub init()
+    m.body = m.top.findNode("body")
+    m.subLabel = m.top.findNode("subLabel")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.errorLabel = m.top.findNode("errorLabel")
+    m.pollTimer = m.top.findNode("pollTimer")
+    m.pollTimer.observeFieldScoped("fire", "onPoll")
+    m.task = m.top.findNode("apiTask")
+    m.task.observeFieldScoped("response", "onResponse")
+    m.task.control = "RUN"
+    m.accent = Theme.accent("plex")
+    m.onAccent = Theme.onAccent("plex")
+    m.pin = invalid
+    m.checking = false
+    m.checkStarted = -1
+    m.servers = []
+    m.ticked = {}
+    m.idx = 0
+    m.stage = "starting"
+    m.pending = []       ' ticked servers still to probe
+    m.resolved = {}      ' machineId -> uri ("" = nothing answered)
+    m.gen = 0            ' bumped when adding is abandoned
+    if PlexAccount.signedIn()
+        loadServers()
+    else
+        startPin()
+    end if
+end sub
+
+function font(uri as string, size as integer) as object
+    f = CreateObject("roSGNode", "Font")
+    f.uri = uri
+    f.size = size
+    return f
+end function
+
+function label(text as string, x as integer, y as integer, w as integer, h as integer, fnt as object, color as string) as object
+    l = CreateObject("roSGNode", "Label")
+    l.text = text
+    l.translation = [x, y]
+    l.width = w
+    l.height = h
+    l.vertAlign = "center"
+    l.font = fnt
+    l.color = color
+    return l
+end function
+
+function rect(x as integer, y as integer, w as integer, h as integer, color as string) as object
+    r = CreateObject("roSGNode", "Rectangle")
+    r.translation = [x, y]
+    r.width = w
+    r.height = h
+    r.color = color
+    return r
+end function
+
+sub showError(text as string)
+    m.errorLabel.text = text
+end sub
+
+sub clearBody()
+    while m.body.getChildCount() > 0
+        m.body.removeChildIndex(0)
+    end while
+end sub
+
+' ---------- code ----------
+
+sub startPin()
+    m.stage = "starting"
+    m.pin = invalid
+    ' The poll timer also watches this request for going silent (onPoll).
+    m.startedAt = CreateObject("roDateTime").AsSeconds()
+    m.pollTimer.control = "start"
+    m.titleLabel.text = "Sign in with Plex"
+    m.subLabel.text = ""
+    render()
+    send({ action: "plexPinStart" })
+end sub
+
+sub stopPin()
+    m.pin = invalid
+    m.pollTimer.control = "stop"
+end sub
+
+sub send(request as object)
+    m.task.request = request
+end sub
+
+sub onPoll()
+    if m.pin = invalid
+        if m.stage = "starting"
+            now = CreateObject("roDateTime").AsSeconds()
+            if Seerr.plexPollStep(m.startedAt, now, true, m.startedAt) = "timeout"
+                ' plexPinStart never answered: its task is stuck.
+                m.pollTimer.control = "stop"
+                restartTask()
+                m.stage = "expired"
+                showError(Seerr.PLEX_SLOW_MESSAGE)
+                render()
+            end if
+        end if
+        return
+    end if
+    now = CreateObject("roDateTime").AsSeconds()
+    pollStage = Seerr.plexPollStep(m.pin.started, now, m.checking, m.checkStarted)
+    if pollStage = "expire"
+        stopPin()
+        showError("The Plex code expired. Try again.")
+        m.stage = "expired"
+        render()
+        return
+    end if
+    if pollStage = "wait" then return
+    if pollStage = "timeout"
+        ' The check never answered: its thread is stuck. A fresh task can
+        ' read the same code (it keeps its token until it expires).
+        restartTask()
+        showError(Seerr.PLEX_SLOW_MESSAGE)
+    end if
+    m.checking = true
+    m.checkStarted = now
+    send({ action: "plexPinCheck", pinId: m.pin.id, context: m.pin.id, timeoutMs: 10000 })
+end sub
+
+sub restartTask()
+    old = m.task
+    old.unobserveFieldScoped("response")
+    old.control = "STOP"
+    m.top.removeChild(old)
+    m.task = CreateObject("roSGNode", "JellyfinApi")
+    m.task.id = "apiTask"
+    m.task.observeFieldScoped("response", "onResponse")
+    m.top.appendChild(m.task)
+    m.task.control = "RUN"
+end sub
+
+' ---------- servers ----------
+
+sub loadServers()
+    m.stage = "loading"
+    m.titleLabel.text = "Choose your Plex servers"
+    m.subLabel.text = ""
+    render()
+    send({ action: "plexResources", timeoutMs: 15000 })
+end sub
+
+sub onResponse()
+    r = m.task.response
+    if r = invalid then return
+    action = r.action
+    if action = "plexPinStart"
+        if r.success = true
+            m.pin = { id: r.pinId, code: r.code, started: CreateObject("roDateTime").AsSeconds() }
+            m.stage = "code"
+            m.pollTimer.control = "start"
+        else
+            m.pollTimer.control = "stop"
+            m.stage = "expired"
+            showError(Seerr.failureText(r))
+        end if
+        render()
+    else if action = "plexPinCheck"
+        m.checking = false
+        m.checkStarted = -1
+        if m.pin = invalid or Seerr.getStr(r, "context") <> m.pin.id then return
+        if r.waiting = true
+            showError(Seerr.getStr(r, "warning"))
+            return
+        end if
+        stopPin()
+        if r.success = true
+            showError("")
+            loadServers()
+        else
+            m.stage = "expired"
+            showError(Seerr.failureText(r))
+            render()
+        end if
+    else if action = "plexResources"
+        if r.success = true and m.top.reauthId <> ""
+            m.userName = Seerr.getStr(r, "username")
+            reauth(r.servers)
+            return
+        end if
+        if r.success = true
+            m.servers = r.servers
+            m.userName = Seerr.getStr(r, "username")
+            m.ticked = {}
+            for each s in m.servers
+                if PlexTv.preselect(s) then m.ticked[s.machineId] = true
+            end for
+            m.idx = 0
+            m.stage = "list"
+            showError("")
+        else if r.unauthorized = true
+            ' plex.tv refused the stored sign-in (it was cleared): start over.
+            showError(Seerr.failureText(r))
+            startPin()
+            return
+        else
+            m.stage = "failed"
+            showError(Seerr.failureText(r))
+        end if
+        render()
+    else if action = "plexResolve"
+        if m.stage <> "adding" or Seerr.getInt(r, "context") <> m.gen then return
+        m.resolved[r.machineId] = Seerr.getStr(r, "uri")
+        probeNext()
+    end if
+end sub
+
+' Signing a saved server back in: the account's fresh entry for it is added
+' again (Servers.addPlex refreshes the saved one in place) and becomes
+' active. Missing from the account's servers: it is no longer shared.
+sub reauth(found as object)
+    entry = Servers.get(m.top.reauthId)
+    if entry = invalid
+        ' Removed meanwhile: an ordinary pick list.
+        m.top.reauthId = ""
+        m.servers = found
+        m.ticked = {}
+        for each s in m.servers
+            if PlexTv.preselect(s) then m.ticked[s.machineId] = true
+        end for
+        m.idx = 0
+        m.stage = "list"
+        render()
+        return
+    end if
+    m.reauthName = Servers.strOf(entry.name)
+    m.titleLabel.text = m.reauthName
+    for each s in found
+        if s.machineId = entry.machineId
+            m.servers = [s]
+            m.ticked = {}
+            m.ticked[s.machineId] = true
+            m.idx = 1
+            m.stage = "list"
+            showError("")
+            startAdding()
+            return
+        end if
+    end for
+    m.servers = []
+    m.stage = "gone"
+    render()
+end sub
+
+function tickedServers() as object
+    out = []
+    for each s in m.servers
+        if m.ticked[s.machineId] = true then out.push(s)
+    end for
+    return out
+end function
+
+sub startAdding()
+    m.pending = tickedServers()
+    if m.pending.count() = 0 then return
+    m.resolved = {}
+    m.stage = "adding"
+    showError("")
+    probeNext()
+end sub
+
+sub probeNext()
+    if m.pending.count() = 0
+        finishAdding()
+        return
+    end if
+    s = m.pending[0]
+    m.pending.delete(0)
+    render()
+    send({ action: "plexResolve", machineId: s.machineId, connections: s.connections, context: m.gen })
+end sub
+
+sub finishAdding()
+    reachable = []
+    unreachable = []
+    firstFailed = ""
+    for each s in tickedServers()
+        uri = m.resolved[s.machineId]
+        entry = { name: s.name, machineId: s.machineId, token: s.accessToken, accessToken: s.accessToken, connections: s.connections, owned: s.owned, ownerName: s.ownerName }
+        if uri <> invalid and uri <> ""
+            entry.uri = uri
+            reachable.push(entry)
+        else
+            unreachable.push(entry)
+            if firstFailed = "" then firstFailed = s.name
+        end if
+    end for
+    if reachable.count() = 0
+        m.stage = "list"
+        showError(PlexTv.unreachableText(firstFailed))
+        render()
+        return
+    end if
+    entries = []
+    for each e in reachable
+        entries.push(e)
+    end for
+    ' A server that did not answer is still saved (its addresses are kept), so
+    ' it can be tried again when it is switched to.
+    for each e in unreachable
+        entries.push(e)
+    end for
+    id = Servers.addPlex(entries, PlexAccount.id(), PlexAccount.username())
+    m.top.added = id
+end sub
+
+' ---------- drawing ----------
+
+sub render()
+    clearBody()
+    if m.stage = "code" or m.stage = "expired" or m.stage = "starting"
+        drawCode()
+    else if m.stage = "loading"
+        m.body.appendChild(label("Loading your servers" + Chr(8230), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 36), "#AAAAAAFF"))
+    else if m.stage = "failed"
+        m.body.appendChild(label("Press Select to try again, or Back to leave.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
+    else if m.stage = "gone"
+        drawGone()
+    else
+        drawList()
+    end if
+end sub
+
+sub drawCode()
+    m.body.appendChild(rect(120, 280, 1680, 620, "#1C2233FF"))
+    m.body.appendChild(label("On your phone or computer, go to plex.tv/link and enter:", 180, 320, 1560, 70, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
+    if m.pin <> invalid
+        spaced = ""
+        for i = 1 to Len(m.pin.code)
+            if i > 1 then spaced = spaced + "  "
+            spaced = spaced + Mid(m.pin.code, i, 1)
+        end for
+        m.body.appendChild(label(spaced, 180, 430, 1560, 220, font("pkg:/fonts/Inter-Bold.ttf", 160), m.accent))
+        hint = "Waiting for you to enter the code" + Chr(8230) + " (Back cancels)"
+    else if m.stage = "starting"
+        hint = "Getting a code" + Chr(8230)
+    else
+        hint = "Press Select to get a new code (Back cancels)"
+    end if
+    m.body.appendChild(label(hint, 180, 700, 1560, 70, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
+end sub
+
+sub drawGone()
+    m.subLabel.text = ""
+    m.body.appendChild(label(m.reauthName + " is no longer shared with you.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
+    m.body.appendChild(label("Remove it from this Roku, or press Back to keep it.", 120, 380, 1680, 60, font("pkg:/fonts/Inter-Medium.ttf", 30), "#AAAAAAFF"))
+    m.body.appendChild(rect(114, 494, 412, 102, "#FFFFFFFF"))
+    m.body.appendChild(rect(120, 500, 400, 90, m.accent))
+    b = label("Remove", 120, 500, 400, 90, font("pkg:/fonts/Inter-Bold.ttf", 32), m.onAccent)
+    b.horizAlign = "center"
+    m.body.appendChild(b)
+end sub
+
+sub drawList()
+    who = ""
+    if m.userName <> invalid and m.userName <> "" then who = "Signed in as " + m.userName + " " + Chr(183) + " "
+    m.subLabel.text = who + "Select to tick, then Add"
+    n = m.servers.count()
+    if n = 0
+        m.subLabel.text = "No Plex servers on this account."
+        return
+    end if
+    first = 0
+    if m.idx >= VISIBLE_ROWS and m.idx < n then first = m.idx - VISIBLE_ROWS + 1
+    if m.idx = n then first = n - VISIBLE_ROWS
+    if first < 0 then first = 0
+    for r = 0 to VISIBLE_ROWS - 1
+        i = first + r
+        if i >= n then exit for
+        s = m.servers[i]
+        y = 260 + r * 96
+        if i = m.idx then m.body.appendChild(rect(114, y - 6, 1692, 96, m.accent))
+        m.body.appendChild(rect(120, y, 1680, 84, "#1C2233FF"))
+        tc = "#FFFFFFFF"
+        sc = "#AAAAAAFF"
+        if s.online <> true
+            tc = "#777777FF"
+            sc = "#777777FF"
+        end if
+        isOn = (m.ticked[s.machineId] = true)
+        if isOn
+            m.body.appendChild(rect(150, y + 21, 42, 42, m.accent))
+            m.body.appendChild(label(Chr(10003), 150, y + 21, 42, 42, font("pkg:/fonts/Inter-Bold.ttf", 30), m.onAccent))
+            m.body.getChild(m.body.getChildCount() - 1).horizAlign = "center"
+        else
+            m.body.appendChild(rect(150, y + 21, 42, 42, "#888888FF"))
+            m.body.appendChild(rect(153, y + 24, 36, 36, "#1C2233FF"))
+        end if
+        m.body.appendChild(label(s.name, 226, y, 900, 84, font("pkg:/fonts/Inter-Medium.ttf", 34), tc))
+        tag = label(PlexTv.serverTag(s), 1100, y, 660, 84, font("pkg:/fonts/Inter-Medium.ttf", 28), sc)
+        tag.horizAlign = "right"
+        m.body.appendChild(tag)
+    end for
+    count = tickedServers().count()
+    focused = (m.idx = n)
+    if focused then m.body.appendChild(rect(114, 864, 492, 102, "#FFFFFFFF"))
+    if count > 0 then bg = m.accent else bg = "#3A3F4FFF"
+    m.body.appendChild(rect(120, 870, 480, 90, bg))
+    if count > 0 then fg = m.onAccent else fg = "#888888FF"
+    if m.stage = "adding"
+        text = "Adding" + Chr(8230)
+    else
+        text = PlexTv.addLabel(count)
+    end if
+    b = label(text, 120, 870, 480, 90, font("pkg:/fonts/Inter-Bold.ttf", 32), fg)
+    b.horizAlign = "center"
+    m.body.appendChild(b)
+end sub
+
+' ---------- keys ----------
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back"
+        if m.stage = "adding"
+            ' Abandon the probes; answers still in flight are ignored.
+            m.gen = m.gen + 1
+            m.pending = []
+            m.stage = "list"
+            render()
+            return true
+        end if
+        stopPin()
+        m.gen = m.gen + 1
+        m.top.cancelled = true
+        return true
+    end if
+    if m.stage = "expired" and key = "OK"
+        showError("")
+        startPin()
+        return true
+    end if
+    if m.stage = "failed" and key = "OK"
+        showError("")
+        loadServers()
+        return true
+    end if
+    if m.stage = "gone" and key = "OK"
+        m.top.removeServer = m.top.reauthId
+        return true
+    end if
+    if m.stage <> "list" then return true
+    n = m.servers.count()
+    if key = "up"
+        if m.idx > 0 then m.idx = m.idx - 1
+    else if key = "down"
+        if m.idx < n then m.idx = m.idx + 1
+    else if key = "OK"
+        if m.idx < n
+            id = m.servers[m.idx].machineId
+            m.ticked[id] = not (m.ticked[id] = true)
+        else
+            startAdding()
+            return true
+        end if
+    end if
+    render()
+    return true
+end function

@@ -49,18 +49,28 @@ namespace SeerrStore
         return u
     end function
 
-    ' A sign-in: the cookie for this server and who it is.
-    sub saveSignIn(user as object, sessionCookie as string)
+    ' A sign-in: the cookie for this server and who it is. method is how it
+    ' was made ("plex" or "local"); "" (a launch re-check) keeps the stored
+    ' one.
+    sub saveSignIn(user as object, sessionCookie as string, method = "" as string)
         sec = CreateObject("roRegistrySection", SECTION)
         sec.Write(Seerr.cookieKey(server()), sessionCookie)
         sec.Write("user", FormatJSON(user))
+        if method <> "" then sec.Write("method", method)
         sec.Flush()
     end sub
+
+    ' How the current Requests session was made: "plex", "local", or ""
+    ' (none, or saved before this was kept).
+    function signInMethod() as string
+        return Registry.read(SECTION, "method")
+    end function
 
     sub forget()
         sec = CreateObject("roRegistrySection", SECTION)
         sec.Delete(Seerr.cookieKey(server()))
         sec.Delete("user")
+        sec.Delete("method")
         sec.Flush()
     end sub
 

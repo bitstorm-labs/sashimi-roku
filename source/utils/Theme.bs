@@ -1,0 +1,49 @@
+import "pkg:/source/utils/Caps.bs"
+' Accent colours per server kind: purple for Jellyfin as always, Plex gold
+' with a dark foreground (white on gold is unreadable). Colours are
+' #RRGGBBAA. assetSuffix names the baked PNG variants (e.g. focus rings).
+namespace Theme
+
+    function accent(kind as string) as string
+        if Caps.isPlex(kind) then return "#E5A00DFF"
+        return "#8C5CC7FF"
+    end function
+
+    function accentBright(kind as string) as string
+        if Caps.isPlex(kind) then return "#E5A00DFF"
+        return "#BD3EEDFF"
+    end function
+
+    function onAccent(kind as string) as string
+        if Caps.isPlex(kind) then return "#111111FF"
+        return "#FFFFFFFF"
+    end function
+
+    ' Up Next's Play label while the countdown fill sweeps under it: white
+    ' over the dark track, the accent's own foreground once the fill reaches
+    ' the label (at = the fill width that covers the label's middle).
+    ' Jellyfin's foreground is white either way.
+    function sweepForeground(kind as string, fillWidth as float, at as float) as string
+        if fillWidth >= at then return onAccent(kind)
+        return "#FFFFFFFF"
+    end function
+
+    function assetSuffix(kind as string) as string
+        if Caps.isPlex(kind) then return "_plex"
+        return ""
+    end function
+
+    ' A baked PNG's path for the kind: "x.9.png" -> "x_plex.9.png", "x.png" ->
+    ' "x_plex.png". Jellyfin gets the path back untouched, so its assets stay
+    ' exactly the files that shipped. Only tinted assets (focus rings, the
+    ' sidebar's selected icons) have _plex twins.
+    function image(path as string, kind as string) as string
+        suffix = assetSuffix(kind)
+        if suffix = "" then return path
+        n = Len(path)
+        if n > 6 and Right(path, 6) = ".9.png" then return Left(path, n - 6) + suffix + ".9.png"
+        if n > 4 and Right(path, 4) = ".png" then return Left(path, n - 4) + suffix + ".png"
+        return path
+    end function
+
+end namespace

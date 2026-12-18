@@ -20,6 +20,7 @@
 '   canAddToChannel administrator, and the title can go on a channel
 '   isFavorite      the item's favourite flag
 '   canAddToList    a movie, series or episode on the active server (shared lists)
+'   canFavorite     false where the server has no favourites (Plex)
 namespace DetailActions
 
     ' Play, Start Over (with progress), Shuffle (series), Trailer (a local
@@ -75,7 +76,10 @@ namespace DetailActions
         ' Seerr says some aired seasons are neither on the server nor asked for.
         if itemType = "Series" and pinned = "" and ctx.missingSeasons = true then items.push({ kind: "requestSeasons", label: "Request Missing Seasons" })
         if ctx.canAddToChannel = true then items.push({ kind: "addToChannel", label: "Add to Channel" })
-        if ctx.isFavorite = true
+        ' Absent means offered; Plex has no favourites (Caps.favorites).
+        if ctx.canFavorite = false
+            ' none
+        else if ctx.isFavorite = true
             items.push({ kind: "favorite", label: "Remove from Favorites" })
         else
             items.push({ kind: "favorite", label: "Add to Favorites" })

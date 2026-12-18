@@ -11,6 +11,8 @@ import "pkg:/source/utils/NextEpisode.bs"
 import "pkg:/source/utils/SkipPill.bs"
 import "pkg:/source/utils/HiddenStore.bs"
 import "pkg:/source/utils/PlayerSession.bs"
+import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -22,6 +24,14 @@ import "pkg:/source/utils/PlayerSession.bs"
 '  - Track/quality changes restart the stream at the current position.
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("bannerStatus").color = Theme.accent(kind)
+    m.top.findNode("bannerFill").color = Theme.accent(kind)
+    m.top.findNode("upNextWhen").color = Theme.accent(kind)
+    m.top.findNode("osdScrubFill").color = Theme.accent(kind)
+    m.top.findNode("osdScrubKnob").color = Theme.accent(kind)
+    m.top.findNode("skipFill").color = Theme.accent(kind)
     m.video = m.top.findNode("video")
     m.statusLabel = m.top.findNode("statusLabel")
     m.apiTask = m.top.findNode("apiTask")
@@ -751,7 +761,11 @@ sub onStreamReady(r as object)
     if not r.success or r.url = invalid or r.url = ""
         m.statusLabel.visible = true
         m.statusLabel.text = "Unable to play this item."
-        showPlaybackError("Can't play this item", "The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works.")
+        ' The server's own reason when it gave one (Plex: remote streaming
+        ' needs a pass, the transcoder is busy).
+        detail = "The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works."
+        if r.error <> invalid and GetInterface(r.error, "ifString") <> invalid and r.error <> "" then detail = r.error
+        showPlaybackError("Can't play this item", detail)
         return
     end if
     m.playSessionId = r.playSessionId
@@ -860,7 +874,9 @@ sub onStreamReady(r as object)
 
     m.video.content = content
     m.video.control = "play"
-    m.encodeLive = (m.playMethod = "Transcode")
+    ' Any HLS is a server session to end (a Plex remux is "DirectStream"
+    ' over HLS; on Jellyfin HLS is always "Transcode").
+    m.encodeLive = (m.playMethod = "Transcode" or r.streamFormat = "hls")
     m.lastJumpAt = m.clock.TotalSeconds()
     ' Focus stays on the screen — children never take it.
     m.top.setFocus(true)
@@ -1014,8 +1030,11 @@ sub onVideoState()
         ' errorMsg/errorInfo can embed the stream URL, which carries
         ' api_key=<token> — DEBUG builds only
         #if DEBUG
-            print "[Player] errMsg: "; m.video.errorMsg
-            if ei <> invalid then print "[Player] errCode: "; ei.errorCode
+            ' Not on Plex at all: its token is the account's, not a session's.
+            if not Caps.isPlex(activeServerKind())
+                print "[Player] errMsg: "; m.video.errorMsg
+                if ei <> invalid then print "[Player] errCode: "; ei.errorCode
+            end if
         #end if
         ' Force Direct Play opts out of the adaptive transcode fallbacks below:
         ' log and let the normal playback-error surface instead of silently
@@ -1407,7 +1426,7 @@ sub restyleButtons()
     for i = 0 to m.buttons.count() - 1
         b = m.buttons[i]
         if m.zone = "buttons" and i = m.btnIdx
-            b.bg.uri = "pkg:/images/btn_white_focus.9.png"
+            b.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
             b.lbl.color = "#000000"
         else
             b.bg.uri = "pkg:/images/btn_dark.9.png"
@@ -1596,7 +1615,7 @@ sub restyleMenu()
     for w = 0 to m.menuRowNodes.count() - 1
         r = m.menuRowNodes[w]
         if m.menuScroll + w = m.menuIdx
-            r.bg.uri = "pkg:/images/btn_white_focus.9.png"
+            r.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
             r.lbl.color = "#000000"
         else
             r.bg.uri = ""
@@ -1815,6 +1834,8 @@ sub setTrickplay(info as object, itemId as dynamic)
     m.tpDeferred = invalid
     hideTrickplay()
     if info = invalid or itemId = invalid or itemId = "" then return
+    ' The tile sheets are a Jellyfin route (tileSheetUrl); Plex has none.
+    if not Caps.forKind(activeServerKind()).trickplay then return
     ' Cert 4.7 only asks for thumbnails above 15 minutes, and a short clip
     ' yields too few tiles to be worth the fetch.
     if m.durationSecs <= 900
@@ -1968,6 +1989,12 @@ function tileSheetUrl(sheet as integer) as string
     return base + "/Videos/" + m.tp.itemId + "/Trickplay/" + str(m.tp.width).Trim() + "/" + str(sheet).Trim() + ".jpg?api_key=" + m.global.authToken
 end function
 
+function activeServerKind() as string
+    kind = m.global.serverKind
+    if kind = invalid then return ""
+    return kind
+end function
+
 sub hideTrickplay()
     if m.tpGroup <> invalid then m.tpGroup.visible = false
     if m.tpTime <> invalid then m.tpTime.visible = false
@@ -2048,12 +2075,12 @@ sub populateInfoBar()
             hasHeaderArt = true
         else
             m.osdLogo.visible = true
-            m.osdLogo.uri = ImageUrl.withTag(m.global.serverUrl + "/Items/" + item.SeriesId + "/Images/Logo?maxHeight=144&quality=90", ImageUrl.tagFor(item, item.SeriesId, "Logo"))
+            m.osdLogo.uri = ImageUrl.logoTall(item.SeriesId, 144, ImageUrl.tagFor(item, item.SeriesId, "Logo"))
             hasHeaderArt = true
         end if
     else if itype = "Series"
         m.osdLogo.visible = true
-        m.osdLogo.uri = ImageUrl.withTag(m.global.serverUrl + "/Items/" + item.Id + "/Images/Logo?maxHeight=144&quality=90", ImageUrl.tagOf(item, "Logo"))
+        m.osdLogo.uri = ImageUrl.logoTall(item.Id, 144, ImageUrl.tagOf(item, "Logo"))
         hasHeaderArt = true
     end if
 

@@ -1,0 +1,352 @@
+import "pkg:/source/utils/PlexMap.bs"
+
+' Playback on a Plex server, as the getPlaybackStream answer the player
+' already reads from the Jellyfin handler (doGetPlaybackStream). Pure: input
+' is parsed Plex JSON and plain options, so tests/PlexPlaybackTests.brs runs
+' it off-device; PlexApi does the HTTP. Stream urls carry X-Plex-Token in the
+' query because a Video node cannot add headers; never print one.
+namespace PlexPlayback
+
+    ' What this Roku plays, added to the server's own Roku profile (we send
+    ' X-Plex-Platform: Roku) with X-Plex-Client-Profile-Extra:
+    '   add-direct-play-profile: mp4/mkv/mov files with h264/hevc video and
+    '     aac/ac3/eac3/mp3 audio play untouched (Roku's own container and
+    '     codec list; the built-in profile leaves out mkv and hevc on some
+    '     server versions).
+    '   add-transcode-target: anything else becomes HLS in mpegts with h264
+    '     video (hevc allowed, so an hevc source can be copied) and aac/ac3
+    '     audio, the formats every Roku decodes in HLS.
+    ' Subtitles are not in the profile: they are always burned in
+    ' (subtitles=burn in the query), as on Jellyfin, because Roku's own
+    ' sidecar rendering is unreliable.
+    function profileExtra() as string
+        transcode = "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264,hevc&audioCodec=aac,ac3)"
+        direct = "add-direct-play-profile(type=videoProfile&container=mp4,mkv,mov&videoCodec=h264,hevc&audioCodec=aac,ac3,eac3,mp3)"
+        return transcode + "+" + direct
+    end function
+
+    ' The query of /video/:/transcode/universal/decision, and of start.m3u8
+    ' (the same session). o: { key, sessionId, partId?, mediaIndex,
+    ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, forceDirectPlay,
+    ' subtitleStreamId?, audioStreamId?, offsetMs, clientId? }.
+    ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none.
+    function decisionQuery(o as object) as object
+        burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
+        ' A forced transcode (a direct-play failure retry, a step-down, the
+        ' hero trailer's cap) and a burned subtitle both need the video
+        ' re-encoded, so a copy is not allowed either, as on Jellyfin.
+        reencode = o.forceTranscode = true or burn
+        directPlay = "1"
+        directStream = "1"
+        if reencode
+            directPlay = "0"
+            directStream = "0"
+        end if
+        ' Always Play Original asks for the file, unless a burned subtitle
+        ' needs the re-encode (the explicit choice wins, as on Jellyfin).
+        if o.forceDirectPlay = true and not burn then directPlay = "1"
+        offsetSec = 0
+        if isNumber(o.offsetMs) and o.offsetMs > 0 then offsetSec = Int(o.offsetMs / 1000)
+        q = {
+            path: "/library/metadata/" + PlexMap.txt(o.key)
+            protocol: "hls"
+            directPlay: directPlay
+            directStream: directStream
+            subtitles: "burn"
+            videoResolution: PlexMap.txt(intOf(o.maxWidth)) + "x" + PlexMap.txt(intOf(o.maxHeight))
+            session: PlexMap.txt(o.sessionId)
+            "X-Plex-Session-Identifier": PlexMap.txt(o.sessionId)
+            fastSeek: "1"
+            copyts: "1"
+            mediaIndex: PlexMap.txt(intOf(o.mediaIndex))
+            partIndex: "0"
+            offset: offsetSec.ToStr()
+            "X-Plex-Client-Profile-Extra": profileExtra()
+            "X-Plex-Product": "Sashimi"
+            "X-Plex-Platform": "Roku"
+        }
+        if isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then q.maxVideoBitrate = PlexMap.txt(Int(o.maxBitrateKbps))
+        if isNumber(o.subtitleStreamId)
+            sid = 0
+            if burn then sid = Int(o.subtitleStreamId)
+            q.subtitleStreamID = sid.ToStr()
+        end if
+        if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then q.audioStreamID = PlexMap.txt(Int(o.audioStreamId))
+        ' start.m3u8 is fetched by the Video node, which sends no X-Plex-*
+        ' headers: the client id in the query ties it to this decision.
+        if PlexMap.txt(o.clientId) <> "" then q["X-Plex-Client-Identifier"] = o.clientId
+        return q
+    end function
+
+    ' The getPlaybackStream answer (without success/action/itemId/isWired,
+    ' which the handler adds), the same keys doGetPlaybackStream sets.
+    ' decision: the decision answer (or its MediaContainer); md: the item's
+    ' /library/metadata entry, whose Media/Part/Stream list every track (the
+    ' decision lists only the chosen ones).
+    function streamResult(decision as dynamic, md as dynamic, base as string, token as string, o as object) as object
+        dc = containerOf(decision)
+        if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
+        src = sourceOf(md, o)
+        streams = PlexMap.list(src.MediaStreams)
+
+        srcBitrate = 0
+        if isNumber(src.Bitrate) then srcBitrate = src.Bitrate
+        runTimeTicks = 0&
+        if src.RunTimeTicks <> invalid then runTimeTicks = src.RunTimeTicks
+        if runTimeTicks = 0 then runTimeTicks = PlexMap.ticks(PlexMap.aa(md).duration)
+
+        burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
+        canDirect = o.forceTranscode <> true and not burn and PlexMap.txt(src.PlexPartKey) <> ""
+        out = {
+            url: ""
+            streamFormat: "hls"
+            playSessionId: PlexMap.txt(o.sessionId)
+            playMethod: "Transcode"
+            runTimeTicks: runTimeTicks
+            subtitleTracks: []
+            audioTracks: []
+            defaultAudioIndex: defaultAudio(md, o, streams)
+            videoResolution: ""
+            videoCodec: ""
+            videoAspect: aspectOf(md, o, streams)
+            bitrate: srcBitrate
+            capBps: 0
+            sourceBitrate: srcBitrate
+            videoCopied: true
+            trickplay: invalid
+        }
+        if isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then out.capBps = Int(o.maxBitrateKbps) * 1000
+
+        if canDirect and PlexMap.numOf(dc.directPlayDecisionCode) = 1000
+            out.url = base + src.PlexPartKey + "?X-Plex-Token=" + escape(token)
+            out.playMethod = "DirectPlay"
+            out.streamFormat = "mp4"
+            if LCase(PlexMap.txt(src.Container)) = "mkv" then out.streamFormat = "mkv"
+        else
+            out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
+            media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
+            ' Video copied into the HLS (a remux): what the file has reaches
+            ' the Roku, so segment times measure the link (videoCopied), and
+            ' the viewer sees "Original".
+            copied = false
+            for each s in PlexMap.list(PlexMap.aa(firstOf(media.Part)).Stream)
+                if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 1 then copied = (PlexMap.txt(s.decision) = "copy")
+            end for
+            out.videoCopied = copied
+            if copied then out.playMethod = "DirectStream"
+            if PlexMap.isNum(media.bitrate) and media.bitrate > 0 then out.bitrate = Int(media.bitrate) * 1000
+        end if
+
+        for each s in streams
+            title = PlexMap.txt(s.DisplayTitle)
+            if title = "" then title = PlexMap.txt(s.Language)
+            if s.Type = "Subtitle"
+                if title = "" then title = "Subtitle " + PlexMap.txt(s.Index)
+                out.subtitleTracks.Push({ index: s.Index, title: title, isForced: s.IsForced = true, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
+            else if s.Type = "Audio"
+                if title = "" then title = "Audio " + PlexMap.txt(s.Index)
+                out.audioTracks.Push({ index: s.Index, title: title, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
+            else if s.Type = "Video" and out.videoResolution = ""
+                out.videoResolution = resolutionLabel(intOf(s.Width), intOf(s.Height))
+                out.videoCodec = UCase(PlexMap.txt(s.Codec))
+            end if
+        end for
+        return out
+    end function
+
+    ' True when Plex will not play the item at all: no decision, or a
+    ' general/transcode decision code of 2000 and up (Plex's refusal range:
+    ' remote playback without a pass, transcoder busy, unplayable file).
+    function refused(decision as dynamic) as boolean
+        dc = containerOf(decision)
+        if dc.Count() = 0 then return true
+        return PlexMap.numOf(dc.generalDecisionCode) >= 2000 or PlexMap.numOf(dc.transcodeDecisionCode) >= 2000
+    end function
+
+    ' What the error dialog says: Plex's own words when it gave any, the
+    ' pass sentence for a bare 401/403 (Plex refuses remote streams without
+    ' Plex Pass or a Remote Watch Pass that way), else "" (the player's own
+    ' message).
+    function errorText(code as integer, decision as dynamic) as string
+        dc = containerOf(decision)
+        if PlexMap.numOf(dc.generalDecisionCode) >= 2000 and PlexMap.txt(dc.generalDecisionText) <> "" then return dc.generalDecisionText
+        if PlexMap.numOf(dc.transcodeDecisionCode) >= 2000 and PlexMap.txt(dc.transcodeDecisionText) <> "" then return dc.transcodeDecisionText
+        if PlexMap.txt(dc.generalDecisionText) <> "" and (code = 401 or code = 403) then return dc.generalDecisionText
+        if code = 401 or code = 403 then return "This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network."
+        return ""
+    end function
+
+    ' The /:/timeline query for a report. o: { itemId, state, positionTicks,
+    ' durationMs?, sessionId }.
+    function timelineQuery(o as object) as object
+        id = PlexMap.txt(o.itemId)
+        ms = 0
+        if PlexMap.isNum(o.positionTicks) and o.positionTicks > 0 then ms = Int(o.positionTicks / 10000)
+        q = {
+            ratingKey: id
+            key: "/library/metadata/" + id
+            state: PlexMap.txt(o.state)
+            time: ms.ToStr()
+        }
+        if PlexMap.isNum(o.durationMs) and o.durationMs > 0 then q.duration = PlexMap.txt(Int(o.durationMs))
+        if PlexMap.txt(o.sessionId) <> "" then q["X-Plex-Session-Identifier"] = o.sessionId
+        return q
+    end function
+
+    function timelineState(action as string, isPaused as boolean) as string
+        if action = "reportStopped" then return "stopped"
+        if isPaused then return "paused"
+        return "playing"
+    end function
+
+    ' PlexMap.segments' fractional seconds as the Jellyfin handler's whole
+    ' ones: the start down, the end up so a skip lands on the boundary, and
+    ' empty segments dropped.
+    function wholeSeconds(segments as dynamic) as object
+        out = []
+        for each s in PlexMap.list(segments)
+            startSec = Int(s.startSec)
+            endSec = -Int(-s.endSec)
+            if startSec >= 0 and endSec > startSec then out.Push({ segType: s.segType, startSec: startSec, endSec: endSec })
+        end for
+        return out
+    end function
+
+    ' ---- helpers ----
+
+    function isNumber(v as dynamic) as boolean
+        return PlexMap.isNum(v)
+    end function
+
+    function intOf(v as dynamic) as integer
+        if PlexMap.isNum(v) then return Int(v)
+        return 0
+    end function
+
+    function firstOf(v as dynamic) as dynamic
+        for each x in PlexMap.list(v)
+            if type(x) = "roAssociativeArray" then return x
+        end for
+        return invalid
+    end function
+
+    function containerOf(decision as dynamic) as object
+        dc = PlexMap.aa(decision)
+        if type(dc.MediaContainer) = "roAssociativeArray" then return dc.MediaContainer
+        return dc
+    end function
+
+    ' The media source being played: the part o.partId names, else the
+    ' first; {} for an item without media.
+    function sourceOf(md as dynamic, o as object) as object
+        sources = PlexMap.mediaSources(md)
+        want = PlexMap.txt(o.partId)
+        for each src in sources
+            if want <> "" and src.Id = want then return src
+        end for
+        if sources.Count() > 0 then return sources[0]
+        return {}
+    end function
+
+    ' The raw Plex Media entry of the played part (aspectRatio and the
+    ' server's selected flags are not in PlexMap's source).
+    function rawMedia(md as dynamic, o as object) as object
+        want = PlexMap.txt(o.partId)
+        first = invalid
+        for each media in PlexMap.list(PlexMap.aa(md).Media)
+            if type(media) <> "roAssociativeArray" then continue for
+            if first = invalid then first = media
+            for each part in PlexMap.list(media.Part)
+                if type(part) = "roAssociativeArray" and want <> "" and PlexMap.txt(part.id) = want then return media
+            end for
+        end for
+        return PlexMap.aa(first)
+    end function
+
+    ' The audio track the server plays when none is asked for: the one it
+    ' has selected (Plex remembers a viewer's pick per part), else the
+    ' file's default, else the first; -1 without audio.
+    function defaultAudio(md as dynamic, o as object, streams as object) as integer
+        for each part in PlexMap.list(rawMedia(md, o).Part)
+            if type(part) <> "roAssociativeArray" then continue for
+            for each s in PlexMap.list(part.Stream)
+                if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and s.selected = true then return intOf(s.id)
+            end for
+        end for
+        first = -1
+        for each s in streams
+            if s.Type = "Audio"
+                if s.IsDefault = true then return s.Index
+                if first = -1 then first = s.Index
+            end if
+        end for
+        return first
+    end function
+
+    ' The picture's display shape: Plex's Media.aspectRatio (display, so an
+    ' anamorphic file is right), else the video's width/height; 0 = unknown.
+    ' Same plausible band as ViewMode.
+    function aspectOf(md as dynamic, o as object, streams as object) as float
+        aspect = 0.0
+        media = rawMedia(md, o)
+        if PlexMap.isNum(media.aspectRatio) then aspect = media.aspectRatio * 1.0
+        if aspect <= 0
+            for each s in streams
+                if s.Type = "Video" and intOf(s.Width) > 0 and intOf(s.Height) > 0
+                    aspect = s.Width / s.Height
+                    exit for
+                end if
+            end for
+        end if
+        if aspect < 0.3 or aspect > 4.0 then return 0.0
+        return aspect
+    end function
+
+    ' Width first, as the Jellyfin handler: wide-scope 4K (3840x1600) is
+    ' under 2160 tall.
+    function resolutionLabel(w as integer, h as integer) as string
+        if w >= 3200 or h >= 2160 then return "4K"
+        if w >= 1800 or h >= 1080 then return "1080p"
+        if w >= 1200 or h >= 720 then return "720p"
+        if h > 0 then return h.ToStr() + "p"
+        return ""
+    end function
+
+    ' k=v pairs, keys sorted (stable urls), values percent-encoded.
+    function queryString(q as object) as string
+        keys = q.Keys()
+        keys.Sort()
+        out = ""
+        for each k in keys
+            if out <> "" then out += "&"
+            out += escape(PlexMap.paramName(k)) + "=" + escape(PlexMap.txt(q[k]))
+        end for
+        return out
+    end function
+
+    ' RFC 3986 unreserved characters kept, everything else percent-encoded
+    ' as UTF-8 (roUrlTransfer.Escape is not available off-device).
+    function escape(value as string) as string
+        out = ""
+        for i = 1 to Len(value)
+            ch = Mid(value, i, 1)
+            c = Asc(ch)
+            if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c = 45 or c = 46 or c = 95 or c = 126
+                out += ch
+            else
+                for each b in utf8Bytes(c)
+                    out += "%" + UCase(Right("0" + StrI(b, 16), 2))
+                end for
+            end if
+        end for
+        return out
+    end function
+
+    function utf8Bytes(c as integer) as object
+        if c < 128 then return [c]
+        if c < 2048 then return [192 + Int(c / 64), 128 + (c mod 64)]
+        if c < 65536 then return [224 + Int(c / 4096), 128 + (Int(c / 64) mod 64), 128 + (c mod 64)]
+        return [240 + Int(c / 262144), 128 + (Int(c / 4096) mod 64), 128 + (Int(c / 64) mod 64), 128 + (c mod 64)]
+    end function
+
+end namespace

@@ -18,7 +18,9 @@ import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/DetailLayout.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Seerr.bs"
+import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' tvOS MediaDetailView parity with a Roku-native focus model:
 '  - Fixed header (backdrop/logo/title/meta/ratings/badges/overview)
@@ -29,6 +31,11 @@ import "pkg:/source/utils/Entities.bs"
 '    fight this; a single multi-row list is the working pattern.)
 
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("endsAtLabel").color = Theme.accent(kind)
+    m.top.findNode("errorRetryBg").color = Theme.accent(kind)
+    m.top.findNode("errorRetryLabel").color = Theme.onAccent(kind)
     m.statusPill = invalid
     m.badgesEndX = 0
     m.seriesStatus = invalid
@@ -132,8 +139,17 @@ end sub
 ' Add to Channel: SashimiTV channel management for the active server's
 ' administrators. A title pinned to another saved server is left out -- the
 ' management calls go to the active server, where its id means nothing.
+' The kind of the server this title lives on: a title pinned to another
+' saved server is Jellyfin's (Filmography and Wrapped only pin those).
+function titleKind() as string
+    if m.pinned <> invalid then return "jellyfin"
+    if m.global.serverKind = invalid then return "jellyfin"
+    return m.global.serverKind
+end function
+
 function channelTarget() as dynamic
     if m.global.isAdministrator <> true or m.pinned <> invalid then return invalid
+    if not Caps.forKind(titleKind()).channels then return invalid
     return ChannelManagement.target(m.item)
 end function
 
@@ -1421,7 +1437,8 @@ function actionContext() as object
         canAddToChannel: (channelTarget() <> invalid),
         missingSeasons: (m.missingTarget <> invalid),
         isFavorite: (item.UserData <> invalid and item.UserData.IsFavorite = true),
-        canAddToList: ListsModel.canAdd(m.itemType)
+        canFavorite: Caps.forKind(titleKind()).favorites,
+        canAddToList: ListsModel.canAdd(m.itemType) and Caps.forKind(titleKind()).lists
     }
 end function
 
@@ -1845,10 +1862,11 @@ sub buildCastRow(item as object)
                 desc = person.Type
             end if
             child.description = desc
-            if pid <> "" and person.PrimaryImageTag <> invalid
-                child.HDPosterUrl = ImageUrl.primary(pid, 200, person.PrimaryImageTag)
-            end if
-            if pid <> "" then child.personJson = FormatJSON(person)
+            ' Plex hands its own photo url (PlexThumb); Jellyfin an id + tag.
+            child.HDPosterUrl = ImageUrl.person(person, 200)
+            ' A cast member opens their filmography, which Plex has none of:
+            ' there the cell is a plain photo and name.
+            if pid <> "" and Caps.hasFilmography(titleKind()) then child.personJson = FormatJSON(person)
         end if
     end for
     if crow.getChildCount() > 0 then m.rowKinds.push("cast")

@@ -2,6 +2,9 @@
 <component name="SettingsScreen" extends="Group">
     <interface>
         <field id="signOut" type="boolean" value="false" alwaysNotify="true" />
+        <!-- Plex account > Sign Out of Plex, confirmed: MainScene clears the
+             Plex sign-in, the Plex servers and the Requests sign-in. -->
+        <field id="signOutPlex" type="boolean" alwaysNotify="true" />
         <!-- Requests row: MainScene pushes the Seerr account screen. -->
         <field id="openSeerr" type="boolean" alwaysNotify="true" />
         <!-- Plex row (the Watchlist's Plex sync): MainScene pushes the

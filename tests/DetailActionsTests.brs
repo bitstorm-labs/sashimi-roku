@@ -15,6 +15,7 @@ sub main()
     testSeasonChipMenu(t)
     testEpisodeSuffix(t)
     testAddToList(t)
+    testNoFavorites(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -160,4 +161,16 @@ sub testAddToList(t as object)
         if it.kind = "addToList" then has = true
     end for
     eq(t, "not in More", has, false)
+end sub
+
+' Plex has no favourites: More leaves the entry out. Absent means offered.
+sub testNoFavorites(t as object)
+    more = DetailActions_moreItems({ itemType: "Movie", canFavorite: false })
+    has = false
+    for each it in more
+        if it.kind = "favorite" then has = true
+    end for
+    eq(t, "no favourite on plex", has, false)
+    more = DetailActions_moreItems({ itemType: "Movie" })
+    eq(t, "favourite by default", more[more.count() - 1].kind, "favorite")
 end sub

@@ -51,6 +51,11 @@ namespace Seerr
     function getInt(aa as dynamic, key as string, fallback = -1 as integer) as integer
         if not isAA(aa) then return fallback
         v = aa[key]
+        ' Int() goes through a Float on a device: 579959934 came back as
+        ' 579959936, so a Plex PIN id read through here polled another (404)
+        ' PIN. An Integer needs no conversion.
+        t = type(v)
+        if t = "roInt" or t = "roInteger" or t = "Integer" then return v
         if isNum(v) then return Int(v)
         return fallback
     end function
@@ -1236,11 +1241,22 @@ namespace Seerr
 
     ' Plex's PIN flow: POST https://plex.tv/api/v2/pins?strong=false shows a
     ' four-character code for plex.tv/link; GET .../pins/{id} until authToken
-    ' is set; the token is handed to Seerr (POST /auth/plex) once and never
-    ' stored.
-    function plexPinUrl(pinId as integer) as string
-        if pinId < 0 then return "https://plex.tv/api/v2/pins?strong=false"
-        return "https://plex.tv/api/v2/pins/" + numStr(pinId)
+    ' is set. The token goes to Seerr (POST /auth/plex) or the Watchlist, and
+    ' is kept as the shared Plex account (PlexAccount).
+    ' The id travels as a STRING: it is past 2^31 for some PINs, and an
+    ' Integer read through Int()/Str() loses digits or turns negative on a
+    ' device. "" asks for a new PIN.
+    function plexPinUrl(pinId as string) as string
+        if pinId = "" then return "https://plex.tv/api/v2/pins?strong=false"
+        return "https://plex.tv/api/v2/pins/" + pinId
+    end function
+
+    ' A JSON number or string id as its digits ("" when it is neither).
+    function plexPinId(v as dynamic) as string
+        t = type(v)
+        if t = "roString" or t = "String" then return v.Trim()
+        if t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" then return v.ToStr().Trim()
+        return ""
     end function
 
     function plexHeaders(clientId as string, version as string) as object
@@ -1254,12 +1270,12 @@ namespace Seerr
         }
     end function
 
-    ' A PIN answer: { id, code, token } ("" until linked), or invalid.
+    ' A PIN answer: { id (a string), code, token } ("" until linked), or invalid.
     function plexPin(raw as dynamic) as dynamic
         if not isAA(raw) then return invalid
-        id = getInt(raw, "id")
+        id = plexPinId(raw.id)
         code = getStr(raw, "code")
-        if id < 0 or code = "" then return invalid
+        if id = "" or code = "" then return invalid
         return { id: id, code: code, token: getStr(raw, "authToken") }
     end function
 
@@ -1270,6 +1286,14 @@ namespace Seerr
     ' settings, each up to SeerrTask's 20 s, plus slack. A check that has not
     ' answered by then never will (its task thread died or wedged).
     const PLEX_CHECK_SECONDS = 70
+
+    ' Whether Sign Out of Plex ends the Requests session too: only one made
+    ' with Plex (method "plex", SeerrStore.signInMethod). A local Seerr login,
+    ' or one saved before the method was kept (""), has nothing to do with
+    ' the Plex account and stays.
+    function signOutWithPlex(state as string, method as string) as boolean
+        return state <> "none" and method = "plex"
+    end function
 
     ' Where a linked Plex code's token goes. "watchlist" (Connect Plex on the
     ' Watchlist) needs no Seerr at all: Requests may never have been set up.

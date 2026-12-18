@@ -4,6 +4,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/ListLayout.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Theme.bs"
 
 '' The Watchlist page ("Spotlight": ListSpotlight on top, the posters in one
 ' row along the bottom, the buttons between). One "watchlist" request draws
@@ -429,7 +430,7 @@ sub drawCardButtons()
         bg.translation = [x, 0]
         bg.width = w
         bg.height = 60
-        if isOn then bg.uri = "pkg:/images/btn_white_focus.9.png" else bg.uri = "pkg:/images/btn_dark.9.png"
+        if isOn then bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/btn_dark.9.png"
         m.cardButtons.appendChild(bg)
         lbl = CreateObject("roSGNode", "Label")
         lbl.text = labels[i]

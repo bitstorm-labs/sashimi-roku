@@ -1,0 +1,525 @@
+' Plex metadata read into the Jellyfin BaseItemDto shape the screens already
+' consume (translation approach A). Pure: input is parsed Plex JSON, output
+' plain AAs/arrays, so tests/PlexMapTests.brs runs it off-device. Image tags
+' are the trailing timestamp of the Plex image path ("p" when a path has
+' none); the task builds the actual image URLs from the Plex* path fields.
+namespace PlexMap
+
+    ' ---- helpers ----
+
+    function txt(v as dynamic) as string
+        if type(v) = "roString" or type(v) = "String" then return v
+        if type(v) = "roInt" or type(v) = "roInteger" or type(v) = "Integer" or type(v) = "roLongInteger" or type(v) = "LongInteger" then return v.ToStr()
+        return ""
+    end function
+
+    function isNum(v as dynamic) as boolean
+        t = type(v)
+        return t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" or t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double"
+    end function
+
+    function numOf(v as dynamic) as double
+        if isNum(v) then return v * 1#
+        return 0#
+    end function
+
+    function list(v as dynamic) as object
+        if type(v) = "roArray" then return v
+        return []
+    end function
+
+    function aa(v as dynamic) as object
+        if type(v) = "roAssociativeArray" then return v
+        return {}
+    end function
+
+    ' Milliseconds as Jellyfin ticks (x 10000); LongInteger because it
+    ' overflows 32 bits after about 3.5 minutes.
+    function ticks(ms as dynamic) as dynamic
+        if not isNum(ms) then return 0&
+        base = 10000&
+        return base * Int(ms)
+    end function
+
+    ' The image tag of a Plex image path: its trailing timestamp, "p" when
+    ' the path ends in anything else, "" when there is no path.
+    function tag(path as dynamic) as string
+        p = txt(path)
+        if p = "" then return ""
+        parts = p.Split("/")
+        last = parts[parts.Count() - 1]
+        if last <> "" and allDigits(last) then return last
+        return "p"
+    end function
+
+    function allDigits(s as string) as boolean
+        for i = 1 to s.Len()
+            c = Asc(Mid(s, i, 1))
+            if c < 48 or c > 57 then return false
+        end for
+        return true
+    end function
+
+    ' The url of the Image[] entry of a type ("clearLogo", "snapshot"), or "".
+    function imageOf(md as object, imageType as string) as string
+        for each img in list(md.Image)
+            if type(img) = "roAssociativeArray" and txt(img.type) = imageType then return txt(img.url)
+        end for
+        return ""
+    end function
+
+    function tagList(path as string) as object
+        if tag(path) = "" then return []
+        return [tag(path)]
+    end function
+
+    function names(entries as dynamic, key as string) as object
+        out = []
+        for each e in list(entries)
+            if type(e) = "roAssociativeArray" and txt(e[key]) <> "" then out.Push(txt(e[key]))
+        end for
+        return out
+    end function
+
+    function typeOf(plexType as string) as string
+        if plexType = "movie" then return "Movie"
+        if plexType = "show" then return "Series"
+        if plexType = "season" then return "Season"
+        if plexType = "episode" then return "Episode"
+        return "Video"
+    end function
+
+    ' ---- translation ----
+
+    ' Epoch seconds as the UTC ISO-8601 string Jellyfin sends
+    ' ("2022-06-13T03:03:08.0000000Z"); ContinueWatching reads the first 19.
+    function isoFromEpoch(secs as dynamic) as string
+        dt = CreateObject("roDateTime")
+        dt.FromSeconds(Int(secs))
+        return Left(dt.ToISOString(), 19) + ".0000000Z"
+    end function
+
+    function item(md as object) as object
+        md = aa(md)
+        kind = typeOf(txt(md.type))
+        out = {
+            Id: txt(md.ratingKey)
+            Name: txt(md.title)
+            Type: kind
+            Overview: txt(md.summary)
+            Genres: names(md.Genre, "tag")
+            Studios: []
+            Chapters: []
+            PlexKey: txt(md.key)
+            PlexTheme: txt(md.theme)
+            PlexThumb: txt(md.thumb)
+            PlexArt: txt(md.art)
+            PlexParentThumb: txt(md.parentThumb)
+            PlexGrandparentThumb: txt(md.grandparentThumb)
+            PlexGrandparentArt: txt(md.grandparentArt)
+            PlexLogo: imageOf(md, "clearLogo")
+            ProviderIds: providerIds(md.Guid)
+            MediaSources: mediaSources(md)
+            People: people(md)
+            ImageTags: {}
+            BackdropImageTags: []
+            ParentBackdropImageTags: []
+        }
+        if txt(md.studio) <> "" then out.Studios.Push({ Name: txt(md.studio) })
+        if isNum(md.year) then out.ProductionYear = Int(md.year)
+        if txt(md.contentRating) <> "" then out.OfficialRating = txt(md.contentRating)
+        if isNum(md.audienceRating) then
+            out.CommunityRating = md.audienceRating
+        else if isNum(md.rating) then
+            out.CommunityRating = md.rating
+        end if
+        if txt(md.originallyAvailableAt) <> "" then out.PremiereDate = txt(md.originallyAvailableAt) + "T00:00:00.0000000Z"
+        if isNum(md.duration) then out.RunTimeTicks = ticks(md.duration)
+        if isNum(md.index) then out.IndexNumber = Int(md.index)
+        if isNum(md.parentIndex) then out.ParentIndexNumber = Int(md.parentIndex)
+
+        ' own images
+        if tag(md.thumb) <> "" then out.ImageTags.Primary = tag(md.thumb)
+        logo = tag(out.PlexLogo)
+        snapshot = imageOf(md, "snapshot")
+        if kind = "Movie" or kind = "Series" or kind = "Video"
+            if tag(md.art) <> "" then
+                out.ImageTags.Backdrop = tag(md.art)
+                out.BackdropImageTags = [tag(md.art)]
+            end if
+            if logo <> "" then out.ImageTags.Logo = logo
+        end if
+        if snapshot <> "" then out.ImageTags.Thumb = tag(snapshot)
+
+        ' the items an episode / season belongs to
+        if kind = "Episode"
+            out.SeriesId = txt(md.grandparentRatingKey)
+            out.SeriesName = txt(md.grandparentTitle)
+            out.SeasonId = txt(md.parentRatingKey)
+            out.SeasonName = txt(md.parentTitle)
+            out.ParentBackdropItemId = out.SeriesId
+            out.ParentBackdropImageTags = tagList(txt(md.grandparentArt))
+            out.ParentThumbItemId = out.SeasonId
+            out.ParentThumbImageTag = tag(md.parentThumb)
+            out.SeriesPrimaryImageTag = tag(md.grandparentThumb)
+            out.ParentLogoItemId = out.SeriesId
+            out.ParentLogoImageTag = logo
+        else if kind = "Season"
+            out.SeriesId = txt(md.parentRatingKey)
+            out.SeriesName = txt(md.parentTitle)
+            out.ParentBackdropItemId = out.SeriesId
+            out.ParentBackdropImageTags = tagList(txt(md.art))
+            out.SeriesPrimaryImageTag = tag(md.parentThumb)
+            out.ParentLogoItemId = out.SeriesId
+            out.ParentLogoImageTag = logo
+        end if
+
+        ' counts and watch state
+        unplayed = 0
+        played = isNum(md.viewCount) and md.viewCount > 0
+        if kind = "Series" or kind = "Season"
+            unplayed = Int(numOf(md.leafCount) - numOf(md.viewedLeafCount))
+            if unplayed < 0 then unplayed = 0
+            played = numOf(md.leafCount) > 0 and unplayed = 0
+            if kind = "Series" and isNum(md.childCount) then out.ChildCount = Int(md.childCount)
+            if kind = "Season" and isNum(md.leafCount) then out.ChildCount = Int(md.leafCount)
+        end if
+        out.UserData = {
+            PlaybackPositionTicks: ticks(md.viewOffset)
+            Played: played
+            PlayCount: 0
+            UnplayedItemCount: unplayed
+            IsFavorite: false
+        }
+        if isNum(md.viewCount) then out.UserData.PlayCount = Int(md.viewCount)
+        if isNum(md.lastViewedAt) and md.lastViewedAt > 0 then out.UserData.LastPlayedDate = isoFromEpoch(md.lastViewedAt)
+        return out
+    end function
+
+    function items(container as dynamic) as object
+        c = aa(container)
+        out = []
+        for each md in list(c.Metadata)
+            out.Push(item(md))
+        end for
+        total = out.Count()
+        if isNum(c.totalSize) then
+            total = Int(c.totalSize)
+        else if isNum(c.size) then
+            total = Int(c.size)
+        end if
+        return { Items: out, TotalRecordCount: total }
+    end function
+
+    ' Movie and show sections only; music, photos and the rest are dropped.
+    function views(sections as dynamic) as object
+        out = []
+        for each d in list(aa(sections).Directory)
+            if type(d) <> "roAssociativeArray" then continue for
+            t = txt(d.type)
+            if t = "movie" then
+                out.Push({ Id: txt(d.key), Name: txt(d.title), Type: "CollectionFolder", CollectionType: "movies" })
+            else if t = "show" then
+                out.Push({ Id: txt(d.key), Name: txt(d.title), Type: "CollectionFolder", CollectionType: "tvshows" })
+            end if
+        end for
+        return { Items: out }
+    end function
+
+    function people(md as object) as object
+        out = []
+        groups = [
+            { key: "Role", kind: "Actor" }
+            { key: "Director", kind: "Director" }
+            { key: "Writer", kind: "Writer" }
+        ]
+        for each g in groups
+            for each p in list(md[g.key])
+                if type(p) <> "roAssociativeArray" then continue for
+                person = { Name: txt(p.tag), Role: txt(p.role), Type: g.kind, Id: txt(p.tagKey), PrimaryImageTag: "", PlexThumb: txt(p.thumb) }
+                if person.PlexThumb <> "" then person.PrimaryImageTag = "p"
+                out.Push(person)
+            end for
+        end for
+        return out
+    end function
+
+    function streamType(n as dynamic) as string
+        if n = 1 then return "Video"
+        if n = 2 then return "Audio"
+        if n = 3 then return "Subtitle"
+        return ""
+    end function
+
+    function videoRange(s as object) as string
+        if s.DOVIPresent = true then return "DOVI"
+        trc = txt(s.colorTrc)
+        if trc = "smpte2084" or trc = "arib-std-b67" then return "HDR"
+        return "SDR"
+    end function
+
+    function mediaSources(md as dynamic) as object
+        out = []
+        for each media in list(aa(md).Media)
+            if type(media) <> "roAssociativeArray" then continue for
+            for each part in list(media.Part)
+                if type(part) <> "roAssociativeArray" then continue for
+                src = {
+                    Id: txt(part.id)
+                    Container: txt(media.container)
+                    PlexPartKey: txt(part.key)
+                    MediaStreams: []
+                }
+                if isNum(media.bitrate) then src.Bitrate = Int(media.bitrate) * 1000
+                if isNum(part.size) then src.Size = part.size
+                if isNum(media.duration) then src.RunTimeTicks = ticks(media.duration)
+                for each s in list(part.Stream)
+                    if type(s) <> "roAssociativeArray" then continue for
+                    kind = streamType(s.streamType)
+                    if kind = "" then continue for
+                    ms = {
+                        Index: Int(numOf(s.id))
+                        Type: kind
+                        Codec: txt(s.codec)
+                        Language: txt(s.languageCode)
+                        DisplayTitle: txt(s.displayTitle)
+                        IsDefault: s.default = true
+                        IsForced: s.forced = true
+                        IsExternal: kind = "Subtitle" and txt(s.key) <> ""
+                    }
+                    if kind = "Audio" and isNum(s.channels) then ms.Channels = Int(s.channels)
+                    if kind = "Video"
+                        if isNum(s.width) then ms.Width = Int(s.width)
+                        if isNum(s.height) then ms.Height = Int(s.height)
+                        ms.VideoRange = videoRange(s)
+                    end if
+                    src.MediaStreams.Push(ms)
+                end for
+                out.Push(src)
+            end for
+        end for
+        return out
+    end function
+
+    ' Intro and credits markers as skip segments, in seconds.
+    function segments(md as dynamic) as object
+        out = []
+        for each mk in list(aa(md).Marker)
+            if type(mk) <> "roAssociativeArray" then continue for
+            t = txt(mk.type)
+            kind = ""
+            if t = "intro" then kind = "Introduction"
+            if t = "credits" then kind = "Credits"
+            if kind = "" or not isNum(mk.startTimeOffset) or not isNum(mk.endTimeOffset) then continue for
+            out.Push({ segType: kind, startSec: mk.startTimeOffset / 1000.0, endSec: mk.endTimeOffset / 1000.0 })
+        end for
+        return out
+    end function
+
+    ' Guid[] ({id:"tmdb://123"}) as ProviderIds {Tmdb, Tvdb, Imdb}.
+    function providerIds(guids as dynamic) as object
+        out = {}
+        for each g in list(guids)
+            if type(g) <> "roAssociativeArray" then continue for
+            id = txt(g.id)
+            at = id.Instr("://")
+            if at < 0 then continue for
+            scheme = Left(id, at)
+            value = Mid(id, at + 4)
+            if value = "" then continue for
+            if scheme = "tmdb" then out.Tmdb = value
+            if scheme = "tvdb" then out.Tvdb = value
+            if scheme = "imdb" then out.Imdb = value
+        end for
+        return out
+    end function
+
+    ' ---- request -> Plex query ----
+
+    ' Jellyfin's SortBy name as a Plex sort key.
+    function sortKey(name as string) as string
+        if name = "DateCreated" then return "addedAt"
+        if name = "PremiereDate" then return "originallyAvailableAt"
+        if name = "CommunityRating" then return "audienceRating"
+        if name = "Runtime" then return "duration"
+        if name = "ProductionYear" then return "year"
+        if name = "Random" then return "random"
+        return "titleSort"
+    end function
+
+    ' The plex sort key of a request's first SortBy name (no direction).
+    function sortKeyOf(r as object) as string
+        sortBy = txt(r.sortBy)
+        comma = sortBy.Instr(",")
+        if comma >= 0 then sortBy = Left(sortBy, comma)
+        return sortKey(sortBy)
+    end function
+
+    function plexTypeNumber(jellyfinTypes as string) as string
+        if jellyfinTypes.Instr("Movie") >= 0 then return "1"
+        if jellyfinTypes.Instr("Series") >= 0 then return "2"
+        return ""
+    end function
+
+    ' A query parameter as Plex spells it. A Roku keeps an associative
+    ' array's unquoted keys in lower case (a literal's and q.name = ...), and
+    ' Plex reads parameters case-sensitively: lower-case directplay,
+    ' maxvideobitrate and videoresolution were ignored, so Plex chose direct
+    ' play and then refused the HLS stream. Every url built for Plex goes
+    ' through this; a parameter not listed is sent as stored.
+    function paramName(key as string) as string
+        known = {
+            "directplay": "directPlay"
+            "directstream": "directStream"
+            "maxvideobitrate": "maxVideoBitrate"
+            "videoresolution": "videoResolution"
+            "subtitlestreamid": "subtitleStreamID"
+            "audiostreamid": "audioStreamID"
+            "mediaindex": "mediaIndex"
+            "partindex": "partIndex"
+            "fastseek": "fastSeek"
+            "ratingkey": "ratingKey"
+            "includemarkers": "includeMarkers"
+            "includeextras": "includeExtras"
+            "inprogress": "inProgress"
+            "firstcharacter": "firstCharacter"
+            "x-plex-token": "X-Plex-Token"
+            "x-plex-client-identifier": "X-Plex-Client-Identifier"
+            "x-plex-client-profile-extra": "X-Plex-Client-Profile-Extra"
+            "x-plex-session-identifier": "X-Plex-Session-Identifier"
+            "x-plex-product": "X-Plex-Product"
+            "x-plex-platform": "X-Plex-Platform"
+            "x-plex-container-start": "X-Plex-Container-Start"
+            "x-plex-container-size": "X-Plex-Container-Size"
+        }
+        name = known[LCase(key)]
+        if name = invalid then return key
+        return name
+    end function
+
+    ' A getItems request as the Plex path and query that answer it. An empty
+    ' path means there is nothing to browse (no parent). Paging rides the
+    ' query (X-Plex-Container-*), which Plex accepts beside the header form.
+    function itemsQuery(request as dynamic) as object
+        r = aa(request)
+        parentId = txt(r.parentId)
+        types = txt(r.includeItemTypes) + "," + txt(r.includeTypes)
+        start = 0
+        if isNum(r.startIndex) then start = Int(r.startIndex)
+        size = 50
+        if isNum(r.limit) then size = Int(r.limit)
+        query = {
+            "X-Plex-Container-Start": start.ToStr()
+            "X-Plex-Container-Size": size.ToStr()
+        }
+        if parentId = "" then return { path: "", query: query }
+
+        ' A show's /children are its seasons, so episodes (the callers send a
+        ' show or a season as the parent and never say which) come from
+        ' allLeaves, which lists a show's or a season's episodes alike, already
+        ' in season/episode order. Seasons are a show's children.
+        if types.Instr("Episode") >= 0 or types.Instr("Season") >= 0
+            leaf = types.Instr("Episode") >= 0
+            path = "/library/metadata/" + parentId + "/children"
+            if leaf then path = "/library/metadata/" + parentId + "/allLeaves"
+            if r.isPlayed = true then
+                query.unwatched = "0"
+            else if r.isPlayed = false then
+                query.unwatched = "1"
+            end if
+            if leaf and sortKeyOf(r) = "random" then query.sort = "random"
+            return { path: path, query: query }
+        end if
+
+        sortBy = txt(r.sortBy)
+        comma = sortBy.Instr(",")
+        if comma >= 0 then sortBy = Left(sortBy, comma)
+        sort = sortKey(sortBy)
+        if txt(r.sortOrder) = "Descending" then sort += ":desc"
+        query.sort = sort
+        plexType = plexTypeNumber(types)
+        if plexType <> "" then query.type = plexType
+        if r.isPlayed = true then
+            query.unwatched = "0"
+        else if r.isPlayed = false then
+            query.unwatched = "1"
+        end if
+        if r.isResumable = true then query.inProgress = "1"
+        if txt(r.nameStartsWith) <> "" then
+            query.firstCharacter = txt(r.nameStartsWith)
+        else if txt(r.nameLessThan) <> "" then
+            ' the "#" jump-bar bucket: titles before "A"
+            query.firstCharacter = "#"
+        end if
+        return { path: "/library/sections/" + parentId + "/all", query: query }
+    end function
+
+    ' Specials last (the Jellyfin handler's regularFirst): the episodes of
+    ' Season 0 move behind the regular ones, order otherwise kept, then the
+    ' page [start, start + size) is cut from that. When every regular episode
+    ' is already behind start the specials are what is left, as there.
+    function regularFirst(episodes as dynamic, start as integer, size as integer) as object
+        regular = []
+        specials = []
+        for each ep in list(episodes)
+            if type(ep) = "roAssociativeArray" and isNum(ep.ParentIndexNumber) and ep.ParentIndexNumber = 0
+                specials.Push(ep)
+            else
+                regular.Push(ep)
+            end if
+        end for
+        regular.Append(specials)
+        out = []
+        last = start + size
+        for i = start to regular.Count() - 1
+            if i >= last then exit for
+            out.Push(regular[i])
+        end for
+        return out
+    end function
+
+    ' ---- search, trailers, next episode ----
+
+    ' /hubs/search answers one hub per kind; the movie, show and episode
+    ' hubs merged in the order Plex lists them, the rest (actors, tags...)
+    ' dropped. { Items, TotalRecordCount } like items().
+    function searchResults(hubs as dynamic) as object
+        out = []
+        for each hub in list(aa(hubs).Hub)
+            if type(hub) <> "roAssociativeArray" then continue for
+            t = txt(hub.type)
+            if t = "movie" or t = "show" or t = "episode" then out.Append(items(hub).Items)
+        end for
+        return { Items: out, TotalRecordCount: out.Count() }
+    end function
+
+    ' The trailers among an item's Extras (a MediaContainer-shaped
+    ' { Metadata }): subtype "trailer" only, not featurettes or clips.
+    function trailers(extras as dynamic) as object
+        out = []
+        for each md in list(aa(extras).Metadata)
+            if type(md) = "roAssociativeArray" and txt(md.subtype) = "trailer" then out.Push(item(md))
+        end for
+        return { Items: out, TotalRecordCount: out.Count() }
+    end function
+
+    function isSpecial(ep as dynamic) as boolean
+        return type(ep) = "roAssociativeArray" and isNum(ep.ParentIndexNumber) and ep.ParentIndexNumber = 0
+    end function
+
+    ' The episode a series' Play button starts (the Jellyfin handler's
+    ' order): On Deck unless it is a special, else the first unwatched
+    ' regular episode, else an On Deck special, else the first regular
+    ' episode (all watched: start over), else anything. onDeck is the show's
+    ' On Deck episode or invalid; unwatched and all are in air order.
+    function nextEpisode(onDeck as dynamic, unwatched as dynamic, all as dynamic) as dynamic
+        if onDeck <> invalid and not isSpecial(onDeck) then return onDeck
+        u = regularFirst(unwatched, 0, 1)
+        if u.Count() > 0 and not isSpecial(u[0]) then return u[0]
+        if onDeck <> invalid then return onDeck
+        a = regularFirst(all, 0, 1)
+        if a.Count() > 0 then return a[0]
+        return invalid
+    end function
+
+end namespace

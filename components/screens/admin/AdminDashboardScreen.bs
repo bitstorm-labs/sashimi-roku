@@ -1,6 +1,7 @@
 import "pkg:/source/utils/AdminDash.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/ImageUrl.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' Dashboard (sashimi design 2026-10-18, layout A).
 '
@@ -27,7 +28,6 @@ const PILLS_Y = 252
 const FOOTER_Y = 332
 const ROWS_MAX = 8
 const ROW_PITCH = 38
-const ACCENT = "#BD3EEDFF"
 
 sub init()
     m.serverLabel = m.top.findNode("serverLabel")
@@ -285,7 +285,7 @@ sub buildCards()
         subtitle = addLabel(g, x, 60, textW, "Inter-Medium", 20, "#A3ADBAFF")
         ep = roundRect(g, "pkg:/images/badge_mask_r6.png", x, 60, 0, 28)
         ep.rect.color = "#3A1F47FF"
-        epText = addLabel(g, x, 60, 0, "Inter-Bold", 18, ACCENT)
+        epText = addLabel(g, x, 60, 0, "Inter-Bold", 18, Theme.accentBright("jellyfin"))
         epText.height = 28
         epText.vertAlign = "center"
         epText.horizAlign = "center"
@@ -320,7 +320,7 @@ sub buildCards()
         fill = CreateObject("roSGNode", "Rectangle")
         fill.translation = [PAD, barY]
         fill.height = 8
-        fill.color = ACCENT
+        fill.color = Theme.accentBright("jellyfin")
         g.appendChild(fill)
         clockLabel = addLabel(g, PAD, barY + 14, 300, "Inter-Medium", 18, "#A3ADBAFF")
         pct = addLabel(g, CARD_W - PAD - 120, barY + 14, 120, "Inter-Medium", 18, "#A3ADBAFF")
@@ -445,7 +445,7 @@ sub renderCards()
             if isFocus
                 slot.ring.opacity = 1
                 slot.group.scale = [1.03, 1.03]
-                slot.bg.uri = "pkg:/images/card_r16_focus.9.png"
+                slot.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
             else
                 slot.ring.opacity = 0
                 slot.group.scale = [1, 1]

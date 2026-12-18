@@ -2,6 +2,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/Watchlist.bs"
+import "pkg:/source/utils/Theme.bs"
 
 ' The Seerr account (Apple's RequestsSettingsView). Each person signs in as
 ' themselves, with Plex (a PIN shown here, linked at plex.tv/link) or a Seerr
@@ -29,6 +30,7 @@ sub init()
     m.buttons = []
     m.conflictOpen = false   ' the "Switch to ...?" dialog is up
     m.checking = false       ' a plexCheck is with the task
+    m.reusing = false        ' that check uses the stored Plex sign-in
     m.global.observeFieldScoped("seerrState", "render")
     m.global.observeFieldScoped("seerrLocked", "render")
     m.top.observeField("focusedChild", "render")
@@ -118,7 +120,7 @@ sub drawButtons()
         bg.width = 900
         bg.height = 80
         isOn = focused and i = m.btnIdx
-        if isOn then bg.uri = "pkg:/images/btn_white_focus.9.png" else bg.uri = "pkg:/images/btn_dark.9.png"
+        if isOn then bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind) else bg.uri = "pkg:/images/btn_dark.9.png"
         cell.appendChild(bg)
         lbl = CreateObject("roSGNode", "Label")
         lbl.text = b.label
@@ -244,6 +246,19 @@ sub stopPlex()
 end sub
 
 sub onPoll()
+    if m.reusing = true and m.pin = invalid
+        ' The stored-token check never answered: its task is stuck.
+        if CreateObject("roDateTime").AsSeconds() - m.checkStarted >= Seerr.PLEX_CHECK_SECONDS
+            m.pollTimer.control = "stop"
+            m.reusing = false
+            m.checking = false
+            m.busy = false
+            restartTask()
+            showError(Seerr.PLEX_SLOW_MESSAGE)
+            render()
+        end if
+        return
+    end if
     if m.pin = invalid then return
     now = CreateObject("roDateTime").AsSeconds()
     stage = Seerr.plexPollStep(m.pin.started, now, m.checking = true, m.checkStarted)
@@ -286,7 +301,18 @@ sub onResponse()
     if r = invalid then return
     if r.action = "plexStart"
         m.busy = false
-        if r.success = true
+        if r.success = true and r.reuse = true
+            ' Signed in to Plex already: no code, check straight away.
+            m.reusing = true
+            m.checking = true
+            m.checkStarted = CreateObject("roDateTime").AsSeconds()
+            m.busy = true
+            ' The poll timer only watches this check for going silent.
+            m.pollTimer.control = "start"
+            m.task.request = { action: "plexCheck", reuse: true, purpose: m.top.purpose, context: "reuse" }
+            render()
+            return
+        else if r.success = true
             m.pin = { id: r.pinId, code: r.code, started: CreateObject("roDateTime").AsSeconds() }
             m.btnIdx = 0
             m.pollTimer.control = "start"
@@ -301,7 +327,15 @@ sub onResponse()
         m.checking = false
         m.checkStarted = -1
         ' An answer about a code since cancelled or replaced is not this one's.
-        if m.pin = invalid or Seerr.getInt(r, "context") <> m.pin.id then return
+        if m.reusing = true
+            ' An answer about a check since given up on is not this one's.
+            if Seerr.getStr(r, "context") <> "reuse" then return
+            m.reusing = false
+            m.busy = false
+            m.pollTimer.control = "stop"
+        else if m.pin = invalid or Seerr.getStr(r, "context") <> m.pin.id
+            return
+        end if
         if r.waiting = true
             ' Not linked yet: say so only when plex.tv couldn't be read (this
             ' also clears an earlier "still trying").

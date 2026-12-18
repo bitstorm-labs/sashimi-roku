@@ -1,4 +1,14 @@
+import "pkg:/source/utils/Theme.bs"
 sub init()
+    ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
+    kind = m.global.serverKind
+    m.top.findNode("progressBar").color = Theme.accent(kind)
+    m.top.findNode("countdownLabel").color = Theme.accent(kind)
+    ' Ring art is baked per accent colour; the screen is rebuilt on a server
+    ' switch, so the kind cannot change under this item.
+    m.top.findNode("focusRing").uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
+    m.top.findNode("wrappedRing").uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
+    m.top.findNode("circularGlow").uri = Theme.image("pkg:/images/circle_ring.png", kind)
     m.scaleGroup = m.top.findNode("scaleGroup")
     m.cardBg = m.top.findNode("cardBg")
     m.posterMask = m.top.findNode("posterMask")
@@ -216,9 +226,11 @@ sub applyQualityBadge()
         m.qualityLabel.translation = [bx, by]
     end if
     if q = "4K"
-        m.qualityBg.color = "#BD3EEDFF"
+        m.qualityBg.color = Theme.accentBright(m.global.serverKind)
+        m.qualityLabel.color = Theme.onAccent(m.global.serverKind)
     else
         m.qualityBg.color = "#0A0A10C8"
+        m.qualityLabel.color = "#FFFFFFFF"
     end if
 end sub
 

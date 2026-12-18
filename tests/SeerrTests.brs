@@ -509,8 +509,8 @@ sub testSession(t as object)
 end sub
 
 sub testPlex(t as object)
-    eq(t, "create pin", Seerr_plexPinUrl(-1), "https://plex.tv/api/v2/pins?strong=false")
-    eq(t, "check pin", Seerr_plexPinUrl(42), "https://plex.tv/api/v2/pins/42")
+    eq(t, "create pin", Seerr_plexPinUrl(""), "https://plex.tv/api/v2/pins?strong=false")
+    eq(t, "check pin", Seerr_plexPinUrl("42"), "https://plex.tv/api/v2/pins/42")
     h = Seerr_plexHeaders("abc", "1.6.29")
     eq(t, "product", h["X-Plex-Product"], "Sashimi")
     eq(t, "client id", h["X-Plex-Client-Identifier"], "abc")
@@ -519,6 +519,12 @@ sub testPlex(t as object)
     eq(t, "not linked yet", p.token, "")
     eq(t, "linked", Seerr_plexPin({ id: 42, code: "AB12", authToken: "tok" }).token, "tok")
     eq(t, "garbage", Seerr_plexPin({ code: "X" }) = invalid, true)
+    eq(t, "pin id is its digits", p.id, "42")
+    ' A PIN id past 2^31 (a LongInteger on a device) keeps every digit.
+    big = Seerr_plexPin(ParseJSON("{""id"":3000000123,""code"":""AB12""}"))
+    eq(t, "big pin id", big.id, "3000000123")
+    eq(t, "big pin url", Seerr_plexPinUrl(big.id), "https://plex.tv/api/v2/pins/3000000123")
+    eq(t, "string pin id", Seerr_plexPin({ id: "77", code: "AB12" }).id, "77")
     ' One check at a time: a linked code makes a check sign in and link the
     ' Watchlist, which must not run again on every tick while it is going.
     eq(t, "poll: check", Seerr_plexPollStep(100, 130, false), "check")
@@ -532,6 +538,7 @@ sub testPlex(t as object)
     eq(t, "requests sign-in", Seerr_plexCheckRoute("", "https://requests.example.com"), "seerr")
     eq(t, "requests sign-in without a server", Seerr_plexCheckRoute("", ""), "noServer")
     testPlexStuckCheck(t)
+    testSignOutWithPlex(t)
 end sub
 
 ' A Plex sign-in that never finished: the code was linked at plex.tv/link
@@ -578,4 +585,14 @@ sub testDetailsExternalIds(t as object)
     none = Seerr_details({ id: 4, title: "Y" })
     eq(t, "no ids: imdb empty", none.imdbId, "")
     eq(t, "no ids: tvdb empty", none.tvdbId, "")
+end sub
+
+' Sign Out of Plex ends a Requests session only when it was made with Plex;
+' a local Seerr login (or one saved before the method was kept) stays.
+sub testSignOutWithPlex(t as object)
+    eq(t, "plex session", Seerr_signOutWithPlex("signedIn", "plex"), true)
+    eq(t, "expired plex session", Seerr_signOutWithPlex("expired", "plex"), true)
+    eq(t, "local session", Seerr_signOutWithPlex("signedIn", "local"), false)
+    eq(t, "unknown method", Seerr_signOutWithPlex("signedIn", ""), false)
+    eq(t, "no session", Seerr_signOutWithPlex("none", "plex"), false)
 end sub

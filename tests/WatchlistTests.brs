@@ -38,6 +38,7 @@ sub main()
     testRequestsAddress(t)
     testEntryOpensDetails(t)
     testTitleSources(t)
+    testLockedAfterConfig(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -556,4 +557,17 @@ sub testTitleSources(t as object)
     eq(t, "hit added on the search screen", Watchlist_hitSource(h, true).onWatchlist, true)
     eq(t, "empty text with + Add", Watchlist_emptyText(true), "Nothing on your Watchlist yet. Choose + Add to find something.")
     eq(t, "empty text without", Watchlist_emptyText(false), Watchlist_EMPTY_TEXT())
+end sub
+
+' The Requests address after the server's config answer. A Plex server has
+' no Sashimi Lists plugin: the address a Jellyfin server set is kept, so
+' Requests stay on Plex. A failed read keeps it too; a clear answer sets it.
+sub testLockedAfterConfig(t as object)
+    cur = "https://seerr.example.test"
+    eq(t, "plex keeps the address", Watchlist_lockedAfterConfig(false, 0, invalid, cur), cur)
+    eq(t, "plex keeps none", Watchlist_lockedAfterConfig(false, 0, invalid, ""), "")
+    eq(t, "404 clears", Watchlist_lockedAfterConfig(true, 404, invalid, cur), "")
+    eq(t, "failure keeps", Watchlist_lockedAfterConfig(true, 500, invalid, cur), cur)
+    eq(t, "timeout keeps", Watchlist_lockedAfterConfig(true, 0, invalid, cur), cur)
+    eq(t, "answer sets", Watchlist_lockedAfterConfig(true, 200, { requestsUrl: "https://other.example.test" }, cur), "https://other.example.test")
 end sub
