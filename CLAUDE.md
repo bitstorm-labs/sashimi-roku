@@ -356,5 +356,5 @@ exactly what's needed.
 - Comments explain **why**, especially where the code looks odd — most of the
   odd-looking code here is working around a platform trap listed above. Match
   the surrounding density; don't narrate what the code already says.
-- Branch -> PR -> merge on green CI. Tag push is the real ship gate: it builds the GitHub Release zip. The signed `.pkg` is made by `scripts/package-signed.sh` on a physical Roku and uploaded to the Roku developer portal by hand.
+- Branch -> PR -> merge on green CI. Tag push is the real ship gate: it builds the GitHub Release zip, and a signer on the owner's network (outside this repo) picks that release up, re-keys an idle Roku, signs the zip and sends the `.pkg` to the owner, who uploads it to the Roku developer portal by hand (Roku has no public upload API). `scripts/package-signed.sh` is the manual fallback.
 - Keep old API routes/behaviour working for already-deployed clients.
