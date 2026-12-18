@@ -23,6 +23,7 @@ const suites = {
     'RowWindowTests.brs': ['out/source/utils/RowWindow.brs'],
     'PlexTvTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/PlexTv.brs'],
     'CapsTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
+    'PlexMapTests.brs': ['out/source/utils/PlexMap.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs'],
     'RemoteControlTests.brs': ['out/source/utils/RemoteControl.brs'],
