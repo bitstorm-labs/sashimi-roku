@@ -17,10 +17,12 @@ namespace PlexAccount
         return Registry.read(SECTION, "id")
     end function
 
-    sub save(token as string, username as string, id as string)
-        Registry.write(SECTION, "token", token)
-        Registry.write(SECTION, "username", username)
-        Registry.write(SECTION, "id", id)
+    ' Parameter names must not match this namespace's functions: bsc would
+    ' compile them as the function (tests/shadowing.js).
+    sub save(tok as string, name as string, accountId as string)
+        Registry.write(SECTION, "token", tok)
+        Registry.write(SECTION, "username", name)
+        Registry.write(SECTION, "id", accountId)
     end sub
 
     sub clear()

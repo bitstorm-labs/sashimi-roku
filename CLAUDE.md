@@ -250,6 +250,13 @@ issue more than one request use a serialized queue — see `enqueue()` /
 multiple requests needs the same pattern; direct `m.apiTask.request = …` writes
 are only safe when a screen issues exactly one request at a time.
 
+**Inside a namespace, a variable named like one of its functions IS the
+function.** bsc resolves the bare name to `Ns_name`, so
+`PlexAccount.save(token, ...)` wrote the function `plexaccount_token` to the
+registry, which stops the task in the debugger and freezes the app.
+`tests/shadowing.js` (part of `npm test`) fails on any parameter or local that
+shadows a sibling function.
+
 **Focus.** The player uses a *virtual* highlight (`m.zone` / `m.btnIdx` /
 `m.menuIdx`) rather than real SceneGraph focus, because real focus produced
 invisible-button traps twice. Don't "simplify" it back to real focus.
