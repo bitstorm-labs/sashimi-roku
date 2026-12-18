@@ -62,6 +62,12 @@ sub processRequest()
         print "[API] Action: " + action
     #end if
 
+    ' Plex sign-in talks to plex.tv whatever server is active.
+    if PlexApi.isTvAction(action)
+        m.top.response = PlexApi.handleTv(request)
+        return
+    end if
+
     ' A Plex server answers from PlexApi in the same response shapes. A
     ' per-request server names its own kind; a saved server without one is
     ' Jellyfin, so a stale override never sends a Jellyfin address to Plex.

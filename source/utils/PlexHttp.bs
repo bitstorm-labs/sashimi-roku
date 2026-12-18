@@ -49,16 +49,23 @@ namespace PlexHttp
         return out
     end function
 
-    ' One request: { ok, code, data, detail } like Http.send. data is the
-    ' parsed body root; code 0 = timed out, -1 = never started.
+    ' One request to the active server: { ok, code, data, detail } like
+    ' Http.send. data is the parsed body root; code 0 = timed out, -1 = never
+    ' started.
     function send(method as string, path as string, query = invalid as dynamic) as object
+        return sendTo(method, url(path, query), token(), 0)
+    end function
+
+    ' One request to any address with an explicit token (plex.tv, or a server
+    ' probed before it is saved). timeoutMs 0 = the task's own timeout.
+    function sendTo(method as string, fullUrl as string, tok as string, timeoutMs as integer) as object
         result = { ok: false, code: -1, data: invalid, detail: "" }
         request = CreateObject("roUrlTransfer")
         port = CreateObject("roMessagePort")
         request.SetMessagePort(port)
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(url(path, query))
-        hdrs = PlexTv.headers(SeerrStore.plexClientId(), appVersion(), token())
+        request.SetUrl(fullUrl)
+        hdrs = PlexTv.headers(SeerrStore.plexClientId(), appVersion(), tok)
         for each k in hdrs
             request.AddHeader(k, hdrs[k])
         end for
@@ -73,7 +80,7 @@ namespace PlexHttp
         end if
         if not started then return result
 
-        msg = wait(Http.waitMs(0), port)
+        msg = wait(Http.waitMs(timeoutMs), port)
         if msg = invalid or type(msg) <> "roUrlEvent"
             request.AsyncCancel()
             result.code = 0
@@ -84,6 +91,14 @@ namespace PlexHttp
         if text <> "" then result.data = ParseJSON(text)
         result.ok = result.code >= 200 and result.code < 300
         return result
+    end function
+
+    ' The signed-in plex.tv account: { id, username }, or invalid when plex.tv
+    ' did not answer with one.
+    function fetchUser(tok as string) as dynamic
+        r = sendTo("GET", PlexTv.userUrl(), tok, 0)
+        if not r.ok then return invalid
+        return PlexTv.parseUser(r.data)
     end function
 
     ' The MediaContainer of a GET, or invalid on any failure. meta (optional)

@@ -5,6 +5,7 @@
 sub main()
     t = { passed: 0, failed: 0 }
     testUnsupported(t)
+    testTvActions(t)
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
 end sub
@@ -26,4 +27,15 @@ sub testUnsupported(t as object)
         eq(t, action + " unsupported", r.unsupported, true)
     end for
     eq(t, "no action", PlexApi_handle({}).action, "")
+end sub
+
+sub testTvActions(t as object)
+    for each action in ["plexPinStart", "plexPinCheck", "plexResources", "plexResolve"]
+        eq(t, action + " is plex.tv", PlexApi_isTvAction(action), true)
+    end for
+    eq(t, "getItems", PlexApi_isTvAction("getItems"), false)
+    eq(t, "authenticate", PlexApi_isTvAction("authenticate"), false)
+    eq(t, "seerr plexStart", PlexApi_isTvAction("plexStart"), false)
+    eq(t, "empty", PlexApi_isTvAction(""), false)
+    eq(t, "invalid", PlexApi_isTvAction(invalid), false)
 end sub

@@ -1,0 +1,113 @@
+import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/Theme.bs"
+
+' Welcome / Add Server: Jellyfin or Plex. Focus is virtual (the screen keeps
+' it). Left and Right move between the two cards, Down reaches Cancel when
+' there is a session to go back to.
+
+const CARD_W = 720
+const CARD_H = 240
+
+sub init()
+    m.idx = 0
+    m.cards = m.top.findNode("cards")
+    m.cancelBtn = m.top.findNode("cancelBtn")
+    m.items = [
+        { kind: "jellyfin", title: "Jellyfin", sub: "Server address, then sign in", x: 120 }
+        { kind: "plex", title: "Plex", sub: "Sign in with your Plex account", x: 900 }
+    ]
+    draw()
+end sub
+
+sub onCanCancel()
+    m.cancelBtn.visible = m.top.canCancel
+    draw()
+end sub
+
+function font(uri as string, size as integer) as object
+    f = CreateObject("roSGNode", "Font")
+    f.uri = uri
+    f.size = size
+    return f
+end function
+
+function label(text as string, x as integer, y as integer, w as integer, h as integer, fnt as object, color as string) as object
+    l = CreateObject("roSGNode", "Label")
+    l.text = text
+    l.translation = [x, y]
+    l.width = w
+    l.height = h
+    l.vertAlign = "center"
+    l.font = fnt
+    l.color = color
+    return l
+end function
+
+sub draw()
+    while m.cards.getChildCount() > 0
+        m.cards.removeChildIndex(0)
+    end while
+    while m.cancelBtn.getChildCount() > 0
+        m.cancelBtn.removeChildIndex(0)
+    end while
+    for i = 0 to m.items.count() - 1
+        it = m.items[i]
+        if i = m.idx
+            ring = CreateObject("roSGNode", "Rectangle")
+            ring.width = CARD_W + 16
+            ring.height = CARD_H + 16
+            ring.translation = [it.x - 8, 332]
+            ring.color = Theme.accent(it.kind)
+            m.cards.appendChild(ring)
+        end if
+        card = CreateObject("roSGNode", "Rectangle")
+        card.width = CARD_W
+        card.height = CARD_H
+        card.translation = [it.x, 340]
+        card.color = "#1C2233FF"
+        m.cards.appendChild(card)
+        m.cards.appendChild(label(it.title, it.x + 56, 372, CARD_W - 112, 70, font("pkg:/fonts/Inter-Bold.ttf", 48), "#FFFFFFFF"))
+        m.cards.appendChild(label(it.sub, it.x + 56, 452, CARD_W - 112, 60, font("pkg:/fonts/Inter-Medium.ttf", 30), "#AAAAAAFF"))
+    end for
+    if m.top.canCancel
+        bg = CreateObject("roSGNode", "Rectangle")
+        bg.width = 360
+        bg.height = 80
+        if m.idx = 2 then bg.color = "#FFFFFFFF" else bg.color = "#1C2233FF"
+        m.cancelBtn.appendChild(bg)
+        if m.idx = 2 then fg = "#000000FF" else fg = "#FFFFFFFF"
+        l = label("Cancel", 0, 0, 360, 80, font("pkg:/fonts/Inter-Bold.ttf", 30), fg)
+        l.horizAlign = "center"
+        m.cancelBtn.appendChild(l)
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back"
+        if m.top.canCancel
+            m.top.cancelled = true
+            return true
+        end if
+        return false
+    else if key = "left"
+        if m.idx = 1 then m.idx = 0
+    else if key = "right"
+        if m.idx = 0 then m.idx = 1
+    else if key = "down"
+        if m.idx < 2 and m.top.canCancel then m.idx = 2
+    else if key = "up"
+        if m.idx = 2 then m.idx = 0
+    else if key = "OK"
+        if m.idx = 2
+            m.top.cancelled = true
+        else
+            m.top.choice = m.items[m.idx].kind
+        end if
+        return true
+    else
+        return false
+    end if
+    draw()
+    return true
+end function

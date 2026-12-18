@@ -1,6 +1,7 @@
 import "pkg:/source/utils/PlexHttp.bs"
 import "pkg:/source/utils/PlexMap.bs"
 import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/PlexPlayback.bs"
 
 ' The JellyfinApi task's answers when the active server is Plex: each handler
@@ -12,6 +13,9 @@ namespace PlexApi
     ' Plex's maximum answer a single call is asked for when the request has no
     ' limit of its own.
     const DEFAULT_ROW = 20
+
+    ' How long one server address gets to answer /identity.
+    const PROBE_TIMEOUT_MS = 3000
 
     function handle(request as object) as object
         action = request.action
@@ -48,6 +52,92 @@ namespace PlexApi
         ' So has measureBandwidth (Jellyfin's BitrateTest route): Auto then
         ' starts from its local/remote default.
         return unsupported(action)
+    end function
+
+    ' ---------- plex.tv (any active server) ----------
+
+    ' Sign-in and server discovery talk to plex.tv, not to the active server,
+    ' so JellyfinApi answers these whatever kind is active.
+    function isTvAction(action as dynamic) as boolean
+        return action = "plexPinStart" or action = "plexPinCheck" or action = "plexResources" or action = "plexResolve"
+    end function
+
+    ' The answer always carries the request's action and context, so a screen
+    ' can drop one about a code it has since cancelled. The account token is
+    ' stored here and never handed to a screen.
+    function handleTv(request as object) as object
+        out = { success: false, action: request.action }
+        if request.action = "plexPinStart"
+            out = tvPinStart()
+        else if request.action = "plexPinCheck"
+            out = tvPinCheck(request)
+        else if request.action = "plexResources"
+            out = tvResources()
+        else if request.action = "plexResolve"
+            out = tvResolve(request)
+        end if
+        out.action = request.action
+        if request.context <> invalid then out.context = request.context
+        return out
+    end function
+
+    function tvPinStart() as object
+        r = PlexHttp.sendTo("POST", Seerr.plexPinUrl(-1), "", 0)
+        pin = invalid
+        if r.ok then pin = Seerr.plexPin(r.data)
+        if pin = invalid then return { success: false, error: "Couldn't start Plex sign-in. Try again." }
+        return { success: true, pinId: pin.id, code: pin.code }
+    end function
+
+    function tvPinCheck(request as object) as object
+        r = PlexHttp.sendTo("GET", Seerr.plexPinUrl(Seerr.getInt(request, "pinId")), "", 0)
+        pinStep = Seerr.plexPinStep(r.code, r.data)
+        if pinStep = "gone" then return { success: false, error: Seerr.plexPinMessage(pinStep), kind: "pinGone" }
+        if pinStep <> "linked" then return { success: true, waiting: true, warning: Seerr.plexPinMessage(pinStep) }
+        tok = Seerr.plexPin(r.data).token
+        user = PlexHttp.fetchUser(tok)
+        ' The code stays linked while plex.tv's account answer is awaited:
+        ' the next poll reads both again.
+        if user = invalid then return { success: true, waiting: true, warning: Seerr.plexPinMessage("unreachable") }
+        PlexAccount.save(tok, user.username, user.id)
+        return { success: true, linked: true, username: user.username }
+    end function
+
+    ' The account's servers as { name, machineId, accessToken, owned,
+    ' ownerName, online, connections }. A refused token ends the sign-in.
+    function tvResources() as object
+        tok = PlexAccount.token()
+        if tok = "" then return { success: false, unauthorized: true, error: "Sign in to Plex first." }
+        r = PlexHttp.sendTo("GET", PlexTv.resourcesUrl(), tok, 0)
+        if r.code = 401 or r.code = 403
+            PlexAccount.clear()
+            return { success: false, unauthorized: true, error: "Your Plex sign-in expired. Sign in again." }
+        end if
+        if not r.ok then return { success: false, error: "Couldn't reach plex.tv. Try again." }
+        if PlexAccount.id() = ""
+            user = PlexHttp.fetchUser(tok)
+            if user <> invalid then PlexAccount.save(tok, user.username, user.id)
+        end if
+        return {
+            success: true
+            servers: PlexTv.parseResources(r.data)
+            username: PlexAccount.username()
+            accountId: PlexAccount.id()
+        }
+    end function
+
+    ' The first of a server's addresses that answers /identity within 3 s
+    ' ("" when none does). The caller sends the raw connections list.
+    function tvResolve(request as object) as object
+        machineId = ""
+        if type(request.machineId) = "roString" or type(request.machineId) = "String" then machineId = request.machineId
+        for each uri in PlexTv.orderConnections(request.connections)
+            base = uri
+            if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
+            r = PlexHttp.sendTo("GET", base + "/identity", "", PROBE_TIMEOUT_MS)
+            if r.ok and PlexTv.identityMatches(r.data, machineId) then return { success: true, uri: uri, machineId: machineId }
+        end for
+        return { success: true, uri: "", machineId: machineId }
     end function
 
     function unsupported(action as dynamic) as object

@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
@@ -615,6 +616,40 @@ sub showAuthScreen(prefill = invalid as dynamic)
     ' and unreachable — only the newest is ever removed on success, so the dead
     ' one stays on top of the app forever. Never keep more than one.
     dismissAuthScreen()
+    if prefill <> invalid and ServerKind.kindOf(prefill) = "plex"
+        showPlexSignIn()
+    else if prefill <> invalid and prefill.url <> invalid and prefill.url <> ""
+        ' Signing back in to a known Jellyfin server: no kind to choose.
+        showJellyfinAuth(prefill)
+    else
+        showKindScreen()
+    end if
+end sub
+
+' Welcome / Add Server: Jellyfin or Plex.
+sub showKindScreen()
+    dismissAuthScreen()
+    screen = createObject("roSGNode", "ServerKindScreen")
+    screen.canCancel = hasSavedSession()
+    screen.observeFieldScoped("choice", "onKindChosen")
+    screen.observeFieldScoped("cancelled", "onAuthCancelled")
+    m.top.appendChild(screen)
+    m.authScreen = screen
+    screen.setFocus(true)
+end sub
+
+sub onKindChosen(event as object)
+    if event.getData() = "plex"
+        showPlexSignIn()
+    else
+        showJellyfinAuth(invalid)
+    end if
+end sub
+
+' prefill: a saved server entry to sign back in to (its url and user name
+' fill the form), or invalid for a blank form.
+sub showJellyfinAuth(prefill as dynamic)
+    dismissAuthScreen()
     screen = createObject("roSGNode", "ServerConnectionScreen")
     ' Adding a server while already signed in — let the user cancel back to
     ' the current server instead of being stranded (or exiting the app).
@@ -629,6 +664,35 @@ sub showAuthScreen(prefill = invalid as dynamic)
     m.top.appendChild(screen)
     m.authScreen = screen
     screen.setFocus(true)
+end sub
+
+sub showPlexSignIn()
+    dismissAuthScreen()
+    screen = createObject("roSGNode", "PlexSignInScreen")
+    screen.observeFieldScoped("added", "onPlexAdded")
+    screen.observeFieldScoped("cancelled", "onPlexCancelled")
+    m.top.appendChild(screen)
+    m.authScreen = screen
+    screen.setFocus(true)
+end sub
+
+' Back from Plex sign-in returns to the kind choice.
+sub onPlexCancelled()
+    showKindScreen()
+end sub
+
+' The first reachable Plex server added becomes the active one.
+sub onPlexAdded(event as object)
+    id = event.getData()
+    if id = invalid or id = "" then return
+    entry = Servers.activate(id)
+    if entry = invalid then return
+    m.top.signalBeacon("AppDialogComplete")
+    m.switchedFromId = ""
+    dismissAuthScreen()
+    restoreSession()
+    enterMainUI()
+    processDeepLink()
 end sub
 
 sub dismissAuthScreen()

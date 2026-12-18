@@ -1,4 +1,6 @@
 import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/PlexHttp.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrSeasons.bs"
 import "pkg:/source/utils/SeerrStore.bs"
@@ -345,6 +347,9 @@ function plexHeaders() as object
 end function
 
 function doPlexStart() as object
+    ' Already signed in to Plex (Sign in with Plex on the Roku, or an earlier
+    ' Requests / Watchlist link): reuse that token, no code.
+    if PlexAccount.signedIn() then return { success: true, reuse: true }
     res = send("POST", Seerr.plexPinUrl(-1), invalid, false, plexHeaders())
     pin = invalid
     if ok(res) then pin = Seerr.plexPin(res.data)
@@ -359,6 +364,7 @@ end function
 function doPlexCheck(r as object) as object
     purpose = Seerr.getStr(r, "purpose")
     token = ""
+    if r.reuse = true then token = PlexAccount.token()
     #if DEBUG
         ' Drives the Watchlist's link outcomes on a dev box without a Plex
         ' account (debugWatchlistLink); never compiled into a release.
@@ -375,6 +381,10 @@ function doPlexCheck(r as object) as object
         if pinStep = "gone" then return { success: false, error: Seerr.plexPinMessage(pinStep), kind: "pinGone" }
         if pinStep <> "linked" then return { success: true, waiting: true, warning: Seerr.plexPinMessage(pinStep) }
         token = Seerr.plexPin(res.data).token
+        ' The account is kept for every Plex use on this Roku; the token
+        ' still goes nowhere else.
+        user = PlexHttp.fetchUser(token)
+        if user <> invalid then PlexAccount.save(token, user.username, user.id)
     end if
     route = Seerr.plexCheckRoute(purpose, m.global.seerrServer)
     #if DEBUG

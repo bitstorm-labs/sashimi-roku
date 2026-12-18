@@ -12,6 +12,10 @@ sub main()
     testPreselect(t)
     testHeaders(t)
     testParseSparse(t)
+    testParseUser(t)
+    testIdentityMatches(t)
+    testServerTag(t)
+    testAddLabel(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -131,4 +135,38 @@ sub testParseSparse(t as object)
     eq(t, "sparse conns", list[0].connections.count(), 0)
     eq(t, "sparse name", list[0].name, "")
     eq(t, "sparse online", list[0].online, false)
+end sub
+
+sub testParseUser(t as object)
+    u = PlexTv_parseUser({ id: 12345, username: "someone", title: "Display" })
+    eq(t, "user id", u.id, "12345")
+    eq(t, "user name", u.username, "someone")
+    eq(t, "title fallback", PlexTv_parseUser({ id: 7, title: "Display" }).username, "Display")
+    eq(t, "string id", PlexTv_parseUser({ id: "9", username: "x" }).id, "9")
+    eq(t, "no id", PlexTv_parseUser({ username: "x" }), invalid)
+    eq(t, "not an object", PlexTv_parseUser("x"), invalid)
+end sub
+
+sub testIdentityMatches(t as object)
+    ok = { MediaContainer: { machineIdentifier: "aaaaaaaa" } }
+    eq(t, "same machine", PlexTv_identityMatches(ok, "aaaaaaaa"), true)
+    eq(t, "other machine", PlexTv_identityMatches(ok, "bbbbbbbb"), false)
+    eq(t, "no id asked", PlexTv_identityMatches(ok, ""), true)
+    eq(t, "no id answered", PlexTv_identityMatches({ MediaContainer: {} }, "aaaaaaaa"), true)
+    eq(t, "no body", PlexTv_identityMatches(invalid, "aaaaaaaa"), true)
+end sub
+
+sub testServerTag(t as object)
+    list = PlexTv_parseResources(fixture())
+    eq(t, "yours", PlexTv_serverTag(list[0]), "Yours")
+    eq(t, "shared", PlexTv_serverTag(list[1]), "Shared by " + list[1].ownerName)
+    eq(t, "offline", PlexTv_serverTag(list[2]), "Offline")
+    eq(t, "shared no owner", PlexTv_serverTag({ online: true, owned: false, ownerName: "" }), "Shared")
+end sub
+
+sub testAddLabel(t as object)
+    eq(t, "none", PlexTv_addLabel(0), "Add servers")
+    eq(t, "one", PlexTv_addLabel(1), "Add 1 server")
+    eq(t, "two", PlexTv_addLabel(2), "Add 2 servers")
+    eq(t, "unreachable", PlexTv_unreachableText("Basement"), "Couldn't reach Basement. Check it's on.")
 end sub

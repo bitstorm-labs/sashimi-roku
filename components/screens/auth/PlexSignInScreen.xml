@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Sign in with Plex, then pick which of the account's servers to add. The
+     plex.tv/link code panel is skipped when the account is already signed in.
+     MainScene activates the first added server. Focus is virtual. -->
+<component name="PlexSignInScreen" extends="Group">
+    <interface>
+        <!-- The id of the first reachable server added (it becomes active). -->
+        <field id="added" type="string" alwaysNotify="true" />
+        <field id="cancelled" type="boolean" value="false" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle width="1920" height="1080" color="#101420FF" />
+        <Label id="titleLabel" text="Sign in with Plex" color="#FFFFFFFF" translation="[120, 84]">
+            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="60" />
+        </Label>
+        <Label id="subLabel" text="" color="#AAAAAAFF" width="1680" translation="[120, 172]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="30" />
+        </Label>
+        <Group id="body" />
+        <Label id="errorLabel" text="" color="#FF6B6BFF" width="1680" wrap="true" maxLines="2" translation="[120, 990]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+        </Label>
+        <Timer id="pollTimer" repeat="true" duration="2" />
+        <JellyfinApi id="apiTask" />
+    </children>
+</component>

@@ -51,6 +51,11 @@ namespace Seerr
     function getInt(aa as dynamic, key as string, fallback = -1 as integer) as integer
         if not isAA(aa) then return fallback
         v = aa[key]
+        ' Int() goes through a Float on a device: 579959934 came back as
+        ' 579959936, so a Plex PIN id read through here polled another (404)
+        ' PIN. An Integer needs no conversion.
+        t = type(v)
+        if t = "roInt" or t = "roInteger" or t = "Integer" then return v
         if isNum(v) then return Int(v)
         return fallback
     end function
@@ -1240,7 +1245,9 @@ namespace Seerr
     ' stored.
     function plexPinUrl(pinId as integer) as string
         if pinId < 0 then return "https://plex.tv/api/v2/pins?strong=false"
-        return "https://plex.tv/api/v2/pins/" + numStr(pinId)
+        ' StrI, not Str: Str() prints a PIN id of a billion or more in
+        ' scientific notation on a device ("1.8069e+09"), a 404 at plex.tv.
+        return "https://plex.tv/api/v2/pins/" + StrI(pinId, 10).Trim()
     end function
 
     function plexHeaders(clientId as string, version as string) as object

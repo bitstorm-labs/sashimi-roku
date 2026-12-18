@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- First run and Add Server: pick the kind of server to watch from.
+     Jellyfin continues to ServerConnectionScreen, Plex to PlexSignInScreen
+     (MainScene routes both). The screen holds focus itself; m.idx names the
+     highlighted card (0 Jellyfin, 1 Plex, 2 Cancel). -->
+<component name="ServerKindScreen" extends="Group">
+    <interface>
+        <!-- "jellyfin" or "plex" once a card is chosen. -->
+        <field id="choice" type="string" alwaysNotify="true" />
+        <!-- When true (adding a server while signed in) a Cancel button shows
+             and Back returns to the main UI. -->
+        <field id="canCancel" type="boolean" value="false" onChange="onCanCancel" />
+        <field id="cancelled" type="boolean" value="false" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle width="1920" height="1080" color="#101420FF" />
+        <Label text="Welcome to Sashimi" color="#FFFFFFFF" translation="[120, 84]">
+            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="60" />
+        </Label>
+        <Label text="Choose the kind of server you watch from." color="#AAAAAAFF" translation="[120, 172]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="34" />
+        </Label>
+        <Group id="cards" translation="[0, 0]" />
+        <Group id="cancelBtn" translation="[120, 700]" visible="false" />
+    </children>
+</component>
