@@ -10,6 +10,9 @@ sub main()
     testThemeColours(t)
     testKindOf(t)
     testDuplicatePlex(t)
+    testDestinations(t)
+    testServerLabels(t)
+    testHiddenKey(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -80,4 +83,44 @@ sub testDuplicatePlex(t as object)
     eq(t, "other account", ServerKind_isDuplicatePlex(list, "aaaa", "43"), false)
     eq(t, "other machine", ServerKind_isDuplicatePlex(list, "bbbb", "42"), false)
     eq(t, "jellyfin entry never matches", ServerKind_isDuplicatePlex([{ id: "a", machineId: "aaaa", userId: "42" }], "aaaa", "42"), false)
+end sub
+
+' Side-menu and Home destinations a kind offers: SashimiTV, Lists, the
+' Watchlist and the Dashboard are Jellyfin plugins / admin tools.
+sub testDestinations(t as object)
+    for each id in ["fintv", "lists", "watchlist", "dashboard", "wrapped"]
+        eq(t, "plex hides " + id, Caps_showsDestination("plex", id), false)
+        eq(t, "jellyfin shows " + id, Caps_showsDestination("jellyfin", id), true)
+    end for
+    for each id in ["home", "search", "requests", "settings", "lib:1", "cw", "hero", "library_1"]
+        eq(t, "plex shows " + id, Caps_showsDestination("plex", id), true)
+    end for
+    eq(t, "plex list row", Caps_showsDestination("plex", "list_abc"), false)
+    eq(t, "jellyfin list row", Caps_showsDestination("", "list_abc"), true)
+    eq(t, "plex no filmography", Caps_hasFilmography("plex"), false)
+    eq(t, "jellyfin filmography", Caps_hasFilmography("jellyfin"), true)
+end sub
+
+' The switcher's rows: "user • name" and the kind, as on the mockup.
+sub testServerLabels(t as object)
+    jf = { id: "a", url: "http://jf.example.test:8096", name: "http://jf.example.test:8096", userName: "sam" }
+    own = { id: "b", kind: "plex", name: "Den", url: "", userName: "sam", owned: true }
+    shared = { id: "c", kind: "plex", name: "Cabin", url: "", userName: "sam", owned: false }
+    eq(t, "jellyfin kind", ServerKind_kindLabel(jf), "Jellyfin")
+    eq(t, "plex kind", ServerKind_kindLabel(own), "Plex")
+    eq(t, "shared plex kind", ServerKind_kindLabel(shared), "Plex " + Chr(183) + " shared")
+    eq(t, "jellyfin name is its address", ServerKind_displayName(jf), "http://jf.example.test:8096")
+    eq(t, "plex name", ServerKind_displayName(shared), "Cabin")
+    eq(t, "jellyfin without name", ServerKind_displayName({ url: "http://x" }), "http://x")
+    eq(t, "switch row", ServerKind_switchLabel(own, false), "sam " + Chr(8226) + " Den   " + Chr(8212) + "   Plex")
+    eq(t, "active row", ServerKind_switchLabel(jf, true), "sam " + Chr(8226) + " http://jf.example.test:8096   " + Chr(8212) + "   Jellyfin (active)")
+end sub
+
+' Remove from Continue Watching's local list: a Plex server's is keyed by its
+' saved entry (its address changes with the connection that answers, and its
+' item ids are small numbers every server reuses); Jellyfin's key is as before.
+sub testHiddenKey(t as object)
+    eq(t, "jellyfin keeps url key", ServerKind_hiddenServerKey("jellyfin", "id1", "http://jf:8096"), "http://jf:8096")
+    eq(t, "plex by entry id", ServerKind_hiddenServerKey("plex", "id1", "https://a.example.test:32400"), "plex:id1")
+    eq(t, "plex servers differ", ServerKind_hiddenServerKey("plex", "id1", "u") <> ServerKind_hiddenServerKey("plex", "id2", "u"), true)
 end sub

@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/PlexHttp.bs"
@@ -100,6 +101,11 @@ function dispatch(r as object, a as string) as dynamic
 end function
 
 ' ---------- Plumbing ----------
+
+function activeKind() as string
+    if m.global.serverKind = invalid then return "jellyfin"
+    return m.global.serverKind
+end function
 
 function clockNow() as integer
     d = CreateObject("roDateTime")
@@ -295,7 +301,10 @@ end function
 ' swap servers under a signed-in account.
 function doServerConfig() as object
     before = SeerrStore.server()
-    c = WatchlistApi.config()
+    ' The Requests address is a Jellyfin plugin's setting; a Plex server has
+    ' none, which reads like the plugin's 404 (no address set).
+    c = { code: 404, data: invalid }
+    if Caps.forKind(activeKind()).serverPlugins then c = WatchlistApi.config()
     if c.code = 404 or (c.code >= 200 and c.code < 300) then SeerrStore.setLocked(Watchlist.requestsAddress(c.code, c.data))
     m.global.seerrLocked = (SeerrStore.lockedServer() <> "")
     after = SeerrStore.server()
@@ -540,6 +549,8 @@ end function
 ' search results for its name.
 function findInLibrary(d as object) as dynamic
     if m.global.serverUrl = "" or m.global.userId = "" then return invalid
+    ' A Jellyfin item query; on Plex the title page offers no library link.
+    if Caps.isPlex(activeKind()) then return invalid
     url = Http.apiUrl("/Users/" + m.global.userId + "/Items")
     url = url + "?SearchTerm=" + Http.escape(d.title) + "&Limit=20&Recursive=true&IncludeItemTypes=Movie,Series&Fields=ProviderIds,Overview"
     res = Http.getJson(url)

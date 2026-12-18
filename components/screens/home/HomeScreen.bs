@@ -10,8 +10,13 @@ import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/Wrapped.bs"
+import "pkg:/source/utils/Caps.bs"
 
 sub init()
+    ' What the active server offers. Home is rebuilt on every server switch
+    ' (MainScene.clearAllScreens), so this holds for the screen's life. On
+    ' Plex: no SashimiTV (Stations), Wrapped or shared-list rows.
+    m.can = Caps.forKind(m.global.serverKind)
     m.rowList = m.top.findNode("rowList")
     ' tvOS row titles: 40 bold
     rowFont = CreateObject("roSGNode", "Font")
@@ -277,7 +282,11 @@ sub loadHomeData()
     m.listRows = invalid
     m.listsSeen = m.global.listsVersion
     m.rowsSeen = m.global.homeRowsVersion
-    m.listsTask.request = { action: "lists", op: "home", context: m.listsGen.ToStr() }
+    if m.can.lists
+        m.listsTask.request = { action: "lists", op: "home", context: m.listsGen.ToStr() }
+    else
+        m.listRows = []
+    end if
     loadRequestsRow()
     loadWrapped()
 end sub
@@ -290,6 +299,7 @@ end sub
 ' A cached answer needs nothing here: loadHomeData is building a new set of
 ' rows, and showRows places the tile on them.
 sub loadWrapped()
+    if not m.can.wrapped then return
     key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
     m.wrappedKey = key
     now = CreateObject("roDateTime").AsSeconds()
@@ -360,6 +370,7 @@ end sub
 ' window is open and this viewer is eligible, and this device has not hidden
 ' this year's tile from the * menu.
 function wrappedTileYear() as integer
+    if not m.can.wrapped then return 0
     view = Wrapped.entryFor(m.global.wrapped, Wrapped.cacheKey(m.global.serverUrl, m.global.userId))
     if view = invalid then return 0
     dismissed = (Registry.read(Wrapped.REGISTRY_SECTION, Wrapped.dismissKey(view.year)) = "true")
@@ -750,7 +761,7 @@ sub applyHomeRowConfig()
         else if c.kind = "cw"
             m.cwEnabled = (c.visible = true)
         else if c.kind = "fintv"
-            m.stationsEnabled = RailItems.onHome(c)
+            m.stationsEnabled = RailItems.onHome(c) and m.can.channels
         else if c.kind = "requests"
             m.requestsEnabled = RailItems.onHome(c)
         else if c.kind = "library" and c.visible = true

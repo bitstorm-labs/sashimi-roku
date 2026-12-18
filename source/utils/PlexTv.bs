@@ -78,6 +78,23 @@ namespace PlexTv
         return local
     end function
 
+    ' The ordered addresses with the one that answered last time first (it
+    ' usually answers again, so a launch costs one probe). An address no
+    ' longer in the list is not added back.
+    function preferFirst(ordered as object, saved as dynamic) as object
+        uri = strOf(saved)
+        if uri = "" then return ordered
+        found = false
+        rest = []
+        for each u in ordered
+            if u = uri then found = true else rest.push(u)
+        end for
+        if not found then return ordered
+        out = [uri]
+        out.append(rest)
+        return out
+    end function
+
     function userUrl() as string
         return "https://plex.tv/api/v2/user"
     end function

@@ -16,6 +16,7 @@ sub main()
     testIdentityMatches(t)
     testServerTag(t)
     testAddLabel(t)
+    testPreferFirst(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -169,4 +170,16 @@ sub testAddLabel(t as object)
     eq(t, "one", PlexTv_addLabel(1), "Add 1 server")
     eq(t, "two", PlexTv_addLabel(2), "Add 2 servers")
     eq(t, "unreachable", PlexTv_unreachableText("Basement"), "Couldn't reach Basement. Check it's on.")
+end sub
+
+' The address that answered last time is tried first; one no longer in the
+' list is not added back.
+sub testPreferFirst(t as object)
+    ordered = ["http://192.168.0.5:32400", "https://10-0-0-5.0123abcd.plex.direct:32400", "https://relay.example.test:8443"]
+    got = PlexTv_preferFirst(ordered, "https://10-0-0-5.0123abcd.plex.direct:32400")
+    eq(t, "saved first", got.join("|"), "https://10-0-0-5.0123abcd.plex.direct:32400|http://192.168.0.5:32400|https://relay.example.test:8443")
+    eq(t, "already first", PlexTv_preferFirst(ordered, ordered[0]).join("|"), ordered.join("|"))
+    eq(t, "unknown kept out", PlexTv_preferFirst(ordered, "https://gone.example.test").join("|"), ordered.join("|"))
+    eq(t, "empty saved", PlexTv_preferFirst(ordered, "").join("|"), ordered.join("|"))
+    eq(t, "invalid saved", PlexTv_preferFirst(ordered, invalid).join("|"), ordered.join("|"))
 end sub

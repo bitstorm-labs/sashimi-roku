@@ -1022,7 +1022,7 @@ sub onVideoState()
         ' api_key=<token> — DEBUG builds only
         #if DEBUG
             ' Not on Plex at all: its token is the account's, not a session's.
-            if not Caps.isPlex(serverKind())
+            if not Caps.isPlex(activeServerKind())
                 print "[Player] errMsg: "; m.video.errorMsg
                 if ei <> invalid then print "[Player] errCode: "; ei.errorCode
             end if
@@ -1826,7 +1826,7 @@ sub setTrickplay(info as object, itemId as dynamic)
     hideTrickplay()
     if info = invalid or itemId = invalid or itemId = "" then return
     ' The tile sheets are a Jellyfin route (tileSheetUrl); Plex has none.
-    if not Caps.forKind(serverKind()).trickplay then return
+    if not Caps.forKind(activeServerKind()).trickplay then return
     ' Cert 4.7 only asks for thumbnails above 15 minutes, and a short clip
     ' yields too few tiles to be worth the fetch.
     if m.durationSecs <= 900
@@ -1980,7 +1980,7 @@ function tileSheetUrl(sheet as integer) as string
     return base + "/Videos/" + m.tp.itemId + "/Trickplay/" + str(m.tp.width).Trim() + "/" + str(sheet).Trim() + ".jpg?api_key=" + m.global.authToken
 end function
 
-function serverKind() as string
+function activeServerKind() as string
     kind = m.global.serverKind
     if kind = invalid then return ""
     return kind

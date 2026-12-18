@@ -11,6 +11,9 @@ import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/Wrapped.bs"
+import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/ServerKind.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -39,6 +42,11 @@ sub init()
     m.svOpen = false
     m.svIndex = 0
     m.svPendingRemoveId = invalid
+    ' What the active server offers. Settings is rebuilt on every server
+    ' switch (MainScene.clearAllScreens), so this holds for the screen's life.
+    m.kind = "jellyfin"
+    if m.global.serverKind <> invalid then m.kind = m.global.serverKind
+    m.can = Caps.forKind(m.kind)
 
     ' Option sets (label/value pairs; value stored as string)
     ' Values are Mbps (the stored unit); below 4K they are the player's
@@ -81,6 +89,9 @@ sub init()
         ' Never synced itself (WORK-106); on by default.
         { key: SettingsSyncLocal.ENABLED_KEY, title: "Sync Settings Across Devices", kind: "toggle", default: "true", footer: "Playback, display and Home rows follow you to every Sashimi app signed in as you on this server." },
         { key: "", title: "Servers", kind: "servers" },
+        ' One Plex sign-in, shared by the Plex servers and Requests; shown
+        ' while there is one (shownItems).
+        { key: "", title: "Plex account", kind: "plexAccount" },
         { key: "", title: "Requests", kind: "seerr" },
         { key: "", title: "Home & Side Menu", kind: "homerows" },
         { key: "maxBitrateMbps", title: "Maximum Bitrate", kind: "picker", options: m.bitrateOptions },
@@ -105,7 +116,7 @@ sub init()
     ]
 
     ' The Dashboard is a side-menu entry now (Home & Side Menu), as on Apple.
-    m.items = m.allItems
+    m.items = shownItems()
     buildRows()
     ' The Plex row (Watchlist.settingsRow) appears after Requests once the
     ' server says it has the Watchlist; a 404 or a failure leaves it out.
@@ -160,7 +171,21 @@ sub onWrappedChanged()
     applyItems()
 end sub
 
+' The rows this server and device have: Sync Settings is Jellyfin's
+' DisplayPreferences (none on Plex), the Plex account only while signed in.
+function shownItems() as object
+    out = []
+    for each it in m.allItems
+        if it.key = SettingsSyncLocal.ENABLED_KEY and not m.can.settingsSync then continue for
+        if it.kind = "plexAccount" and not PlexAccount.signedIn() then continue for
+        out.push(it)
+    end for
+    return out
+end function
+
 sub loadPlex()
+    ' The Watchlist's Plex sync is a Jellyfin plugin's: no row on Plex.
+    if not m.can.watchlist then return
     m.plexVersion = m.global.listsVersion
     m.wlTask.request = { action: "lists", op: "watchlistView" }
 end sub
@@ -190,8 +215,8 @@ sub applyItems()
     focused = invalid
     if m.focusIndex < m.items.count() then focused = m.items[m.focusIndex]
     items = []
-    if m.wrappedRow <> invalid and m.wrappedRow <> "" then items.push({ key: "", title: m.wrappedRow, kind: "wrapped" })
-    for each it in m.allItems
+    if m.wrappedRow <> invalid and m.wrappedRow <> "" and m.can.wrapped then items.push({ key: "", title: m.wrappedRow, kind: "wrapped" })
+    for each it in shownItems()
         items.push(it)
         if it.kind = "seerr" and m.plexRow <> invalid then items.push({ key: "", title: m.plexRow.title, kind: "plex" })
     end for
@@ -262,6 +287,15 @@ function currentValueLabel(item as object) as string
         return item.value
     else if item.kind = "plex"
         if m.plexRow <> invalid then return m.plexRow.value
+        return ""
+    else if item.kind = "plexAccount"
+        return PlexAccount.username() + " " + Chr(183) + " Sign Out of Plex"
+    else if item.kind = "servers"
+        ' On Plex, which server (a Jellyfin one says it in the switcher).
+        if Caps.isPlex(m.kind)
+            active = Servers.get(Servers.getActiveId())
+            if active <> invalid then return ServerKind.displayName(active) + " (Plex) " + Chr(8250)
+        end if
         return ""
     else if item.kind = "seerr"
         name = ""
@@ -428,6 +462,8 @@ sub activateRow(index as integer)
         m.top.openSeerr = true
     else if item.kind = "plex"
         showPlexDialog()
+    else if item.kind = "plexAccount"
+        showPlexSignOutDialog()
     else if item.kind = "wrapped"
         m.top.openWrapped = true
     else if item.kind = "signout"
@@ -456,6 +492,28 @@ sub onAboutButton()
     dialog = m.top.getScene().dialog
     if dialog = invalid then return
     dialog.close = true
+end sub
+
+' Lists what goes: every Plex server saved here and the Requests sign-in
+' (often the same Plex sign-in). MainScene does the clearing.
+sub showPlexSignOutDialog()
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Sign Out of Plex?"
+    dialog.message = ["This removes:", Chr(8226) + " Plex servers on this Roku", Chr(8226) + " Requests sign-in"]
+    dialog.buttons = Confirm.buttons("Sign Out of Plex")
+    dialog.observeFieldScoped("buttonSelected", "onPlexSignOutButton")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onPlexSignOutButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    confirmed = Confirm.isConfirmed(dialog.buttonSelected)
+    dialog.close = true
+    if not confirmed then return
+    m.top.signOutPlex = true
+    ' Still up when the active server is Jellyfin: the row goes.
+    applyItems()
 end sub
 
 sub showSignOutDialog()
@@ -539,12 +597,33 @@ sub openHomeRowsEditor()
     ' Requests and the Dashboard are listed only while they exist (a Seerr
     ' account; an administrator); kept aside meanwhile and put back on save.
     view = RailItems.editorView(RailItems.withBuiltIns(cfg), railAvailable())
-    m.hrConfig = view.rows
+    ' SashimiTV, Lists, the Watchlist and list rows don't exist on Plex: kept
+    ' aside the same way, so a Plex session never drops them from the order.
+    m.hrCapsHidden = []
+    shown = []
+    before = []
+    for each c in view.rows
+        if capsShows(c)
+            shown.push(c)
+        else
+            prev = []
+            prev.Append(before)
+            m.hrCapsHidden.push({ entry: c, after: prev })
+        end if
+        if type(c) = "roAssociativeArray" and c.id <> invalid then before.push(c.id)
+    end for
+    m.hrConfig = shown
     m.hrHidden = view.hidden
     m.hrIndex = 0
     m.hrOpen = true
     renderHomeRows()
 end sub
+
+function capsShows(c as dynamic) as boolean
+    k = RailItems.kindOf(c)
+    if k = "list" then return Caps.showsDestination(m.kind, "list_")
+    return Caps.showsDestination(m.kind, k)
+end function
 
 function railAvailable() as object
     return { requests: Seerr.menuAvailable(m.global.seerrState), dashboard: m.global.isAdministrator = true }
@@ -702,7 +781,9 @@ sub saveHomeRows()
     hidden = []
     if m.hrHidden <> invalid then hidden = m.hrHidden
     before = SettingsSyncLocal.layoutConfig()
-    Registry.writeJson("settings", "homeRowOrder", RailItems.mergeHidden(m.hrConfig, hidden))
+    capsHidden = []
+    if m.hrCapsHidden <> invalid then capsHidden = m.hrCapsHidden
+    Registry.writeJson("settings", "homeRowOrder", RailItems.mergeHidden(RailItems.mergeHidden(m.hrConfig, capsHidden), hidden))
     ' WORK-106: a moved row or a Home toggle stamps homeRows, a move or a
     ' menu toggle stamps sideMenu; closing the editor with nothing changed,
     ' or with only what a migration added (both sides have it), stamps none.
@@ -809,9 +890,7 @@ sub renderServers()
     activeId = Servers.getActiveId()
     rows = []
     for each srv in m.svList
-        label = srv.userName + " " + Chr(8226) + " " + srv.url
-        if srv.id = activeId then label = label + "   (active)"
-        rows.push(label)
+        rows.push(ServerKind.switchLabel(srv, srv.id = activeId))
     end for
     rows.push("+ Add Server")
     for i = 0 to rows.count() - 1

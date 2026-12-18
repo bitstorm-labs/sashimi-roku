@@ -7,6 +7,11 @@
         <!-- The id of the first reachable server added (it becomes active). -->
         <field id="added" type="string" alwaysNotify="true" />
         <field id="cancelled" type="boolean" value="false" alwaysNotify="true" />
+        <!-- Set by MainScene to sign a saved server back in (its login
+             expired): only that server is refreshed. -->
+        <field id="reauthId" type="string" value="" />
+        <!-- Re-auth found the server no longer shared; the viewer chose Remove. -->
+        <field id="removeServer" type="string" alwaysNotify="true" />
     </interface>
     <children>
         <Rectangle width="1920" height="1080" color="#101420FF" />

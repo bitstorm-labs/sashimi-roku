@@ -18,4 +18,41 @@ namespace ServerKind
         return false
     end function
 
+    ' The switcher's kind label: Jellyfin, Plex, or Plex · shared.
+    function kindLabel(entry as dynamic) as string
+        if kindOf(entry) <> "plex" then return "Jellyfin"
+        if entry.owned = false then return "Plex " + Chr(183) + " shared"
+        return "Plex"
+    end function
+
+    ' A Plex entry's name is the server's; a Jellyfin one is known by its
+    ' address (its name is the address too, or absent on old entries).
+    function displayName(entry as dynamic) as string
+        if type(entry) <> "roAssociativeArray" then return ""
+        if kindOf(entry) = "plex" then return text(entry.name)
+        if text(entry.url) <> "" then return entry.url
+        return text(entry.name)
+    end function
+
+    ' "user • name — Kind", plus " (active)" on the active server.
+    function switchLabel(entry as dynamic, active as boolean) as string
+        line = text(entry.userName) + " " + Chr(8226) + " " + displayName(entry) + "   " + Chr(8212) + "   " + kindLabel(entry)
+        if active then line = line + " (active)"
+        return line
+    end function
+
+    ' The server half of HiddenStore's key. A Plex server's address changes
+    ' with the connection that answers and its item ids are small numbers
+    ' every server reuses, so it is keyed by its saved entry; Jellyfin keeps
+    ' its address (the key hides already saved on devices use).
+    function hiddenServerKey(kind as string, serverId as string, serverUrl as string) as string
+        if kind = "plex" then return "plex:" + serverId
+        return serverUrl
+    end function
+
+    function text(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v
+        return ""
+    end function
+
 end namespace

@@ -131,7 +131,7 @@ namespace PlexApi
     function tvResolve(request as object) as object
         machineId = ""
         if type(request.machineId) = "roString" or type(request.machineId) = "String" then machineId = request.machineId
-        for each uri in PlexTv.orderConnections(request.connections)
+        for each uri in PlexTv.preferFirst(PlexTv.orderConnections(request.connections), request.preferUri)
             base = uri
             if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
             r = PlexHttp.sendTo("GET", base + "/identity", "", PROBE_TIMEOUT_MS)
