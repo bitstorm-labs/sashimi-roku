@@ -191,6 +191,11 @@ namespace PlexMap
             UnplayedItemCount: unplayed
             IsFavorite: false
         }
+        ' Cards and episode lists draw progress from PlayedPercentage, which
+        ' Jellyfin sends and Plex does not (it has viewOffset and duration).
+        if isNum(md.viewOffset) and md.viewOffset > 0 and isNum(md.duration) and md.duration > 0
+            out.UserData.PlayedPercentage = (md.viewOffset * 100.0) / md.duration
+        end if
         if isNum(md.viewCount) then out.UserData.PlayCount = Int(md.viewCount)
         if isNum(md.lastViewedAt) and md.lastViewedAt > 0 then out.UserData.LastPlayedDate = isoFromEpoch(md.lastViewedAt)
         return out
