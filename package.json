@@ -1,6 +1,6 @@
 {
   "name": "sashimi-roku",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "description": "Sashimi - Jellyfin client for Roku",
   "scripts": {
     "build": "bsc",
