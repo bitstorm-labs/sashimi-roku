@@ -9,6 +9,13 @@
 ' "max-age=31536000, immutable"). An empty tag still builds a working,
 ' untagged url. The tag helpers and builders below that take an explicit
 ' server are pure, so tests/ImageUrlTests.brs can run them off-device.
+'
+' On a Plex server the same builders return Plex's photo transcoder urls
+' (plexAt). A Plex item (PlexMap.item, it carries PlexThumb) answers the tag
+' helpers with the image's own Plex path instead of a hash, so the builder
+' asks for exactly that file: a season drawn with its show's poster, an
+' episode with its show's art. Given only an id and a timestamp tag, the
+' builder asks for /library/metadata/<id>/<thumb|art|clearLogo>/<tag>.
 namespace ImageUrl
 
     ' The server artwork comes from. A screen showing a title from a saved
@@ -20,7 +27,21 @@ namespace ImageUrl
         return m.global.serverUrl
     end function
 
+    ' The active server is Plex, and this screen is not pinned to another
+    ' saved server (those are Jellyfin: Filmography and Wrapped never pin a
+    ' Plex one).
+    function usePlex() as boolean
+        if m.imageServerUrl <> invalid and m.imageServerUrl <> "" then return false
+        if m.global = invalid then return false
+        return m.global.serverKind = "plex"
+    end function
+
+    function activePlex(itemId as string, imageType as string, maxWidth as integer, tag as dynamic) as string
+        return plexImageAt(m.global.serverUrl, m.global.authToken, itemId, imageType, maxWidth, tag)
+    end function
+
     function primary(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Primary", maxWidth, tag)
         return primaryAt(base(), itemId, maxWidth, tag)
     end function
 
@@ -30,33 +51,117 @@ namespace ImageUrl
     end function
 
     function backdrop(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Backdrop", maxWidth, tag)
         return imageAt(base(), itemId, "Backdrop", maxWidth, tag)
     end function
 
     function art(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Art", maxWidth, tag)
         return imageAt(base(), itemId, "Art", maxWidth, tag)
     end function
 
     function thumb(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Thumb", maxWidth, tag)
         return imageAt(base(), itemId, "Thumb", maxWidth, tag)
     end function
 
     function banner(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Banner", maxWidth, tag)
         return imageAt(base(), itemId, "Banner", maxWidth, tag)
     end function
 
     function logo(itemId as string, maxWidth as integer, tag = "" as dynamic) as string
+        if usePlex() then return activePlex(itemId, "Logo", maxWidth, tag)
         return imageAt(base(), itemId, "Logo", maxWidth, tag)
     end function
 
     ' A logo sized by height (the player's OSD title art, whose box is a
     ' fixed height whatever the logo's width).
     function logoTall(itemId as string, maxHeight as integer, tag = "" as dynamic) as string
+        if usePlex() then return plexAt(m.global.serverUrl, m.global.authToken, plexPath(itemId, "Logo", tag), maxHeight * 8, maxHeight)
         return logoTallAt(base(), itemId, maxHeight, tag)
     end function
 
     function logoTallAt(serverUrl as string, itemId as string, maxHeight as integer, tag = "" as dynamic) as string
         return withTag(serverUrl + "/Items/" + itemId + "/Images/Logo?maxHeight=" + maxHeight.ToStr() + "&quality=90", tag)
+    end function
+
+    ' A cast member's photo: Plex hands a whole url (PlexThumb), Jellyfin a
+    ' person id and tag.
+    function person(p as dynamic, maxWidth as integer) as string
+        if type(p) <> "roAssociativeArray" then return ""
+        if isText(p.PlexThumb) and p.PlexThumb <> ""
+            if usePlex() then return plexAt(m.global.serverUrl, m.global.authToken, p.PlexThumb, maxWidth)
+            return ""
+        end if
+        if not isText(p.Id) or p.Id = "" or p.PrimaryImageTag = invalid then return ""
+        return primary(p.Id, maxWidth, p.PrimaryImageTag)
+    end function
+
+    ' ---- Plex (pure) ----
+
+    ' Plex's photo transcoder for one image path. The token rides in the
+    ' query: a Poster cannot send an X-Plex-Token header. The box is
+    ' maxWidth wide and, unless a height is given, four times as tall, so the
+    ' width decides the size as Jellyfin's maxWidth does (Plex fits the image
+    ' inside the box and never upscales by default; minSize=1 would make it
+    ' COVER the box instead, which overshoots for any aspect but the box's).
+    ' An absolute url (plex.tv's people photos) is public and returned as it
+    ' is, so the server's token never goes with it.
+    function plexAt(serverUrl as string, token as string, path as dynamic, maxWidth as integer, maxHeight = 0 as integer) as string
+        if not isText(path) or path = "" then return ""
+        if isAbsolute(path) then return path
+        if serverUrl = "" then return ""
+        b = serverUrl
+        if Right(b, 1) = "/" then b = Left(b, Len(b) - 1)
+        h = maxHeight
+        if h <= 0 then h = maxWidth * 4
+        return b + "/photo/:/transcode?width=" + maxWidth.ToStr() + "&height=" + h.ToStr() + "&url=" + path.EncodeUriComponent() + "&X-Plex-Token=" + token.EncodeUriComponent()
+    end function
+
+    function plexImageAt(serverUrl as string, token as string, itemId as string, imageType as string, maxWidth as integer, tag = "" as dynamic) as string
+        return plexAt(serverUrl, token, plexPath(itemId, imageType, tag), maxWidth)
+    end function
+
+    ' The Plex path of image imageType of item itemId. A tag that is itself a
+    ' path or url (a Plex item's tag helpers) is the answer; a timestamp tag
+    ' versions the path like Plex's own (".../thumb/1700000000").
+    function plexPath(itemId as string, imageType as string, tag = "" as dynamic) as string
+        if isText(tag) and (Left(tag, 1) = "/" or isAbsolute(tag)) then return tag
+        if itemId = "" then return ""
+        kinds = { Primary: "thumb", Thumb: "thumb", Backdrop: "art", Art: "art", Logo: "clearLogo", Banner: "banner" }
+        kind = kinds[imageType]
+        if kind = invalid then kind = "thumb"
+        path = "/library/metadata/" + itemId + "/" + kind
+        if isText(tag) and tag <> "" and allDigits(tag) then path = path + "/" + tag
+        return path
+    end function
+
+    function isAbsolute(s as string) as boolean
+        l = LCase(Left(s, 8))
+        return l = "https://" or Left(l, 7) = "http://"
+    end function
+
+    function allDigits(s as string) as boolean
+        for i = 1 to Len(s)
+            c = Asc(Mid(s, i, 1))
+            if c < 48 or c > 57 then return false
+        end for
+        return true
+    end function
+
+    ' Translated from Plex (PlexMap.item always sets PlexThumb).
+    function isPlexItem(item as dynamic) as boolean
+        return type(item) = "roAssociativeArray" and item.DoesExist("PlexThumb")
+    end function
+
+    ' A Plex item's path for a tag it has: the path when the item names one,
+    ' else the tag (a timestamp the builder versions an id-based path with).
+    function plexOr(item as object, field as string, tag as string) as string
+        if tag = "" then return ""
+        p = item[field]
+        if isText(p) and p <> "" then return p
+        return tag
     end function
 
     ' A TMDB image url (Watchlist titles the server doesn't have) at the size
@@ -93,8 +198,12 @@ namespace ImageUrl
         tags = item.ImageTags
         if type(tags) <> "roAssociativeArray" then return ""
         t = tags[imageType]
-        if isText(t) then return t
-        return ""
+        if not isText(t) then return ""
+        if isPlexItem(item)
+            fields = { Primary: "PlexThumb", Thumb: "PlexThumb", Backdrop: "PlexArt", Logo: "PlexLogo" }
+            if fields[imageType] <> invalid then return plexOr(item, fields[imageType], t)
+        end if
+        return t
     end function
 
     function primaryTag(item as dynamic) as string
@@ -104,27 +213,40 @@ namespace ImageUrl
     ' The item's own first backdrop (the one /Images/Backdrop serves).
     function backdropTag(item as dynamic) as string
         if type(item) <> "roAssociativeArray" then return ""
+        if isPlexItem(item) then return plexOr(item, "PlexArt", firstTag(item.BackdropImageTags))
         return firstTag(item.BackdropImageTags)
     end function
 
     ' The backdrop of ParentBackdropItemId (an episode's series, usually).
     function parentBackdropTag(item as dynamic) as string
         if type(item) <> "roAssociativeArray" then return ""
+        if isPlexItem(item)
+            ' PlexMap reads an episode's from grandparentArt, a season's from art.
+            field = "PlexArt"
+            if item.Type = "Episode" then field = "PlexGrandparentArt"
+            return plexOr(item, field, firstTag(item.ParentBackdropImageTags))
+        end if
         return firstTag(item.ParentBackdropImageTags)
     end function
 
     ' An episode's or season's series poster (for item.SeriesId).
     function seriesPrimaryTag(item as dynamic) as string
         if type(item) <> "roAssociativeArray" then return ""
-        if isText(item.SeriesPrimaryImageTag) then return item.SeriesPrimaryImageTag
-        return ""
+        if not isText(item.SeriesPrimaryImageTag) then return ""
+        if isPlexItem(item)
+            field = "PlexParentThumb"
+            if item.Type = "Episode" then field = "PlexGrandparentThumb"
+            return plexOr(item, field, item.SeriesPrimaryImageTag)
+        end if
+        return item.SeriesPrimaryImageTag
     end function
 
     ' The logo of ParentLogoItemId (an episode's series).
     function parentLogoTag(item as dynamic) as string
         if type(item) <> "roAssociativeArray" then return ""
-        if isText(item.ParentLogoImageTag) then return item.ParentLogoImageTag
-        return ""
+        if not isText(item.ParentLogoImageTag) then return ""
+        if isPlexItem(item) then return plexOr(item, "PlexLogo", item.ParentLogoImageTag)
+        return item.ParentLogoImageTag
     end function
 
     ' The tag for image imageType of item id, where id is the item itself or
@@ -137,7 +259,10 @@ namespace ImageUrl
             return tagOf(item, imageType)
         end if
         if imageType = "Backdrop" and isText(item.ParentBackdropItemId) and id = item.ParentBackdropItemId then return parentBackdropTag(item)
-        if imageType = "Thumb" and isText(item.ParentThumbItemId) and id = item.ParentThumbItemId and isText(item.ParentThumbImageTag) then return item.ParentThumbImageTag
+        if imageType = "Thumb" and isText(item.ParentThumbItemId) and id = item.ParentThumbItemId and isText(item.ParentThumbImageTag)
+            if isPlexItem(item) then return plexOr(item, "PlexParentThumb", item.ParentThumbImageTag)
+            return item.ParentThumbImageTag
+        end if
         if imageType = "Logo" and isText(item.ParentLogoItemId) and id = item.ParentLogoItemId then return parentLogoTag(item)
         if imageType = "Primary" and isText(item.SeriesId) and id = item.SeriesId then return seriesPrimaryTag(item)
         return ""
@@ -160,6 +285,8 @@ namespace ImageUrl
     ' laid over the picture.
     function channelLogo(channelId as string, key as dynamic, mono = false as boolean) as string
         if key = invalid or key = "" then return ""
+        ' Channels are a Jellyfin plugin; Plex has none.
+        if usePlex() then return ""
         url = base() + "/VirtualChannels/" + channelId + "/Logo?key=" + key
         if mono then url += "&style=mono"
         return url

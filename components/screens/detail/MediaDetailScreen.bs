@@ -1845,9 +1845,8 @@ sub buildCastRow(item as object)
                 desc = person.Type
             end if
             child.description = desc
-            if pid <> "" and person.PrimaryImageTag <> invalid
-                child.HDPosterUrl = ImageUrl.primary(pid, 200, person.PrimaryImageTag)
-            end if
+            ' Plex hands its own photo url (PlexThumb); Jellyfin an id + tag.
+            child.HDPosterUrl = ImageUrl.person(person, 200)
             if pid <> "" then child.personJson = FormatJSON(person)
         end if
     end for

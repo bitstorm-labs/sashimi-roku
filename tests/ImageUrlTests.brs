@@ -13,6 +13,9 @@ sub main()
     testParentTags(t)
     testTagFor(t)
     testTmdbSized(t)
+    testPlexImage(t)
+    testPlexPath(t)
+    testPlexTags(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -117,4 +120,102 @@ sub testTmdbSized(t as object)
     eq(t, "other hosts are kept", ImageUrl_tmdbSized("https://example.test/t/p/original/abc.jpg", "w1280"), "https://example.test/t/p/original/abc.jpg")
     eq(t, "empty", ImageUrl_tmdbSized("", "w1280"), "")
     eq(t, "invalid", ImageUrl_tmdbSized(invalid, "w1280"), "")
+end sub
+
+' Plex artwork goes through the server's photo transcoder: the image's path
+' (url-encoded) and the token ride in the query, because a Poster cannot send
+' an X-Plex-Token header. The box is wide-limited, like Jellyfin's maxWidth.
+sub testPlexImage(t as object)
+    base = "https://10-0-0-5.0123abcd.plex.direct:32400"
+    eq(t, "plex thumb", ImageUrl_plexAt(base, "TOKEN", "/library/metadata/42/thumb/1700000000", 440), base + "/photo/:/transcode?width=440&height=1760&url=%2Flibrary%2Fmetadata%2F42%2Fthumb%2F1700000000&X-Plex-Token=TOKEN")
+    eq(t, "trailing slash on the server", ImageUrl_plexAt(base + "/", "TOKEN", "/library/metadata/42/art", 1280), base + "/photo/:/transcode?width=1280&height=5120&url=%2Flibrary%2Fmetadata%2F42%2Fart&X-Plex-Token=TOKEN")
+    eq(t, "sized by height", ImageUrl_plexAt(base, "TOKEN", "/library/metadata/42/clearLogo/9", 1152, 144), base + "/photo/:/transcode?width=1152&height=144&url=%2Flibrary%2Fmetadata%2F42%2FclearLogo%2F9&X-Plex-Token=TOKEN")
+    eq(t, "no path, no url", ImageUrl_plexAt(base, "TOKEN", "", 440), "")
+    eq(t, "invalid path, no url", ImageUrl_plexAt(base, "TOKEN", invalid, 440), "")
+    ' plex.tv's own people photos are public urls: used as they are, so the
+    ' server token never travels with them.
+    eq(t, "absolute url kept", ImageUrl_plexAt(base, "TOKEN", "https://metadata-static.example.test/p/abc.jpg", 200), "https://metadata-static.example.test/p/abc.jpg")
+    eq(t, "no server, no url", ImageUrl_plexAt("", "TOKEN", "/library/metadata/42/thumb", 440), "")
+end sub
+
+' A builder handed an item id and a timestamp tag (or a whole Plex path from
+' a Plex item's tag helpers) finds the image's path.
+sub testPlexPath(t as object)
+    eq(t, "primary with timestamp", ImageUrl_plexPath("42", "Primary", "1700000000"), "/library/metadata/42/thumb/1700000000")
+    eq(t, "backdrop is art", ImageUrl_plexPath("42", "Backdrop", "17"), "/library/metadata/42/art/17")
+    eq(t, "logo is clearLogo", ImageUrl_plexPath("42", "Logo", ""), "/library/metadata/42/clearLogo")
+    eq(t, "thumb is thumb", ImageUrl_plexPath("42", "Thumb", "p"), "/library/metadata/42/thumb")
+    eq(t, "a path tag is the path", ImageUrl_plexPath("42", "Primary", "/library/metadata/7/thumb/1"), "/library/metadata/7/thumb/1")
+    eq(t, "a url tag is the url", ImageUrl_plexPath("42", "Primary", "https://x.test/a.jpg"), "https://x.test/a.jpg")
+    eq(t, "no id", ImageUrl_plexPath("", "Primary", "1"), "")
+    base = "http://s:32400"
+    eq(t, "built at", ImageUrl_plexImageAt(base, "TOKEN", "42", "Backdrop", 1280, "17"), base + "/photo/:/transcode?width=1280&height=5120&url=%2Flibrary%2Fmetadata%2F42%2Fart%2F17&X-Plex-Token=TOKEN")
+end sub
+
+' A Plex item (it carries PlexThumb) answers its tag helpers with the image's
+' own Plex path, so a season showing its show's poster, or an episode its
+' show's art, asks for exactly that file. "Has an image" stays the tag test.
+function plexEpisode() as object
+    return {
+        Id: "101"
+        Type: "Episode"
+        SeriesId: "100"
+        SeasonId: "99"
+        PlexThumb: "/library/metadata/101/thumb/11"
+        PlexArt: "/library/metadata/100/art/12"
+        PlexLogo: ""
+        PlexParentThumb: "/library/metadata/99/thumb/13"
+        PlexGrandparentThumb: "/library/metadata/100/thumb/14"
+        PlexGrandparentArt: "/library/metadata/100/art/12"
+        ImageTags: { Primary: "11" }
+        BackdropImageTags: []
+        ParentBackdropItemId: "100"
+        ParentBackdropImageTags: ["12"]
+        ParentThumbItemId: "99"
+        ParentThumbImageTag: "13"
+        SeriesPrimaryImageTag: "14"
+        ParentLogoItemId: "100"
+        ParentLogoImageTag: ""
+    }
+end function
+
+function plexSeason() as object
+    return {
+        Id: "99"
+        Type: "Season"
+        SeriesId: "100"
+        PlexThumb: "/library/metadata/100/thumb/14"
+        PlexArt: "/library/metadata/100/art/12"
+        PlexLogo: "/library/metadata/100/clearLogo/15"
+        PlexParentThumb: "/library/metadata/100/thumb/14"
+        PlexGrandparentThumb: ""
+        PlexGrandparentArt: ""
+        ImageTags: { Primary: "14" }
+        BackdropImageTags: []
+        ParentBackdropItemId: "100"
+        ParentBackdropImageTags: ["12"]
+        SeriesPrimaryImageTag: "14"
+        ParentLogoItemId: "100"
+        ParentLogoImageTag: "15"
+    }
+end function
+
+sub testPlexTags(t as object)
+    ep = plexEpisode()
+    eq(t, "plex own primary", ImageUrl_primaryTag(ep), "/library/metadata/101/thumb/11")
+    eq(t, "plex own backdrop (none)", ImageUrl_backdropTag(ep), "")
+    eq(t, "plex own logo (none)", ImageUrl_tagOf(ep, "Logo"), "")
+    eq(t, "plex series art of an episode", ImageUrl_parentBackdropTag(ep), "/library/metadata/100/art/12")
+    eq(t, "plex series poster of an episode", ImageUrl_seriesPrimaryTag(ep), "/library/metadata/100/thumb/14")
+    eq(t, "plex season poster of an episode", ImageUrl_tagFor(ep, "99", "Thumb"), "/library/metadata/99/thumb/13")
+    eq(t, "plex tagFor series backdrop", ImageUrl_tagFor(ep, "100", "Backdrop"), "/library/metadata/100/art/12")
+    se = plexSeason()
+    ' A season without its own poster is drawn with the show's.
+    eq(t, "plex season primary", ImageUrl_primaryTag(se), "/library/metadata/100/thumb/14")
+    eq(t, "plex series poster of a season", ImageUrl_seriesPrimaryTag(se), "/library/metadata/100/thumb/14")
+    eq(t, "plex series art of a season", ImageUrl_parentBackdropTag(se), "/library/metadata/100/art/12")
+    eq(t, "plex series logo of a season", ImageUrl_parentLogoTag(se), "/library/metadata/100/clearLogo/15")
+    eq(t, "plex tagFor logo", ImageUrl_tagFor(se, "100", "Logo"), "/library/metadata/100/clearLogo/15")
+    ' Jellyfin items keep their tags.
+    eq(t, "jellyfin untouched", ImageUrl_primaryTag(episode()), "epPrimaryTag")
 end sub
