@@ -25,6 +25,20 @@ namespace PlexApi
         if action = "getAncestors" then return plexDoGetAncestors(request)
         if action = "getCurrentUser" then return plexDoGetCurrentUser(request)
         if action = "validateSession" then return plexDoValidateSession()
+        if action = "getItem" then return plexDoGetItem(request)
+        if action = "getSeasons" then return plexDoGetSeasons(request)
+        if action = "getEpisodes" then return plexDoGetEpisodes(request)
+        if action = "getSiblingEpisodes" then return plexDoGetSiblingEpisodes(request)
+        if action = "seriesNextEpisode" then return plexDoSeriesNextEpisode(request)
+        if action = "getShuffleShowEpisode" then return plexDoGetShuffleShowEpisode(request)
+        if action = "search" then return plexDoSearch(request)
+        if action = "markPlayed" then return plexDoMarkWatched(request, "markPlayed", "/:/scrobble")
+        if action = "markUnplayed" then return plexDoMarkWatched(request, "markUnplayed", "/:/unscrobble")
+        if action = "removeFromContinueWatching" then return plexDoRemoveFromContinueWatching(request)
+        if action = "getLocalTrailers" then return plexDoGetLocalTrailers(request)
+        if action = "getThemeMedia" then return plexDoGetThemeMedia(request)
+        ' markFavorite, removeFavorite and getPersonFilmography have no Plex
+        ' twin (Caps hides their entry points): the unsupported answer below.
         return unsupported(action)
     end function
 
@@ -261,6 +275,214 @@ namespace PlexApi
         end if
         return { success: true, action: "getAncestors", items: out, itemId: itemId }
     end function
+
+    ' ---- detail ----
+
+    ' The first Metadata entry of /library/metadata/{id}, or invalid.
+    function metadataOf(id as string, query as dynamic, meta = invalid as dynamic) as dynamic
+        c = PlexHttp.getJson("/library/metadata/" + id, query, meta)
+        if c = invalid then return invalid
+        for each md in PlexMap.list(c.Metadata)
+            if type(md) = "roAssociativeArray" then return md
+        end for
+        return invalid
+    end function
+
+    function itemsAt(path as string, query as dynamic) as dynamic
+        c = PlexHttp.getJson(path, query)
+        if c = invalid then return invalid
+        return PlexMap.items(c).Items
+    end function
+
+    ' The item with its Extras read for trailers: LocalTrailerCount is what
+    ' the detail screen's Trailer button and the hero trailer look at.
+    function plexDoGetItem(request as object) as object
+        ctx = opt(request, "context", "")
+        md = metadataOf(PlexMap.txt(request.itemId), { includeMarkers: "1", includeExtras: "1" })
+        if md = invalid then return { success: false, action: "getItem", error: "Could not load item.", context: ctx }
+        it = PlexMap.item(md)
+        it.LocalTrailerCount = PlexMap.trailers(md.Extras).Items.Count()
+        return { success: true, action: "getItem", item: it, context: ctx }
+    end function
+
+    function plexDoGetSeasons(request as object) as object
+        seriesId = request.seriesId
+        found = itemsAt("/library/metadata/" + PlexMap.txt(seriesId) + "/children", invalid)
+        if found = invalid then found = []
+        return { success: true, action: "getSeasons", items: found, seriesId: seriesId, context: request.context }
+    end function
+
+    ' One season's episodes, or the whole show's (allLeaves, in air order).
+    function plexDoGetEpisodes(request as object) as object
+        seriesId = request.seriesId
+        seasonId = opt(request, "seasonId", "")
+        path = "/library/metadata/" + PlexMap.txt(seriesId) + "/allLeaves"
+        if seasonId <> "" then path = "/library/metadata/" + seasonId + "/children"
+        found = itemsAt(path, invalid)
+        if found = invalid then found = []
+        return { success: true, action: "getEpisodes", items: found, seriesId: seriesId, seasonId: seasonId, context: request.context }
+    end function
+
+    ' The episodes from startItemId on: its season, then the season after it
+    ' (the Up Next screen rolls a finale over into the next season). Without
+    ' a series, the season in parentId. Failure is success:false so the
+    ' player retries instead of concluding there is no next episode.
+    function plexDoGetSiblingEpisodes(request as object) as object
+        failed = { success: false, action: "getSiblingEpisodes", items: [] }
+        seriesId = PlexMap.txt(opt(request, "seriesId", ""))
+        startId = PlexMap.txt(opt(request, "startItemId", ""))
+        if seriesId = ""
+            found = itemsAt("/library/metadata/" + PlexMap.txt(opt(request, "parentId", "")) + "/children", invalid)
+            if found = invalid then return failed
+            return { success: true, action: "getSiblingEpisodes", items: found }
+        end if
+        seasonId = ""
+        if startId <> ""
+            cur = metadataOf(startId, invalid)
+            if cur = invalid then return failed
+            seasonId = PlexMap.txt(cur.parentRatingKey)
+        end if
+        out = []
+        if seasonId = ""
+            all = itemsAt("/library/metadata/" + seriesId + "/allLeaves", invalid)
+            if all = invalid then return failed
+            out = all
+        else
+            here = itemsAt("/library/metadata/" + seasonId + "/children", invalid)
+            if here = invalid then return failed
+            out.Append(here)
+            seasons = itemsAt("/library/metadata/" + seriesId + "/children", invalid)
+            if seasons = invalid then return failed
+            following = invalid
+            for i = 0 to seasons.Count() - 2
+                if seasons[i].Id = seasonId then following = seasons[i + 1].Id
+            end for
+            if following <> invalid
+                more = itemsAt("/library/metadata/" + following + "/children", invalid)
+                if more = invalid then return failed
+                out.Append(more)
+            end if
+        end if
+        if startId <> ""
+            for i = 0 to out.Count() - 1
+                if out[i].Id = startId
+                    tail = []
+                    for j = i to out.Count() - 1
+                        tail.Push(out[j])
+                    end for
+                    out = tail
+                    exit for
+                end if
+            end for
+        end if
+        while out.Count() > 40
+            out.Pop()
+        end while
+        return { success: true, action: "getSiblingEpisodes", items: out }
+    end function
+
+    ' The episode a series' Play button starts, or invalid.
+    function seriesNext(seriesId as string) as dynamic
+        deck = invalid
+        for each it in itemsAt("/library/onDeck", sizeQuery(50)) ?? []
+            if it.SeriesId = seriesId then
+                deck = it
+                exit for
+            end if
+        end for
+        base = "/library/metadata/" + seriesId + "/allLeaves"
+        unwatched = itemsAt(base, { unwatched: "1" }) ?? []
+        all = []
+        if deck = invalid and unwatched.Count() = 0 then all = itemsAt(base, invalid) ?? []
+        return PlexMap.nextEpisode(deck, unwatched, all)
+    end function
+
+    function plexDoSeriesNextEpisode(request as object) as object
+        out = []
+        ep = seriesNext(PlexMap.txt(request.seriesId))
+        if ep <> invalid then out.Push(ep)
+        return { success: true, action: "seriesNextEpisode", items: out, seriesId: request.seriesId }
+    end function
+
+    ' "Random Show, Next Episode": a random series of the library, then the
+    ' episode its Play button starts.
+    function plexDoGetShuffleShowEpisode(request as object) as object
+        ctx = opt(request, "context", "")
+        query = sizeQuery(1)
+        query.type = "2"
+        query.sort = "random"
+        shows = itemsAt("/library/sections/" + PlexMap.txt(request.parentId) + "/all", query)
+        if shows = invalid then return { success: false, action: "getShuffleShowEpisode", items: [], context: ctx }
+        out = []
+        if shows.Count() > 0
+            ep = seriesNext(shows[0].Id)
+            if ep <> invalid then out.Push(ep)
+        end if
+        return { success: true, action: "getShuffleShowEpisode", items: out, context: ctx }
+    end function
+
+    ' ---- search ----
+
+    function plexDoSearch(request as object) as object
+        query = request.query
+        limit = opt(request, "limit", 50)
+        c = PlexHttp.getJson("/hubs/search", { query: PlexMap.txt(query), limit: Int(limit).ToStr() })
+        if c = invalid
+            return { success: false, action: "search", items: [], query: query, error: "Couldn't search right now. Check your connection and try again." }
+        end if
+        found = PlexMap.searchResults(c).Items
+        while found.Count() > limit
+            found.Pop()
+        end while
+        return { success: true, action: "search", items: found, query: query }
+    end function
+
+    ' ---- watch state ----
+
+    function plexDoMarkWatched(request as object, action as string, path as string) as object
+        itemId = request.itemId
+        r = PlexHttp.send("GET", path, { key: PlexMap.txt(itemId), identifier: "com.plexapp.plugins.library" })
+        return { success: r.ok, action: action, itemId: itemId, context: request.context }
+    end function
+
+    ' Plex's own removal both clears the resume point and drops the card
+    ' from its Continue Watching hub, so it also stands for the server-side
+    ' hide the Jellyfin plugin does (hiddenOnServer).
+    function plexDoRemoveFromContinueWatching(request as object) as object
+        plan = request.plan
+        response = { action: "removeFromContinueWatching", plan: plan, success: false, hiddenOnServer: false }
+        if plan = invalid or plan.itemId = invalid or plan.itemId = "" then return response
+        r = PlexHttp.send("PUT", "/actions/removeFromContinueWatching", { ratingKey: PlexMap.txt(plan.itemId) })
+        response.success = r.ok
+        response.hiddenOnServer = r.ok and plan.hide = true
+        return response
+    end function
+
+    ' ---- trailers and theme ----
+
+    function plexDoGetLocalTrailers(request as object) as object
+        itemId = request.itemId
+        c = PlexHttp.getJson("/library/metadata/" + PlexMap.txt(itemId) + "/extras", invalid)
+        if c = invalid then return { success: false, action: "getLocalTrailers", items: [], itemId: itemId }
+        return { success: true, action: "getLocalTrailers", items: PlexMap.trailers(c).Items, itemId: itemId }
+    end function
+
+    ' The theme's stream url with the token in the query (an Audio node
+    ' cannot add headers). Never printed. A show with no theme is the normal
+    ' case: success with an empty url, `resolved` saying the server answered.
+    function plexDoGetThemeMedia(request as object) as object
+        itemId = request.itemId
+        meta = {}
+        md = metadataOf(PlexMap.txt(itemId), invalid, meta)
+        streamUrl = ""
+        if md <> invalid and PlexMap.txt(md.theme) <> ""
+            streamUrl = PlexHttp.url(PlexMap.txt(md.theme), { "X-Plex-Token": PlexHttp.token() })
+        end if
+        code = 0
+        if meta.statusCode <> invalid then code = meta.statusCode
+        return { success: true, action: "getThemeMedia", itemId: itemId, streamUrl: streamUrl, resolved: (code >= 200 and code < 300) }
+    end function
+
 
     ' ---- session ----
 

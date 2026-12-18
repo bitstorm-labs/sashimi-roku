@@ -17,6 +17,10 @@ sub main()
     testItemsTotal(t)
     testItemsQuery(t)
     testRegularFirst(t)
+    testSearchHubs(t)
+    testTrailers(t)
+    testNextEpisode(t)
+    testTheme(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -337,4 +341,54 @@ sub testRegularFirst(t as object)
     eq(t, "only specials", PlexMap_regularFirst([eps[0]], 0, 1)[0].Id, "s1")
     eq(t, "no index = regular", PlexMap_regularFirst([{ Id: "x" }, eps[0]], 0, 1)[0].Id, "x")
     eq(t, "invalid", PlexMap_regularFirst(invalid, 0, 1).Count(), 0)
+end sub
+
+sub testSearchHubs(t as object)
+    hubs = { Hub: [
+        { type: "show", Metadata: [{ ratingKey: "1", type: "show", title: "S" }] }
+        { type: "movie", Metadata: [{ ratingKey: "2", type: "movie", title: "M1" }, { ratingKey: "3", type: "movie", title: "M2" }] }
+        { type: "episode", Metadata: [{ ratingKey: "4", type: "episode", title: "E" }] }
+        { type: "actor", Directory: [{ tag: "Someone" }] }
+        { type: "artist", size: 0 }
+        { type: "collection", Metadata: [{ ratingKey: "9", type: "collection" }] }
+    ] }
+    r = PlexMap_searchResults(hubs)
+    eq(t, "merged count", r.Items.Count(), 4)
+    eq(t, "total", r.TotalRecordCount, 4)
+    eq(t, "hub order", r.Items[0].Type + r.Items[1].Type + r.Items[3].Type, "SeriesMovieEpisode")
+    eq(t, "ids", r.Items[2].Id, "3")
+    eq(t, "other hubs dropped", PlexMap_searchResults({ Hub: [{ type: "actor" }] }).Items.Count(), 0)
+    eq(t, "invalid", PlexMap_searchResults(invalid).Items.Count(), 0)
+end sub
+
+sub testTrailers(t as object)
+    ex = { size: 3, Metadata: [
+        { ratingKey: "10", type: "clip", subtype: "trailer", title: "Trailer", duration: 60000, Media: [{ container: "mp4", Part: [{ id: 5, key: "/library/parts/5/file.mp4" }] }] }
+        { ratingKey: "11", type: "clip", subtype: "featurette", title: "Behind" }
+        { ratingKey: "12", type: "clip", subtype: "trailer", title: "Trailer 2" }
+    ] }
+    r = PlexMap_trailers(ex)
+    eq(t, "trailers only", r.Items.Count(), 2)
+    eq(t, "first id", r.Items[0].Id, "10")
+    eq(t, "playable shape", r.Items[0].MediaSources[0].PlexPartKey, "/library/parts/5/file.mp4")
+    eq(t, "none", PlexMap_trailers({ Metadata: [{ ratingKey: "1", subtype: "featurette" }] }).Items.Count(), 0)
+    eq(t, "invalid", PlexMap_trailers(invalid).Items.Count(), 0)
+end sub
+
+sub testNextEpisode(t as object)
+    sp = { Id: "sp", ParentIndexNumber: 0 }
+    a1 = { Id: "a1", ParentIndexNumber: 1 }
+    a2 = { Id: "a2", ParentIndexNumber: 1 }
+    eq(t, "on deck wins", PlexMap_nextEpisode(a2, [a1], [a1, a2]).Id, "a2")
+    eq(t, "special on deck yields to unwatched", PlexMap_nextEpisode(sp, [sp, a1], [sp, a1]).Id, "a1")
+    eq(t, "special on deck when all regular watched", PlexMap_nextEpisode(sp, [sp], [sp, a1]).Id, "sp")
+    eq(t, "start over", PlexMap_nextEpisode(invalid, [], [sp, a1, a2]).Id, "a1")
+    eq(t, "specials only", PlexMap_nextEpisode(invalid, [], [sp]).Id, "sp")
+    eq(t, "nothing", PlexMap_nextEpisode(invalid, [], []), invalid)
+end sub
+
+sub testTheme(t as object)
+    s = PlexMap_item({ ratingKey: "5", type: "show", theme: "/library/metadata/5/theme/1700000000" })
+    eq(t, "theme path", s.PlexTheme, "/library/metadata/5/theme/1700000000")
+    eq(t, "no theme", PlexMap_item({ ratingKey: "6", type: "show" }).PlexTheme, "")
 end sub

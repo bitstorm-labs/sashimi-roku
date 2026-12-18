@@ -111,6 +111,7 @@ namespace PlexMap
             Studios: []
             Chapters: []
             PlexKey: txt(md.key)
+            PlexTheme: txt(md.theme)
             PlexThumb: txt(md.thumb)
             PlexArt: txt(md.art)
             PlexParentThumb: txt(md.parentThumb)
@@ -439,6 +440,50 @@ namespace PlexMap
             out.Push(regular[i])
         end for
         return out
+    end function
+
+    ' ---- search, trailers, next episode ----
+
+    ' /hubs/search answers one hub per kind; the movie, show and episode
+    ' hubs merged in the order Plex lists them, the rest (actors, tags...)
+    ' dropped. { Items, TotalRecordCount } like items().
+    function searchResults(hubs as dynamic) as object
+        out = []
+        for each hub in list(aa(hubs).Hub)
+            if type(hub) <> "roAssociativeArray" then continue for
+            t = txt(hub.type)
+            if t = "movie" or t = "show" or t = "episode" then out.Append(items(hub).Items)
+        end for
+        return { Items: out, TotalRecordCount: out.Count() }
+    end function
+
+    ' The trailers among an item's Extras (a MediaContainer-shaped
+    ' { Metadata }): subtype "trailer" only, not featurettes or clips.
+    function trailers(extras as dynamic) as object
+        out = []
+        for each md in list(aa(extras).Metadata)
+            if type(md) = "roAssociativeArray" and txt(md.subtype) = "trailer" then out.Push(item(md))
+        end for
+        return { Items: out, TotalRecordCount: out.Count() }
+    end function
+
+    function isSpecial(ep as dynamic) as boolean
+        return type(ep) = "roAssociativeArray" and isNum(ep.ParentIndexNumber) and ep.ParentIndexNumber = 0
+    end function
+
+    ' The episode a series' Play button starts (the Jellyfin handler's
+    ' order): On Deck unless it is a special, else the first unwatched
+    ' regular episode, else an On Deck special, else the first regular
+    ' episode (all watched: start over), else anything. onDeck is the show's
+    ' On Deck episode or invalid; unwatched and all are in air order.
+    function nextEpisode(onDeck as dynamic, unwatched as dynamic, all as dynamic) as dynamic
+        if onDeck <> invalid and not isSpecial(onDeck) then return onDeck
+        u = regularFirst(unwatched, 0, 1)
+        if u.Count() > 0 and not isSpecial(u[0]) then return u[0]
+        if onDeck <> invalid then return onDeck
+        a = regularFirst(all, 0, 1)
+        if a.Count() > 0 then return a[0]
+        return invalid
     end function
 
 end namespace
