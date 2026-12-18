@@ -1,6 +1,7 @@
 import "pkg:/source/utils/PlexHttp.bs"
 import "pkg:/source/utils/PlexMap.bs"
 import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/PlexPlayback.bs"
 
 ' The JellyfinApi task's answers when the active server is Plex: each handler
 ' returns the same response AA its Jellyfin twin sets, so screens do not
@@ -37,8 +38,15 @@ namespace PlexApi
         if action = "removeFromContinueWatching" then return plexDoRemoveFromContinueWatching(request)
         if action = "getLocalTrailers" then return plexDoGetLocalTrailers(request)
         if action = "getThemeMedia" then return plexDoGetThemeMedia(request)
+        if action = "getPlaybackInfo" then return plexDoGetPlaybackInfo(request)
+        if action = "getPlaybackStream" then return plexDoGetPlaybackStream(request)
+        if action = "stopEncoding" then return plexDoStopEncoding(request)
+        if action = "getIntroSegments" then return plexDoGetIntroSegments(request)
+        if action = "reportStart" or action = "reportProgress" or action = "reportStopped" then return plexDoReport(request)
         ' markFavorite, removeFavorite and getPersonFilmography have no Plex
         ' twin (Caps hides their entry points): the unsupported answer below.
+        ' So has measureBandwidth (Jellyfin's BitrateTest route): Auto then
+        ' starts from its local/remote default.
         return unsupported(action)
     end function
 
@@ -483,6 +491,142 @@ namespace PlexApi
         return { success: true, action: "getThemeMedia", itemId: itemId, streamUrl: streamUrl, resolved: (code >= 200 and code < 300) }
     end function
 
+
+    ' ---- playback ----
+
+    ' The detail screen's codec/resolution badges: the first media source.
+    function plexDoGetPlaybackInfo(request as object) as object
+        itemId = request.itemId
+        md = metadataOf(PlexMap.txt(itemId), invalid)
+        sources = PlexMap.mediaSources(md)
+        if sources.Count() = 0 then return { success: false, action: "getPlaybackInfo", itemId: itemId }
+        return { success: true, action: "getPlaybackInfo", mediaSource: sources[0], itemId: itemId }
+    end function
+
+    ' Same request and answer as doGetPlaybackStream. The item is read for
+    ' its tracks (the decision lists only the chosen ones); track picks go to
+    ' the part first (Plex plays the part's selected streams); then Plex
+    ' decides direct play vs HLS for this cap and profile. A refusal comes
+    ' back as success:false with Plex's words in `error`.
+    function plexDoGetPlaybackStream(request as object) as object
+        itemId = PlexMap.txt(request.itemId)
+        failed = { success: false, action: "getPlaybackStream", itemId: request.itemId }
+        meta = {}
+        md = metadataOf(itemId, invalid, meta)
+        if md = invalid
+            code = 0
+            if meta.statusCode <> invalid then code = meta.statusCode
+            failed.error = PlexPlayback.errorText(code, invalid)
+            return failed
+        end if
+        sources = PlexMap.mediaSources(md)
+        if sources.Count() = 0 then return failed
+        partId = sources[0].Id
+
+        if request.subtitleStreamIndex <> invalid or request.audioStreamIndex <> invalid
+            pick = {}
+            if request.audioStreamIndex <> invalid and request.audioStreamIndex >= 0 then pick.audioStreamID = PlexMap.txt(Int(request.audioStreamIndex))
+            if request.subtitleStreamIndex <> invalid
+                sid = 0
+                if request.subtitleStreamIndex > 0 then sid = Int(request.subtitleStreamIndex)
+                pick.subtitleStreamID = sid.ToStr()
+            end if
+            if pick.Count() > 0 then PlexHttp.send("PUT", "/library/parts/" + partId, pick)
+        end if
+
+        ' The cap: an explicit pick wins, else Auto from where the server is
+        ' (no BitrateTest on Plex), held to what this link has sustained.
+        wired = Throughput.isWired()
+        capBps = StreamQuality.linkCapBps(autoBitrateCapBps(), wired, Throughput.sustainedBps(PlexHttp.baseUrl(), wired))
+        maxWidth = StreamQuality.autoMaxWidth(capBps)
+        if request.maxBitrate <> invalid and request.maxBitrate > 0
+            capBps = request.maxBitrate
+            maxWidth = 0
+            if request.maxWidth <> invalid then maxWidth = request.maxWidth
+        end if
+        if maxWidth <= 0 then maxWidth = displayMaxWidth()
+
+        sessionId = CreateObject("roDeviceInfo").GetRandomUUID()
+        o = {
+            key: itemId
+            sessionId: sessionId
+            partId: partId
+            mediaIndex: 0
+            maxBitrateKbps: Int(capBps / 1000)
+            maxWidth: maxWidth
+            maxHeight: Int(maxWidth * 9 / 16)
+            ' The hero trailer re-encodes so a copied source cannot carry its
+            ' own bitrate past the cap.
+            forceTranscode: request.forceTranscode = true or request.allowVideoStreamCopy = false
+            forceDirectPlay: request.forceDirectPlay = true
+            offsetMs: 0
+            clientId: SeerrStore.plexClientId()
+        }
+        if request.subtitleStreamIndex <> invalid then o.subtitleStreamId = request.subtitleStreamIndex
+        if request.audioStreamIndex <> invalid then o.audioStreamId = request.audioStreamIndex
+
+        r = PlexHttp.send("GET", "/video/:/transcode/universal/decision", PlexPlayback.decisionQuery(o))
+        if not r.ok or PlexPlayback.refused(r.data)
+            failed.error = PlexPlayback.errorText(r.code, r.data)
+            return failed
+        end if
+
+        out = PlexPlayback.streamResult(r.data, md, PlexHttp.baseUrl(), PlexHttp.token(), o)
+        out.success = true
+        out.action = "getPlaybackStream"
+        out.itemId = request.itemId
+        out.isWired = wired
+        ' Timeline reports carry the duration; the player does not send it.
+        if m.plexDurations = invalid then m.plexDurations = {}
+        m.plexDurations[itemId] = PlexMap.numOf(md.duration)
+        return out
+    end function
+
+    ' The widest picture this Roku's display mode shows.
+    function displayMaxWidth() as integer
+        mode = CreateObject("roDeviceInfo").GetVideoMode()
+        if Left(mode, 4) = "2160" then return 3840
+        if Left(mode, 3) = "720" then return 1280
+        return 1920
+    end function
+
+    ' End the transcode a restart replaces; the Plex twin of
+    ' /Videos/ActiveEncodings.
+    function plexDoStopEncoding(request as object) as object
+        sessionId = PlexMap.txt(request.playSessionId)
+        if sessionId <> "" then PlexHttp.send("GET", "/video/:/transcode/universal/stop", { session: sessionId })
+        return { success: true, action: "stopEncoding" }
+    end function
+
+    function plexDoGetIntroSegments(request as object) as object
+        md = metadataOf(PlexMap.txt(request.itemId), { includeMarkers: "1" })
+        segments = []
+        if md <> invalid then segments = PlexPlayback.wholeSeconds(PlexMap.segments(md))
+        return { success: true, action: "getIntroSegments", segments: segments, itemId: request.itemId }
+    end function
+
+    ' reportStart / reportProgress / reportStopped as /:/timeline. Plex
+    ' keeps the resume point and marks the item watched near its end from
+    ' these. The player counts on a stop report ending the transcode (it
+    ' does on Jellyfin), so the stop also ends it here.
+    function plexDoReport(request as object) as object
+        action = request.action
+        itemId = PlexMap.txt(request.itemId)
+        durationMs = invalid
+        if m.plexDurations <> invalid then durationMs = m.plexDurations[itemId]
+        q = PlexPlayback.timelineQuery({
+            itemId: itemId
+            state: PlexPlayback.timelineState(action, request.isPaused = true)
+            positionTicks: request.positionTicks
+            durationMs: durationMs
+            sessionId: request.playSessionId
+        })
+        r = PlexHttp.send("GET", "/:/timeline", q)
+        if action = "reportStopped" and PlexMap.txt(request.playSessionId) <> ""
+            PlexHttp.send("GET", "/video/:/transcode/universal/stop", { session: PlexMap.txt(request.playSessionId) })
+        end if
+        return { success: r.ok, action: action }
+    end function
 
     ' ---- session ----
 

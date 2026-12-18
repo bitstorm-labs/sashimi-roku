@@ -60,6 +60,7 @@ sub testBuilders(t as object)
     eq(t, "empty tag is a plain url", ImageUrl_primaryAt("http://s", "ep1", 480, ""), "http://s/Items/ep1/Images/Primary?maxWidth=480&quality=90")
     eq(t, "backdrop type and tag", ImageUrl_imageAt("http://s", "show", "Backdrop", 1280, "bd"), "http://s/Items/show/Images/Backdrop?maxWidth=1280&quality=90&tag=bd")
     eq(t, "logo type", ImageUrl_imageAt("http://s", "show", "Logo", 1240, "lg"), "http://s/Items/show/Images/Logo?maxWidth=1240&quality=90&tag=lg")
+    eq(t, "logo by height", ImageUrl_logoTallAt("http://s", "show", 144, "lg"), "http://s/Items/show/Images/Logo?maxHeight=144&quality=90&tag=lg")
     ' A new tag is a new url: the whole point.
     eq(t, "a replaced image gets a new url", ImageUrl_primaryAt("http://s", "ep1", 1280, "old") <> ImageUrl_primaryAt("http://s", "ep1", 1280, "new"), true)
 end sub

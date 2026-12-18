@@ -690,7 +690,8 @@ end sub
 sub onBandwidthMeasured()
     if m.bwTask = invalid then return
     r = m.bwTask.response
-    if r <> invalid and r.action = "measureBandwidth" and r.bitrate > 0
+    ' A Plex server answers unsupported, with no bitrate.
+    if r <> invalid and r.action = "measureBandwidth" and r.bitrate <> invalid and r.bitrate > 0
         m.global.measuredBitrate = r.bitrate
         m.global.probedBitrate = r.bitrate
         #if DEBUG

@@ -1,0 +1,303 @@
+' Off-device tests for source/utils/PlexPlayback.bs: the decision/start.m3u8
+' query, the stream answer the player reads (same shape as the Jellyfin
+' handler's), Plex's refusal text and the timeline query. Fixtures are small
+' synthetic shapes of real Plex answers (ids, paths and the token are made up).
+
+sub main()
+    t = { passed: 0, failed: 0 }
+
+    testDecisionQuery(t)
+    testStreamDirectPlay(t)
+    testStreamTranscode(t)
+    testTracks(t)
+    testPaywallMessage(t)
+    testTimeline(t)
+    testSegmentsWhole(t)
+    testProfileExtra(t)
+
+    print "passed: "; t.passed; " failed: "; t.failed
+    if t.failed = 0 then print "ALL PASSED"
+end sub
+
+sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
+    same = false
+    if type(actual) = type(expected)
+        same = (actual = expected)
+    else if (type(actual) = "roLongInteger" or type(actual) = "LongInteger") and (type(expected) = "roLongInteger" or type(expected) = "LongInteger")
+        same = (actual = expected)
+    end if
+    if same
+        t.passed = t.passed + 1
+    else
+        t.failed = t.failed + 1
+        print "FAIL "; name; ": expected "; expected; " got "; actual
+    end if
+end sub
+
+function opts() as object
+    return {
+        key: "501"
+        sessionId: "sess-1"
+        partId: "901"
+        mediaIndex: 0
+        maxBitrateKbps: 8000
+        maxWidth: 1920
+        maxHeight: 1080
+        forceTranscode: false
+        forceDirectPlay: false
+        offsetMs: 0
+    }
+end function
+
+' /library/metadata/501 with one mkv part: hevc video, two audio tracks (the
+' second selected on the server), two subtitles (one forced).
+function movie() as object
+    return {
+        ratingKey: "501"
+        type: "movie"
+        duration: 6000000
+        Media: [{
+            id: 801
+            container: "mkv"
+            bitrate: 9000
+            duration: 6000000
+            aspectRatio: 2.35
+            Part: [{
+                id: 901
+                key: "/library/parts/901/1700000000/file.mkv"
+                size: 123456789
+                Stream: [
+                    { id: 1001, streamType: 1, codec: "hevc", width: 1920, height: 800, displayTitle: "1080p (HEVC Main)" }
+                    { id: 1002, streamType: 2, codec: "eac3", channels: 6, languageCode: "eng", displayTitle: "English (EAC3 5.1)", default: true }
+                    { id: 1003, streamType: 2, codec: "aac", channels: 2, languageCode: "fra", displayTitle: "Francais (AAC Stereo)", selected: true }
+                    { id: 1004, streamType: 3, codec: "srt", languageCode: "eng", displayTitle: "English (SRT)", key: "/library/streams/1004" }
+                    { id: 1005, streamType: 3, codec: "pgs", languageCode: "eng", displayTitle: "English Forced (PGS)", forced: true }
+                ]
+            }]
+        }]
+    }
+end function
+
+function directDecision() as object
+    return { MediaContainer: {
+        directPlayDecisionCode: 1000
+        directPlayDecisionText: "Direct play OK."
+        generalDecisionCode: 1000
+        generalDecisionText: "Direct play OK."
+        transcodeDecisionCode: 1001
+        Metadata: [{ Media: [{ bitrate: 9000, Part: [{ id: 901, decision: "directplay", Stream: [{ id: 1001, streamType: 1, decision: "directplay" }] }] }] }]
+    } }
+end function
+
+function transcodeDecision(videoDecision as string) as object
+    return { MediaContainer: {
+        directPlayDecisionCode: 3000
+        directPlayDecisionText: "App cannot direct play this item."
+        generalDecisionCode: 1001
+        generalDecisionText: "Direct play not available; Conversion OK."
+        transcodeDecisionCode: 1001
+        Metadata: [{ Media: [{ bitrate: 4200, protocol: "hls", container: "mpegts", Part: [{ id: 901, decision: "transcode", Stream: [
+            { id: 1001, streamType: 1, decision: videoDecision }
+            { id: 1003, streamType: 2, decision: "transcode" }
+        ] }] }] }]
+    } }
+end function
+
+sub testDecisionQuery(t as object)
+    q = PlexPlayback_decisionQuery(opts())
+    eq(t, "path", q.path, "/library/metadata/501")
+    eq(t, "protocol", q.protocol, "hls")
+    eq(t, "directPlay on", q.directPlay, "1")
+    eq(t, "directStream on", q.directStream, "1")
+    eq(t, "burn", q.subtitles, "burn")
+    eq(t, "cap", q.maxVideoBitrate, "8000")
+    eq(t, "resolution", q.videoResolution, "1920x1080")
+    eq(t, "session", q.session, "sess-1")
+    eq(t, "session identifier", q["X-Plex-Session-Identifier"], "sess-1")
+    eq(t, "fastSeek", q.fastSeek, "1")
+    eq(t, "copyts", q.copyts, "1")
+    eq(t, "mediaIndex", q.mediaIndex, "0")
+    eq(t, "partIndex", q.partIndex, "0")
+    eq(t, "offset", q.offset, "0")
+    eq(t, "profile extra", q["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra())
+    eq(t, "no sub id unless chosen", q.subtitleStreamID, invalid)
+
+    o = opts()
+    o.forceTranscode = true
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "forceTranscode directPlay", q.directPlay, "0")
+    eq(t, "forceTranscode directStream", q.directStream, "0")
+
+    ' A burned subtitle needs the video re-encoded.
+    o = opts()
+    o.subtitleStreamId = 1004
+    o.audioStreamId = 1003
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "sub directPlay", q.directPlay, "0")
+    eq(t, "sub directStream", q.directStream, "0")
+    eq(t, "sub id", q.subtitleStreamID, "1004")
+    eq(t, "audio id", q.audioStreamID, "1003")
+
+    ' Subtitles off (-1 from the player) is not a burn.
+    o = opts()
+    o.subtitleStreamId = -1
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "sub off directPlay", q.directPlay, "1")
+    eq(t, "sub off id", q.subtitleStreamID, "0")
+
+    ' Force Direct Play keeps direct play on even when a retry asked for HLS.
+    o = opts()
+    o.forceDirectPlay = true
+    o.maxBitrateKbps = 0
+    o.offsetMs = 61500
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "forceDirectPlay", q.directPlay, "1")
+    eq(t, "no cap", q.maxVideoBitrate, invalid)
+    eq(t, "offset seconds", q.offset, "61")
+
+    o = opts()
+    o.clientId = "client-abc"
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "client id", q["X-Plex-Client-Identifier"], "client-abc")
+    eq(t, "platform", q["X-Plex-Platform"], "Roku")
+end sub
+
+sub testStreamDirectPlay(t as object)
+    r = PlexPlayback_streamResult(directDecision(), movie(), "https://10-0-0-5.0123abcd.plex.direct:32400/", "TOKEN", opts())
+    eq(t, "dp url", r.url, "https://10-0-0-5.0123abcd.plex.direct:32400/library/parts/901/1700000000/file.mkv?X-Plex-Token=TOKEN")
+    eq(t, "dp format", r.streamFormat, "mkv")
+    eq(t, "dp method", r.playMethod, "DirectPlay")
+    eq(t, "dp session", r.playSessionId, "sess-1")
+    eq(t, "dp ticks", r.runTimeTicks, 60000000000&)
+    eq(t, "dp bitrate", r.bitrate, 9000000)
+    eq(t, "dp source", r.sourceBitrate, 9000000)
+    eq(t, "dp cap", r.capBps, 8000000)
+    eq(t, "dp copied", r.videoCopied, true)
+    eq(t, "dp res", r.videoResolution, "1080p")
+    eq(t, "dp codec", r.videoCodec, "HEVC")
+    eq(t, "dp aspect", Int(r.videoAspect * 100 + 0.5), 235)
+    eq(t, "dp trickplay", r.trickplay, invalid)
+    eq(t, "dp keys", r.DoesExist("trickplay"), true)
+
+    ' An mp4 direct play is the mp4 stream format.
+    md = movie()
+    md.Media[0].container = "mp4"
+    r = PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts())
+    eq(t, "dp mp4", r.streamFormat, "mp4")
+
+    ' A forced transcode never direct plays, whatever the decision says.
+    o = opts()
+    o.forceTranscode = true
+    r = PlexPlayback_streamResult(directDecision(), movie(), "https://h", "TOKEN", o)
+    eq(t, "forced not dp", r.playMethod <> "DirectPlay", true)
+    eq(t, "forced hls", r.streamFormat, "hls")
+end sub
+
+sub testStreamTranscode(t as object)
+    r = PlexPlayback_streamResult(transcodeDecision("transcode"), movie(), "https://h:32400", "TOKEN", opts())
+    prefix = "https://h:32400/video/:/transcode/universal/start.m3u8?"
+    eq(t, "tc prefix", Left(r.url, Len(prefix)), prefix)
+    eq(t, "tc token last", Right(r.url, 19), "&X-Plex-Token=TOKEN")
+    eq(t, "tc path", r.url.Instr("path=%2Flibrary%2Fmetadata%2F501") > 0, true)
+    eq(t, "tc session", r.url.Instr("session=sess-1") > 0, true)
+    eq(t, "tc burn", r.url.Instr("subtitles=burn") > 0, true)
+    eq(t, "tc format", r.streamFormat, "hls")
+    eq(t, "tc method", r.playMethod, "Transcode")
+    eq(t, "tc bitrate", r.bitrate, 4200000)
+    eq(t, "tc source", r.sourceBitrate, 9000000)
+    eq(t, "tc copied", r.videoCopied, false)
+
+    ' Video copied into HLS (a remux): direct stream, the link is measurable.
+    r = PlexPlayback_streamResult(transcodeDecision("copy"), movie(), "https://h:32400", "TOKEN", opts())
+    eq(t, "ds method", r.playMethod, "DirectStream")
+    eq(t, "ds format", r.streamFormat, "hls")
+    eq(t, "ds copied", r.videoCopied, true)
+end sub
+
+sub testTracks(t as object)
+    r = PlexPlayback_streamResult(directDecision(), movie(), "https://h", "TOKEN", opts())
+    eq(t, "subs", r.subtitleTracks.Count(), 2)
+    eq(t, "sub index", r.subtitleTracks[0].index, 1004)
+    eq(t, "sub title", r.subtitleTracks[0].title, "English (SRT)")
+    eq(t, "sub lang", r.subtitleTracks[0].language, "eng")
+    eq(t, "sub forced", r.subtitleTracks[1].isForced, true)
+    eq(t, "sub not default", r.subtitleTracks[0].isDefault, false)
+    eq(t, "audios", r.audioTracks.Count(), 2)
+    eq(t, "audio index", r.audioTracks[0].index, 1002)
+    eq(t, "audio title", r.audioTracks[1].title, "Francais (AAC Stereo)")
+    eq(t, "audio default flag", r.audioTracks[0].isDefault, true)
+    eq(t, "audio keys", r.audioTracks[0].DoesExist("isForced"), false)
+    ' The server plays its selected track when none is asked for.
+    eq(t, "default audio = selected", r.defaultAudioIndex, 1003)
+
+    md = movie()
+    md.Media[0].Part[0].Stream[2].Delete("selected")
+    r = PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts())
+    eq(t, "default audio = default flag", r.defaultAudioIndex, 1002)
+
+    ' No titles at all: numbered, as the Jellyfin handler does.
+    md = { duration: 1000, Media: [{ container: "mp4", Part: [{ id: 1, key: "/p", Stream: [
+        { id: 7, streamType: 2, codec: "aac" }
+        { id: 8, streamType: 3, codec: "srt" }
+    ] }] }] }
+    r = PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts())
+    eq(t, "untitled audio", r.audioTracks[0].title, "Audio 7")
+    eq(t, "untitled sub", r.subtitleTracks[0].title, "Subtitle 8")
+    eq(t, "first audio default", r.defaultAudioIndex, 7)
+    eq(t, "no video res", r.videoResolution, "")
+
+    r = PlexPlayback_streamResult(directDecision(), {}, "https://h", "TOKEN", opts())
+    eq(t, "sparse subs", r.subtitleTracks.Count(), 0)
+    eq(t, "sparse audio default", r.defaultAudioIndex, -1)
+end sub
+
+sub testPaywallMessage(t as object)
+    pass = "This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network."
+    eq(t, "403", PlexPlayback_errorText(403, invalid), pass)
+    eq(t, "401", PlexPlayback_errorText(401, invalid), pass)
+    eq(t, "500 none", PlexPlayback_errorText(500, invalid), "")
+    refusal = { MediaContainer: { generalDecisionCode: 2000, generalDecisionText: "Remote streaming requires a Plex Pass.", transcodeDecisionCode: 1001, transcodeDecisionText: "OK" } }
+    eq(t, "decision text wins", PlexPlayback_errorText(403, refusal), "Remote streaming requires a Plex Pass.")
+    eq(t, "refused", PlexPlayback_refused(refusal), true)
+    tc = { generalDecisionCode: 1001, transcodeDecisionCode: 2004, transcodeDecisionText: "Transcoder is busy." }
+    eq(t, "transcode text", PlexPlayback_errorText(200, tc), "Transcoder is busy.")
+    eq(t, "transcode refused", PlexPlayback_refused(tc), true)
+    eq(t, "ok not refused", PlexPlayback_refused(directDecision()), false)
+    eq(t, "conversion ok not refused", PlexPlayback_refused(transcodeDecision("transcode")), false)
+    eq(t, "missing refused", PlexPlayback_refused(invalid), true)
+end sub
+
+sub testTimeline(t as object)
+    q = PlexPlayback_timelineQuery({ itemId: "501", state: "playing", positionTicks: 123450000&, durationMs: 6000000, sessionId: "sess-1" })
+    eq(t, "ratingKey", q.ratingKey, "501")
+    eq(t, "key", q.key, "/library/metadata/501")
+    eq(t, "state", q.state, "playing")
+    eq(t, "time ms", q.time, "12345")
+    eq(t, "duration", q.duration, "6000000")
+    eq(t, "session", q["X-Plex-Session-Identifier"], "sess-1")
+    ' Past 24 days of ticks would overflow an Integer; a 3-hour film must not.
+    q = PlexPlayback_timelineQuery({ itemId: "1", state: "stopped", positionTicks: 108000000000&, sessionId: "" })
+    eq(t, "long time", q.time, "10800000")
+    eq(t, "no duration", q.duration, invalid)
+    eq(t, "no session", q["X-Plex-Session-Identifier"], invalid)
+    eq(t, "state paused", PlexPlayback_timelineState("reportProgress", true), "paused")
+    eq(t, "state playing", PlexPlayback_timelineState("reportStart", false), "playing")
+    eq(t, "state stopped", PlexPlayback_timelineState("reportStopped", false), "stopped")
+end sub
+
+' Jellyfin's segments are whole seconds, the end rounded up; Plex markers are
+' milliseconds.
+sub testSegmentsWhole(t as object)
+    s = PlexPlayback_wholeSeconds([{ segType: "Introduction", startSec: 12.4, endSec: 80.2 }, { segType: "Credits", startSec: 3000.0, endSec: 3000.0 }])
+    eq(t, "segments kept", s.Count(), 1)
+    eq(t, "start floor", s[0].startSec, 12)
+    eq(t, "end ceil", s[0].endSec, 81)
+    eq(t, "type", s[0].segType, "Introduction")
+end sub
+
+sub testProfileExtra(t as object)
+    p = PlexPlayback_profileExtra()
+    eq(t, "hls target", p.Instr("add-transcode-target(type=videoProfile&context=streaming&protocol=hls") >= 0, true)
+    eq(t, "direct play mkv", p.Instr("container=mp4,mkv,mov") > 0, true)
+    eq(t, "eac3", p.Instr("audioCodec=aac,ac3,eac3,mp3") > 0, true)
+end sub

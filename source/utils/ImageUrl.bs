@@ -49,6 +49,16 @@ namespace ImageUrl
         return imageAt(base(), itemId, "Logo", maxWidth, tag)
     end function
 
+    ' A logo sized by height (the player's OSD title art, whose box is a
+    ' fixed height whatever the logo's width).
+    function logoTall(itemId as string, maxHeight as integer, tag = "" as dynamic) as string
+        return logoTallAt(base(), itemId, maxHeight, tag)
+    end function
+
+    function logoTallAt(serverUrl as string, itemId as string, maxHeight as integer, tag = "" as dynamic) as string
+        return withTag(serverUrl + "/Items/" + itemId + "/Images/Logo?maxHeight=" + maxHeight.ToStr() + "&quality=90", tag)
+    end function
+
     ' A TMDB image url (Watchlist titles the server doesn't have) at the size
     ' it is drawn: the providers hand out ".../t/p/original/...", often a 4K
     ' backdrop or a 2000x3000 poster of a few MB that a low-end Roku has to

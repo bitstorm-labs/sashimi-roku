@@ -25,6 +25,7 @@ const suites = {
     'CapsTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
     'PlexMapTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/ContinueWatching.brs'],
     'PlexApiTests.brs': ['out/components/tasks/PlexApi.brs'],
+    'PlexPlaybackTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/PlexPlayback.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs'],
     'RemoteControlTests.brs': ['out/source/utils/RemoteControl.brs'],
