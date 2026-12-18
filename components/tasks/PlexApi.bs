@@ -198,7 +198,19 @@ namespace PlexApi
         if q.path = ""
             return { success: true, action: "getItems", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         end if
+        specials = (request.regularFirst = true and Right(q.path, 9) = "allLeaves")
+        if specials
+            ' Plex lists Season 0 first; fetch the whole show and page it
+            ' after moving the specials last.
+            q.query.Delete("X-Plex-Container-Start")
+            q.query.Delete("X-Plex-Container-Size")
+        end if
         c = PlexHttp.getJson(q.path, q.query)
+        if c <> invalid and specials
+            all = PlexMap.items(c)
+            size = opt(request, "limit", 50)
+            return { success: true, action: "getItems", items: PlexMap.regularFirst(all.Items, startIndex, size), totalRecordCount: all.TotalRecordCount, startIndex: startIndex, context: ctx }
+        end if
         if c = invalid
             return { success: false, action: "getItems", error: "Could not load items.", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         end if

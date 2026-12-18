@@ -16,6 +16,7 @@ sub main()
     testSparseItem(t)
     testItemsTotal(t)
     testItemsQuery(t)
+    testRegularFirst(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -314,4 +315,26 @@ sub testItemsQuery(t as object)
 
     ' nothing to browse
     eq(t, "q no parent", PlexMap_itemsQuery({}).path, "")
+end sub
+
+sub testRegularFirst(t as object)
+    eps = [
+        { Id: "s1", ParentIndexNumber: 0, IndexNumber: 1 }
+        { Id: "s2", ParentIndexNumber: 0, IndexNumber: 2 }
+        { Id: "a1", ParentIndexNumber: 1, IndexNumber: 1 }
+        { Id: "a2", ParentIndexNumber: 1, IndexNumber: 2 }
+        { Id: "b1", ParentIndexNumber: 2, IndexNumber: 1 }
+    ]
+    first = PlexMap_regularFirst(eps, 0, 1)
+    eq(t, "first is regular", first[0].Id, "a1")
+    eq(t, "page size", first.Count(), 1)
+    all = PlexMap_regularFirst(eps, 0, 10)
+    eq(t, "specials last", all[3].Id + all[4].Id, "s1s2")
+    eq(t, "order kept", all[0].Id + all[1].Id + all[2].Id, "a1a2b1")
+    eq(t, "paged", PlexMap_regularFirst(eps, 2, 2)[0].Id, "b1")
+    eq(t, "specials once regular spent", PlexMap_regularFirst(eps, 3, 1)[0].Id, "s1")
+    eq(t, "past the end", PlexMap_regularFirst(eps, 9, 1).Count(), 0)
+    eq(t, "only specials", PlexMap_regularFirst([eps[0]], 0, 1)[0].Id, "s1")
+    eq(t, "no index = regular", PlexMap_regularFirst([{ Id: "x" }, eps[0]], 0, 1)[0].Id, "x")
+    eq(t, "invalid", PlexMap_regularFirst(invalid, 0, 1).Count(), 0)
 end sub

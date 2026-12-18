@@ -417,4 +417,28 @@ namespace PlexMap
         return { path: "/library/sections/" + parentId + "/all", query: query }
     end function
 
+    ' Specials last (the Jellyfin handler's regularFirst): the episodes of
+    ' Season 0 move behind the regular ones, order otherwise kept, then the
+    ' page [start, start + size) is cut from that. When every regular episode
+    ' is already behind start the specials are what is left, as there.
+    function regularFirst(episodes as dynamic, start as integer, size as integer) as object
+        regular = []
+        specials = []
+        for each ep in list(episodes)
+            if type(ep) = "roAssociativeArray" and isNum(ep.ParentIndexNumber) and ep.ParentIndexNumber = 0
+                specials.Push(ep)
+            else
+                regular.Push(ep)
+            end if
+        end for
+        regular.Append(specials)
+        out = []
+        last = start + size
+        for i = start to regular.Count() - 1
+            if i >= last then exit for
+            out.Push(regular[i])
+        end for
+        return out
+    end function
+
 end namespace
