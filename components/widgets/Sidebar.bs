@@ -18,6 +18,7 @@ sub init()
     m.logo = m.top.findNode("logo")
     m.wordmark = m.top.findNode("wordmark")
     m.navGroup = m.top.findNode("navGroup")
+    m.avatarHl = m.top.findNode("avatarHl")
     m.avatarBg = m.top.findNode("avatarBg")
     m.avatarImg = m.top.findNode("avatarImg")
     m.avatarLabel = m.top.findNode("avatarLabel")
@@ -447,6 +448,16 @@ sub updateStyles()
     end for
     ' Avatar highlight (focus past the last nav item)
     avatarFocused = (hasFocus and m.focusIndex = m.items.count())
+    m.avatarHl.uri = Theme.image("pkg:/images/card_r16_focus.9.png", kind)
+    m.avatarHl.height = m.rowPitch - 12
+    if m.expanded
+        m.avatarHl.translation = [20, 996 - (m.rowPitch - 12) / 2]
+        m.avatarHl.width = m.railExpanded - 40
+    else
+        m.avatarHl.translation = [m.iconX - 14, 996 - (m.rowPitch - 12) / 2]
+        m.avatarHl.width = m.iconSize + 28
+    end if
+    m.avatarHl.visible = avatarFocused
     if avatarFocused
         m.accountLabel.color = "#FFFFFF"
     else

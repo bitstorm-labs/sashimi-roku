@@ -37,6 +37,9 @@
             <Group id="navGroup" />
 
             <!-- Account row at the foot -->
+            <!-- Focus ring for the account row (hidden until it has focus):
+                 without it, focus on the avatar showed no change at all. -->
+            <Poster id="avatarHl" visible="false" />
             <Poster id="avatarBg" uri="pkg:/images/avatar_accent.png" width="56" height="56" translation="[40,968]" />
             <Label id="avatarLabel" text="?" width="56" height="56" translation="[40,968]" visible="true" />
             <MaskGroup id="avatarImgMask" translation="[40,968]" maskUri="pkg:/images/circle_mask.png" maskSize="[56,56]">

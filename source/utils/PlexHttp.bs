@@ -62,16 +62,8 @@ namespace PlexHttp
     ' probed before it is saved). timeoutMs 0 = the task's own timeout.
     function sendTo(method as string, fullUrl as string, tok as string, timeoutMs as integer) as object
         result = { ok: false, code: -1, data: invalid, detail: "" }
-        request = CreateObject("roUrlTransfer")
         port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(fullUrl)
-        hdrs = PlexTv.headers(SeerrStore.plexClientId(), appVersion(), tok)
-        for each k in hdrs
-            request.AddHeader(k, hdrs[k])
-        end for
-        request.RetainBodyOnError(true)
+        request = newRequest(fullUrl, tok, port)
 
         started = false
         if method = "GET"
@@ -93,6 +85,20 @@ namespace PlexHttp
         if text <> "" then result.data = ParseJSON(text)
         result.ok = result.code >= 200 and result.code < 300
         return result
+    end function
+
+    ' A request to fullUrl carrying the X-Plex-* headers, answering on port.
+    function newRequest(fullUrl as string, tok as string, port as object) as object
+        request = CreateObject("roUrlTransfer")
+        request.SetMessagePort(port)
+        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        request.SetUrl(fullUrl)
+        hdrs = PlexTv.headers(SeerrStore.plexClientId(), appVersion(), tok)
+        for each k in hdrs
+            request.AddHeader(k, hdrs[k])
+        end for
+        request.RetainBodyOnError(true)
+        return request
     end function
 
     ' The signed-in plex.tv account: { id, username }, or invalid when plex.tv

@@ -95,14 +95,35 @@ namespace PlexTv
         return out
     end function
 
-    ' How long the next connection probe may wait, elapsedMs into a resolve
-    ' with budgetMs for all of them: perProbeMs, trimmed to what is left, or
-    ' 0 to stop (under half a second left is too little for an answer).
-    function probeWaitMs(elapsedMs as integer, budgetMs as integer, perProbeMs as integer) as integer
-        left = budgetMs - elapsedMs
-        if left < 500 then return 0
-        if left < perProbeMs then return left
-        return perProbeMs
+    ' Which probed address to use, or "" to keep waiting. Every address is
+    ' probed at once (one dead address must not use up the time the next one
+    ' needed: away from home the private address never answers). answered
+    ' and finished are keyed by uri; relay lists the relay uris. The first
+    ' direct address in order that answered wins at once; a relay is taken
+    ' only when every direct address has finished without answering.
+    ' finished counts answered ones too; at the deadline mark all finished.
+    function raceWinner(ordered as object, relay as object, answered as object, finished as object) as string
+        directPending = false
+        for each u in ordered
+            if relay.DoesExist(u) then continue for
+            if answered.DoesExist(u) then return u
+            if not finished.DoesExist(u) then directPending = true
+        end for
+        if directPending then return ""
+        for each u in ordered
+            if relay.DoesExist(u) and answered.DoesExist(u) then return u
+        end for
+        return ""
+    end function
+
+    ' The relay uris of a connections list, as a set.
+    function relaySet(conns as dynamic) as object
+        out = {}
+        if type(conns) <> "roArray" then return out
+        for each c in conns
+            if type(c) = "roAssociativeArray" and c.relay = true and strOf(c.uri) <> "" then out[strOf(c.uri)] = true
+        end for
+        return out
     end function
 
     function userUrl() as string
