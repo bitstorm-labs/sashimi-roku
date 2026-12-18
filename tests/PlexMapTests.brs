@@ -15,6 +15,7 @@ sub main()
     testViews(t)
     testSparseItem(t)
     testItemsTotal(t)
+    testItemsQuery(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -268,4 +269,42 @@ sub testItemsTotal(t as object)
     c = PlexMap_items({ Metadata: [{ ratingKey: "1" }, { ratingKey: "2" }, { ratingKey: "3" }] })
     eq(t, "total from count", c.TotalRecordCount, 3)
     eq(t, "empty", PlexMap_items({}).TotalRecordCount, 0)
+end sub
+
+sub testItemsQuery(t as object)
+    ' library grid: movie section, title sort, paging
+    a = PlexMap_itemsQuery({ parentId: "3", includeItemTypes: "Movie", sortBy: "SortName", sortOrder: "Ascending", limit: 50, startIndex: 100 })
+    eq(t, "q path", a.path, "/library/sections/3/all")
+    eq(t, "q movie type", a.query.type, "1")
+    eq(t, "q sort", a.query.sort, "titleSort")
+    eq(t, "q start", a.query["X-Plex-Container-Start"], "100")
+    eq(t, "q size", a.query["X-Plex-Container-Size"], "50")
+
+    ' show section, descending, other sort keys
+    b = PlexMap_itemsQuery({ parentId: "4", includeTypes: "Series", sortBy: "DateCreated", sortOrder: "Descending" })
+    eq(t, "q show type", b.query.type, "2")
+    eq(t, "q added desc", b.query.sort, "addedAt:desc")
+    eq(t, "q default start", b.query["X-Plex-Container-Start"], "0")
+    eq(t, "q default size", b.query["X-Plex-Container-Size"], "50")
+    eq(t, "q premiere", PlexMap_itemsQuery({ parentId: "4", sortBy: "PremiereDate" }).query.sort, "originallyAvailableAt")
+    eq(t, "q rating", PlexMap_itemsQuery({ parentId: "4", sortBy: "CommunityRating", sortOrder: "Descending" }).query.sort, "audienceRating:desc")
+    eq(t, "q runtime", PlexMap_itemsQuery({ parentId: "4", sortBy: "Runtime" }).query.sort, "duration")
+    eq(t, "q first of list", PlexMap_itemsQuery({ parentId: "4", sortBy: "SortName,ProductionYear" }).query.sort, "titleSort")
+    eq(t, "q no type", type(PlexMap_itemsQuery({ parentId: "4" }).query.type), "Invalid")
+
+    ' filters
+    eq(t, "q played", PlexMap_itemsQuery({ parentId: "3", isPlayed: true }).query.unwatched, "0")
+    eq(t, "q unplayed", PlexMap_itemsQuery({ parentId: "3", isPlayed: false }).query.unwatched, "1")
+    eq(t, "q no played", type(PlexMap_itemsQuery({ parentId: "3" }).query.unwatched), "Invalid")
+    eq(t, "q letter", PlexMap_itemsQuery({ parentId: "3", nameStartsWith: "B" }).query.firstCharacter, "B")
+    eq(t, "q hash bucket", PlexMap_itemsQuery({ parentId: "3", nameLessThan: "A" }).query.firstCharacter, "#")
+
+    ' a season's episodes
+    c = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "SortName", limit: 200 })
+    eq(t, "q children path", c.path, "/library/metadata/77/children")
+    eq(t, "q children no type", type(c.query.type), "Invalid")
+    eq(t, "q children no sort", type(c.query.sort), "Invalid")
+
+    ' nothing to browse
+    eq(t, "q no parent", PlexMap_itemsQuery({}).path, "")
 end sub

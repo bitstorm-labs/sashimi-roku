@@ -9,6 +9,8 @@ import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
 import "pkg:/source/utils/ListsApi.bs"
 import "pkg:/source/utils/WrappedApi.bs"
+import "pkg:/components/tasks/PlexApi.bs"
+import "pkg:/source/utils/Caps.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -59,6 +61,20 @@ sub processRequest()
     #if DEBUG
         print "[API] Action: " + action
     #end if
+
+    ' A Plex server answers from PlexApi in the same response shapes. A
+    ' per-request server names its own kind; a saved server without one is
+    ' Jellyfin, so a stale override never sends a Jellyfin address to Plex.
+    kind = ""
+    if m.global.serverKind <> invalid then kind = m.global.serverKind
+    if m.httpServer <> invalid
+        kind = "jellyfin"
+        if m.httpServer.kind <> invalid then kind = m.httpServer.kind
+    end if
+    if Caps.isPlex(kind)
+        m.top.response = PlexApi.handle(request)
+        return
+    end if
 
     if action = "authenticate"
         doAuthenticate(request)

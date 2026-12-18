@@ -333,4 +333,67 @@ namespace PlexMap
         return out
     end function
 
+    ' ---- request -> Plex query ----
+
+    ' Jellyfin's SortBy name as a Plex sort key.
+    function sortKey(name as string) as string
+        if name = "DateCreated" then return "addedAt"
+        if name = "PremiereDate" then return "originallyAvailableAt"
+        if name = "CommunityRating" then return "audienceRating"
+        if name = "Runtime" then return "duration"
+        if name = "ProductionYear" then return "year"
+        return "titleSort"
+    end function
+
+    function plexTypeNumber(jellyfinTypes as string) as string
+        if jellyfinTypes.Instr("Movie") >= 0 then return "1"
+        if jellyfinTypes.Instr("Series") >= 0 then return "2"
+        return ""
+    end function
+
+    ' A getItems request as the Plex path and query that answer it. An empty
+    ' path means there is nothing to browse (no parent). Paging rides the
+    ' query (X-Plex-Container-*), which Plex accepts beside the header form.
+    function itemsQuery(request as dynamic) as object
+        r = aa(request)
+        parentId = txt(r.parentId)
+        types = txt(r.includeItemTypes) + "," + txt(r.includeTypes)
+        start = 0
+        if isNum(r.startIndex) then start = Int(r.startIndex)
+        size = 50
+        if isNum(r.limit) then size = Int(r.limit)
+        query = {
+            "X-Plex-Container-Start": start.ToStr()
+            "X-Plex-Container-Size": size.ToStr()
+        }
+        if parentId = "" then return { path: "", query: query }
+
+        ' A season's episodes are its children; no sort or filter applies.
+        if types.Instr("Episode") >= 0 or types.Instr("Season") >= 0
+            return { path: "/library/metadata/" + parentId + "/children", query: query }
+        end if
+
+        sortBy = txt(r.sortBy)
+        comma = sortBy.Instr(",")
+        if comma >= 0 then sortBy = Left(sortBy, comma)
+        sort = sortKey(sortBy)
+        if txt(r.sortOrder) = "Descending" then sort += ":desc"
+        query.sort = sort
+        plexType = plexTypeNumber(types)
+        if plexType <> "" then query.type = plexType
+        if r.isPlayed = true then
+            query.unwatched = "0"
+        else if r.isPlayed = false then
+            query.unwatched = "1"
+        end if
+        if r.isResumable = true then query.inProgress = "1"
+        if txt(r.nameStartsWith) <> "" then
+            query.firstCharacter = txt(r.nameStartsWith)
+        else if txt(r.nameLessThan) <> "" then
+            ' the "#" jump-bar bucket: titles before "A"
+            query.firstCharacter = "#"
+        end if
+        return { path: "/library/sections/" + parentId + "/all", query: query }
+    end function
+
 end namespace

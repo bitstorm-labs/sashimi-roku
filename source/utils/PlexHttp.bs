@@ -1,0 +1,100 @@
+import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/PlexTv.bs"
+import "pkg:/source/utils/SeerrStore.bs"
+
+' HTTP to a Plex media server, for the JellyfinApi task (same `m` as
+' Http.bs: the per-request server override lives in m.httpServer). Every call
+' carries the full X-Plex-* header set with the token in X-Plex-Token; the
+' token never goes in a URL here (only Poster/Video URIs need that) and is
+' never printed. Plex answers JSON only for `Accept: application/json`.
+namespace PlexHttp
+
+    function baseUrl() as string
+        if m.httpServer <> invalid then return m.httpServer.url
+        return m.global.serverUrl
+    end function
+
+    function token() as string
+        tok = invalid
+        if m.httpServer <> invalid then
+            tok = m.httpServer.token
+        else
+            tok = m.global.authToken
+        end if
+        if type(tok) = "roString" or type(tok) = "String" then return tok
+        return ""
+    end function
+
+    function appVersion() as string
+        info = CreateObject("roAppInfo")
+        if info <> invalid then return info.GetVersion()
+        return "0.0.0"
+    end function
+
+    ' path plus a ?query of percent-encoded pairs (sorted: stable urls).
+    function url(path as string, query as dynamic) as string
+        base = baseUrl()
+        if Right(base, 1) = "/" then base = Left(base, Len(base) - 1)
+        if Left(path, 1) <> "/" then path = "/" + path
+        out = base + path
+        if type(query) = "roAssociativeArray" and query.Count() > 0
+            keys = query.Keys()
+            keys.Sort()
+            sep = "?"
+            for each k in keys
+                out += sep + Http.escape(k) + "=" + Http.escape(query[k])
+                sep = "&"
+            end for
+        end if
+        return out
+    end function
+
+    ' One request: { ok, code, data, detail } like Http.send. data is the
+    ' parsed body root; code 0 = timed out, -1 = never started.
+    function send(method as string, path as string, query = invalid as dynamic) as object
+        result = { ok: false, code: -1, data: invalid, detail: "" }
+        request = CreateObject("roUrlTransfer")
+        port = CreateObject("roMessagePort")
+        request.SetMessagePort(port)
+        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        request.SetUrl(url(path, query))
+        hdrs = PlexTv.headers(SeerrStore.plexClientId(), appVersion(), token())
+        for each k in hdrs
+            request.AddHeader(k, hdrs[k])
+        end for
+        request.RetainBodyOnError(true)
+
+        started = false
+        if method = "GET"
+            started = request.AsyncGetToString()
+        else
+            if method <> "POST" then request.SetRequest(method)
+            started = request.AsyncPostFromString("")
+        end if
+        if not started then return result
+
+        msg = wait(Http.waitMs(0), port)
+        if msg = invalid or type(msg) <> "roUrlEvent"
+            request.AsyncCancel()
+            result.code = 0
+            return result
+        end if
+        result.code = msg.GetResponseCode()
+        text = Http.stripBom(msg.GetString())
+        if text <> "" then result.data = ParseJSON(text)
+        result.ok = result.code >= 200 and result.code < 300
+        return result
+    end function
+
+    ' The MediaContainer of a GET, or invalid on any failure. meta (optional)
+    ' receives { statusCode } with Http.getJson's convention so callers can
+    ' tell an expired token (401) from an unreachable server (0).
+    function getJson(path as string, query as dynamic, meta = invalid as dynamic) as dynamic
+        r = send("GET", path, query)
+        if meta <> invalid then meta.statusCode = r.code
+        if not r.ok or type(r.data) <> "roAssociativeArray" then return invalid
+        if r.data.MediaContainer <> invalid then return r.data.MediaContainer
+        return r.data
+    end function
+
+end namespace

@@ -1,0 +1,268 @@
+import "pkg:/source/utils/PlexHttp.bs"
+import "pkg:/source/utils/PlexMap.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+
+' The JellyfinApi task's answers when the active server is Plex: each handler
+' returns the same response AA its Jellyfin twin sets, so screens do not
+' change. Shares the task's `m` (m.httpServer, m.global) like Http.bs.
+' Task 5/6 extend `handle`'s dispatch with more actions.
+namespace PlexApi
+
+    ' Plex's maximum answer a single call is asked for when the request has no
+    ' limit of its own.
+    const DEFAULT_ROW = 20
+
+    function handle(request as object) as object
+        action = request.action
+        if action = "getLibraryViews" then return plexDoGetLibraryViews()
+        if action = "getVirtualFolders" then return plexDoGetVirtualFolders()
+        if action = "getResumeItems" then return plexDoGetResumeItems(request)
+        if action = "getNextUp" then return plexDoGetNextUp(request)
+        if action = "getLatestMedia" then return plexDoGetLatestMedia(request)
+        if action = "getHeroMedia" then return plexDoGetHeroMedia(request)
+        if action = "getItems" then return plexDoGetItems(request)
+        if action = "getItemsByIds" then return plexDoGetItemsByIds(request)
+        if action = "getAncestors" then return plexDoGetAncestors(request)
+        if action = "getCurrentUser" then return plexDoGetCurrentUser(request)
+        if action = "validateSession" then return plexDoValidateSession()
+        return unsupported(action)
+    end function
+
+    function unsupported(action as dynamic) as object
+        if action = invalid then action = ""
+        return { success: false, action: action, unsupported: true }
+    end function
+
+    function opt(request as object, key as string, fallback as dynamic) as dynamic
+        if request[key] <> invalid then return request[key]
+        return fallback
+    end function
+
+    function sizeQuery(limit as dynamic) as object
+        return { "X-Plex-Container-Start": "0", "X-Plex-Container-Size": Int(limit).ToStr() }
+    end function
+
+    ' Movie and show sections as raw Plex Directory entries (key, type,
+    ' title, Location), or invalid when the server did not answer.
+    function sections(meta = invalid as dynamic) as dynamic
+        c = PlexHttp.getJson("/library/sections", invalid, meta)
+        if c = invalid then return invalid
+        out = []
+        for each d in PlexMap.list(c.Directory)
+            if type(d) = "roAssociativeArray" and (PlexMap.txt(d.type) = "movie" or PlexMap.txt(d.type) = "show") then out.Push(d)
+        end for
+        return out
+    end function
+
+    ' A section's recently added titles: movies, or SHOWS for a TV section
+    ' (type=2; Plex lists episodes otherwise, Jellyfin's Latest groups them).
+    function recentIn(section as object, limit as integer) as object
+        query = sizeQuery(limit)
+        if PlexMap.txt(section.type) = "show" then query.type = "2"
+        c = PlexHttp.getJson("/library/sections/" + PlexMap.txt(section.key) + "/recentlyAdded", query)
+        if c = invalid then return []
+        return PlexMap.items(c).Items
+    end function
+
+    ' ---- views ----
+
+    function plexDoGetLibraryViews() as object
+        meta = {}
+        c = PlexHttp.getJson("/library/sections", invalid, meta)
+        if c <> invalid
+            return { success: true, action: "getLibraryViews", items: PlexMap.views(c).Items }
+        end if
+        code = 0
+        if meta.statusCode <> invalid then code = meta.statusCode
+        msg = "Could not reach your server."
+        if code = 401 or code = 403 then msg = "Your session has expired. Please sign in again."
+        return { success: false, action: "getLibraryViews", error: msg, statusCode: code }
+    end function
+
+    ' Jellyfin's VirtualFolders: { Name, Locations[] } per library.
+    function plexDoGetVirtualFolders() as object
+        meta = {}
+        list = sections(meta)
+        if list = invalid
+            code = 0
+            if meta.statusCode <> invalid then code = meta.statusCode
+            return { success: false, action: "getVirtualFolders", items: [], statusCode: code }
+        end if
+        out = []
+        for each d in list
+            paths = []
+            for each loc in PlexMap.list(d.Location)
+                if type(loc) = "roAssociativeArray" and PlexMap.txt(loc.path) <> "" then paths.Push(PlexMap.txt(loc.path))
+            end for
+            kind = "movies"
+            if PlexMap.txt(d.type) = "show" then kind = "tvshows"
+            out.Push({ Name: PlexMap.txt(d.title), ItemId: PlexMap.txt(d.key), CollectionType: kind, Locations: paths })
+        end for
+        return { success: true, action: "getVirtualFolders", items: out }
+    end function
+
+    ' ---- home rows ----
+
+    ' Items with something left to resume. The continueWatching hub also
+    ' lists unstarted next episodes, which belong to Next Up.
+    function plexDoGetResumeItems(request as object) as object
+        limit = opt(request, "limit", DEFAULT_ROW)
+        found = []
+        c = PlexHttp.getJson("/hubs/continueWatching", sizeQuery(limit))
+        if c <> invalid
+            for each hub in PlexMap.list(c.Hub)
+                if type(hub) = "roAssociativeArray" then found.Append(PlexMap.items(hub).Items)
+            end for
+            if found.Count() = 0 then found.Append(PlexMap.items(c).Items)
+        end if
+        if found.Count() = 0
+            d = PlexHttp.getJson("/library/onDeck", sizeQuery(limit))
+            if d <> invalid then found = PlexMap.items(d).Items
+        end if
+        out = []
+        for each it in found
+            if it.UserData.PlaybackPositionTicks > 0 and out.Count() < limit then out.Push(it)
+        end for
+        return { success: true, action: "getResumeItems", items: out }
+    end function
+
+    ' On Deck episodes not yet started; for one series when seriesId is given.
+    function plexDoGetNextUp(request as object) as object
+        limit = opt(request, "limit", 50)
+        seriesId = opt(request, "seriesId", "")
+        out = []
+        c = PlexHttp.getJson("/library/onDeck", sizeQuery(limit))
+        if c <> invalid
+            for each it in PlexMap.items(c).Items
+                if it.Type <> "Episode" or it.UserData.PlaybackPositionTicks > 0 then continue for
+                if seriesId <> "" and it.SeriesId <> seriesId then continue for
+                if out.Count() < limit then out.Push(it)
+            end for
+        end if
+        return { success: true, action: "getNextUp", items: out, context: request.context }
+    end function
+
+    function plexDoGetLatestMedia(request as object) as object
+        limit = opt(request, "limit", 16)
+        parentId = opt(request, "parentId", "")
+        return { success: true, action: "getLatestMedia", items: latest(parentId, limit, false), parentId: parentId }
+    end function
+
+    ' Hero slides: movies and shows newest first across libraries, taken
+    ' round-robin so one busy library cannot fill every slide.
+    function plexDoGetHeroMedia(request as object) as object
+        limit = opt(request, "limit", 10)
+        parentId = opt(request, "parentId", "")
+        return { success: true, action: "getHeroMedia", items: latest(parentId, limit, true), parentId: parentId }
+    end function
+
+    function latest(parentId as string, limit as integer, interleave as boolean) as object
+        list = sections()
+        if list = invalid then return []
+        lists = []
+        for each d in list
+            if parentId <> "" and PlexMap.txt(d.key) <> parentId then continue for
+            lists.Push(recentIn(d, limit))
+        end for
+        out = []
+        if not interleave
+            for each l in lists
+                out.Append(l)
+            end for
+            while out.Count() > limit
+                out.Pop()
+            end while
+            return out
+        end if
+        n = 0
+        while out.Count() < limit
+            took = false
+            for each l in lists
+                if n < l.Count() and out.Count() < limit
+                    out.Push(l[n])
+                    took = true
+                end if
+            end for
+            if not took then exit while
+            n++
+        end while
+        return out
+    end function
+
+    ' ---- browsing ----
+
+    function plexDoGetItems(request as object) as object
+        ctx = opt(request, "context", "")
+        q = PlexMap.itemsQuery(request)
+        startIndex = opt(request, "startIndex", 0)
+        if q.path = ""
+            return { success: true, action: "getItems", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
+        end if
+        c = PlexHttp.getJson(q.path, q.query)
+        if c = invalid
+            return { success: false, action: "getItems", error: "Could not load items.", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
+        end if
+        mapped = PlexMap.items(c)
+        return { success: true, action: "getItems", items: mapped.Items, totalRecordCount: mapped.TotalRecordCount, startIndex: startIndex, context: ctx }
+    end function
+
+    function plexDoGetItemsByIds(request as object) as object
+        ids = ""
+        for each id in PlexMap.list(request.ids)
+            if ids <> "" then ids += ","
+            ids += PlexMap.txt(id)
+        end for
+        if ids = "" then return { success: true, action: "getItemsByIds", items: [] }
+        c = PlexHttp.getJson("/library/metadata/" + ids, invalid)
+        if c = invalid then return { success: true, action: "getItemsByIds", items: [] }
+        return { success: true, action: "getItemsByIds", items: PlexMap.items(c).Items }
+    end function
+
+    ' Parents nearest first (season, series), then the library, as
+    ' { Id, Name, Type } entries; the library is a CollectionFolder like
+    ' Jellyfin's last ancestor.
+    function plexDoGetAncestors(request as object) as object
+        itemId = request.itemId
+        out = []
+        c = PlexHttp.getJson("/library/metadata/" + PlexMap.txt(itemId), invalid)
+        if c <> invalid
+            for each md in PlexMap.list(c.Metadata)
+                if type(md) <> "roAssociativeArray" then continue for
+                kind = PlexMap.txt(md.type)
+                if PlexMap.txt(md.parentRatingKey) <> "" and kind = "episode"
+                    out.Push({ Id: PlexMap.txt(md.parentRatingKey), Name: PlexMap.txt(md.parentTitle), Type: "Season" })
+                end if
+                if kind = "episode" and PlexMap.txt(md.grandparentRatingKey) <> ""
+                    out.Push({ Id: PlexMap.txt(md.grandparentRatingKey), Name: PlexMap.txt(md.grandparentTitle), Type: "Series" })
+                else if kind = "season" and PlexMap.txt(md.parentRatingKey) <> ""
+                    out.Push({ Id: PlexMap.txt(md.parentRatingKey), Name: PlexMap.txt(md.parentTitle), Type: "Series" })
+                end if
+                sectionId = PlexMap.txt(md.librarySectionID)
+                if sectionId = "" then sectionId = PlexMap.txt(c.librarySectionID)
+                if sectionId <> ""
+                    title = PlexMap.txt(md.librarySectionTitle)
+                    if title = "" then title = PlexMap.txt(c.librarySectionTitle)
+                    out.Push({ Id: sectionId, Name: title, Type: "CollectionFolder" })
+                end if
+                exit for
+            end for
+        end if
+        return { success: true, action: "getAncestors", items: out, itemId: itemId }
+    end function
+
+    ' ---- session ----
+
+    ' Plex accounts are not server admins here; no admin screens on Plex.
+    function plexDoGetCurrentUser(request as object) as object
+        return { success: true, action: "getCurrentUser", isAdministrator: false, Name: PlexAccount.username(), serverId: request.serverId }
+    end function
+
+    ' /identity answers without a token, so it cannot tell an expired
+    ' sign-in; /library/sections needs one.
+    function plexDoValidateSession() as object
+        c = PlexHttp.getJson("/library/sections", invalid)
+        if c <> invalid then return { success: true, action: "validateSession" }
+        return { success: false, action: "validateSession", error: "Session is no longer valid." }
+    end function
+
+end namespace
