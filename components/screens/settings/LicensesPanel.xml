@@ -9,7 +9,7 @@
     <children>
         <!-- Opaque: the Settings list must not show through. -->
         <Rectangle width="1920" height="1080" color="#121215" />
-        <Label id="title" text="Licenses" color="#FFFFFF" translation="[560, 90]" width="1200">
+        <Label id="title" color="#FFFFFF" translation="[560, 90]" width="1200">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
         </Label>
         <!-- The text view scrolls inside this window (below the title). -->

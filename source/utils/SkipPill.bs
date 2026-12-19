@@ -9,10 +9,10 @@ namespace SkipPill
     function label(segType as dynamic) as string
         t = ""
         if type(segType) = "String" or type(segType) = "roString" then t = LCase(segType)
-        if t = "credits" then return "Skip Credits"
-        if t = "recap" then return "Skip Recap"
-        if t = "preview" then return "Skip Preview"
-        return "Skip Intro"
+        if t = "credits" then return tr("Skip Credits")
+        if t = "recap" then return tr("Skip Recap")
+        if t = "preview" then return tr("Skip Preview")
+        return tr("Skip Intro")
     end function
 
     ' Share of the segment already played, 0 at its start to 1 at its end,

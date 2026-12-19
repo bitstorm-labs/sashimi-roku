@@ -22,6 +22,7 @@ sub init()
     m.task.observeFieldScoped("response", "onResponse")
     m.task.control = "RUN"
     m.checkStarted = -1      ' when the running plexCheck was sent
+    m.top.findNode("headingLabel").text = tr("Requests")
 
     m.pin = invalid          ' { id, code, started } while Plex sign-in waits
     m.busy = false
@@ -65,26 +66,26 @@ sub render()
     m.codeHint.visible = m.pin <> invalid
     defs = []
     if m.pin <> invalid
-        m.statusLabel.text = "Sign in with Plex"
+        m.statusLabel.text = tr("Sign in with Plex")
         m.codeLabel.text = m.pin.code
-        m.codeHint.text = "On your phone or computer, go to plex.tv/link and enter this code. This screen updates once it's linked."
+        m.codeHint.text = tr("On your phone or computer, go to plex.tv/link and enter this code. This screen updates once it's linked.")
         m.buttonsGroup.translation = [160, 600]
-        defs.push({ kind: "cancelPlex", label: "Cancel" })
+        defs.push({ kind: "cancelPlex", label: tr("Cancel") })
     else if forWatchlist()
         m.statusLabel.text = Watchlist.CARD_BODY()
         m.buttonsGroup.translation = [160, 340]
-        if not m.busy then defs.push({ kind: "plex", label: "Try Again" })
+        if not m.busy then defs.push({ kind: "plex", label: tr("Try Again") })
     else if signedIn()
         name = ""
         if m.global.seerrUser <> invalid and m.global.seerrUser.name <> invalid then name = m.global.seerrUser.name
         where = m.global.seerrServer
-        if m.global.seerrLocked = true then where = "Set by your server"
+        if m.global.seerrLocked = true then where = tr("Set by your server")
         m.statusLabel.text = Seerr.accountLabel("signedIn", name) + Chr(10) + m.global.seerrTitle + " " + Chr(183) + " " + where
         m.buttonsGroup.translation = [160, 340]
-        defs.push({ kind: "signOut", label: "Sign Out" })
+        defs.push({ kind: "signOut", label: tr("Sign Out") })
     else
-        intro = "Connect your Seerr account to request movies and shows that aren't on the server."
-        if m.global.seerrState = "expired" then intro = "Your sign-in to " + m.global.seerrTitle + " expired. Sign in again to see and make requests."
+        intro = tr("Connect your Seerr account to request movies and shows that aren't on the server.")
+        if m.global.seerrState = "expired" then intro = tr("Your sign-in to %1 expired. Sign in again to see and make requests.").Replace("%1", m.global.seerrTitle)
         m.statusLabel.text = intro
         m.buttonsGroup.translation = [160, 340]
         locked = (m.global.seerrLocked = true)
@@ -92,16 +93,16 @@ sub render()
             ' Watchlist v2: the address comes from the server, so nobody types one.
             m.statusLabel.text = intro + Chr(10) + Seerr.lockedServerLine()
         else if m.global.seerrServer = ""
-            m.statusLabel.text = intro + " Start with your Seerr server's address."
+            m.statusLabel.text = intro + " " + tr("Start with your Seerr server's address.")
         end if
-        labels = { server: "Server", plex: "Sign in with Plex", local: "Use a Seerr username instead" }
+        labels = { server: tr("Server"), plex: tr("Sign in with Plex"), local: tr("Use a Seerr username instead") }
         for each kind in Seerr.accountButtonKinds(m.global.seerrServer, locked)
             b = { kind: kind, label: labels[kind] }
             if kind = "server" then b.value = Seerr.serverLabel(m.global.seerrServer)
             defs.push(b)
         end for
     end if
-    if m.busy then m.statusLabel.text = "Signing in..."
+    if m.busy then m.statusLabel.text = tr("Signing in...")
     m.buttons = defs
     if m.btnIdx >= defs.count() then m.btnIdx = 0
     drawButtons()
@@ -165,12 +166,12 @@ sub activate()
     showError("")
     if kind = "server"
         m.editing = "server"
-        showKeyboard("Server Address", "https://requests.example.com", m.global.seerrServer, false)
+        showKeyboard(tr("Server Address"), "https://requests.example.com", m.global.seerrServer, false)
     else if kind = "plex"
         startPlex()
     else if kind = "local"
         m.editing = "email"
-        showKeyboard("Seerr Email or Username", "", m.email, false)
+        showKeyboard(tr("Seerr Email or Username"), "", m.email, false)
     else if kind = "cancelPlex"
         stopPlex()
         if forWatchlist()
@@ -180,9 +181,9 @@ sub activate()
         render()
     else if kind = "signOut"
         dialog = CreateObject("roSGNode", "StandardMessageDialog")
-        dialog.title = "Sign Out"
-        dialog.message = ["Sign out of " + m.global.seerrTitle + "? Requests disappear from Sashimi until you sign in again."]
-        dialog.buttons = Confirm.buttons("Sign Out")
+        dialog.title = tr("Sign Out")
+        dialog.message = [tr("Sign out of %1? Requests disappear from Sashimi until you sign in again.").Replace("%1", m.global.seerrTitle)]
+        dialog.buttons = Confirm.buttons(tr("Sign Out"))
         dialog.observeFieldScoped("buttonSelected", "onSignOutButton")
         m.top.getScene().dialog = dialog
     end if
@@ -199,7 +200,7 @@ end sub
 sub showKeyboard(title as string, hint as string, text as string, secure as boolean)
     dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
     dialog.title = title
-    dialog.buttons = ["OK", "Cancel"]
+    dialog.buttons = [tr("OK"), tr("Cancel")]
     if hint <> "" then dialog.textEditBox.hintText = hint
     if text <> "" then dialog.text = text
     if secure then dialog.textEditBox.secureMode = true
@@ -217,7 +218,7 @@ sub onKeyboardButton()
     if m.editing = "server"
         url = Seerr.normalizedServer(text)
         if url = ""
-            showError("That doesn't look like a server address.")
+            showError(tr("That doesn't look like a server address."))
             return
         end if
         ' Only while signed out: a session belongs to the server that issued it.
@@ -231,7 +232,7 @@ sub onKeyboardButton()
         m.email = text.Trim()
         if m.email = "" then return
         m.editing = "password"
-        showKeyboard("Password", "", "", true)
+        showKeyboard(tr("Password"), "", "", true)
     else if m.editing = "password"
         m.busy = true
         render()
@@ -269,7 +270,7 @@ sub onPoll()
     stage = Seerr.plexPollStep(m.pin.started, now, m.checking = true, m.checkStarted)
     if stage = "expire"
         stopPlex()
-        showError("The Plex code expired. Try again.")
+        showError(tr("The Plex code expired. Try again."))
         render()
         return
     end if

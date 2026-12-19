@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' Sashimi Wrapped (the year-in-review): the plugin's /SashimiLists/Wrapped
 ' wire parsed into one view, when Home's entry shows, the Roku zone name to
 ' IANA, and the cache rules. Pure functions only, so tests/WrappedTests.brs
@@ -268,11 +270,11 @@ namespace Wrapped
     ' ---- Home's tile and its * menu (decision 2).
 
     function tileTitle(year as integer) as string
-        return "Your " + year.ToStr() + ", wrapped"
+        return tr("Your %1, wrapped").Replace("%1", year.ToStr())
     end function
 
     function settingsTitle(year as integer) as string
-        return "Your " + year.ToStr() + " Wrapped"
+        return tr("Your %1 Wrapped").Replace("%1", year.ToStr())
     end function
 
     function ROW_TITLE() as string
@@ -280,17 +282,17 @@ namespace Wrapped
     end function
 
     function TILE_CAPTION() as string
-        return "See your year on Sashimi"
+        return tr("See your year on Sashimi")
     end function
 
     function HIDE_LABEL() as string
-        return "Hide Wrapped"
+        return tr("Hide Wrapped")
     end function
 
     ' Hiding is undone from Settings, so it is not a destructive action and
     ' needs no Cancel-first confirmation (Confirm.bs); Back closes the menu.
     function optionsButtons() as object
-        return [HIDE_LABEL(), "Refresh"]
+        return [HIDE_LABEL(), tr("Refresh")]
     end function
 
     ' ---- Card copy. Rounding is half up; sentence case, no exclamation marks.
@@ -312,9 +314,10 @@ namespace Wrapped
         return out
     end function
 
+    ' one is the whole "1 day" text, many a "%1 days" template.
     function plural(n as integer, one as string, many as string) as string
-        if n = 1 then return thousands(n) + " " + one
-        return thousands(n) + " " + many
+        if n = 1 then return one
+        return many.Replace("%1", thousands(n))
     end function
 
     function minutesOf(seconds as integer) as integer
@@ -324,46 +327,46 @@ namespace Wrapped
     end function
 
     function hours(seconds as integer) as string
-        if seconds < 3600 then return plural(minutesOf(seconds), "minute", "minutes")
-        return plural(Int(seconds / 3600 + 0.5), "hour", "hours")
+        if seconds < 3600 then return plural(minutesOf(seconds), tr("1 minute"), tr("%1 minutes"))
+        return plural(Int(seconds / 3600 + 0.5), tr("1 hour"), tr("%1 hours"))
     end function
 
     function daysLine(seconds as integer) as string
         if seconds < 86400 then return ""
-        return "That's " + plural(Int(seconds / 86400 + 0.5), "day", "days") + " of watching"
+        return plural(Int(seconds / 86400 + 0.5), tr("That's 1 day of watching"), tr("That's %1 days of watching"))
     end function
 
     function countLine(episodes as integer, movies as integer) as string
         eps = ""
         mov = ""
-        if episodes > 0 then eps = plural(episodes, "episode", "episodes")
-        if movies > 0 then mov = plural(movies, "movie", "movies")
-        if eps <> "" and mov <> "" then return eps + ", plus " + mov
+        if episodes > 0 then eps = plural(episodes, tr("1 episode"), tr("%1 episodes"))
+        if movies > 0 then mov = plural(movies, tr("1 movie"), tr("%1 movies"))
+        if eps <> "" and mov <> "" then return I18n.fmt(tr("%1, plus %2"), [eps, mov])
         return eps + mov
     end function
 
     function shortHours(seconds as integer) as string
-        if seconds < 3600 then return minutesOf(seconds).ToStr() + " min"
-        return thousands(Int(seconds / 3600 + 0.5)) + " h"
+        if seconds < 3600 then return tr("%1 min").Replace("%1", minutesOf(seconds).ToStr())
+        return tr("%1 h").Replace("%1", thousands(Int(seconds / 3600 + 0.5)))
     end function
 
     function showLine(seconds as integer, episodes as integer) as string
         line = shortHours(seconds)
-        if episodes > 0 then line = line + " " + Chr(183) + " " + plural(episodes, "episode", "episodes")
+        if episodes > 0 then line = line + " " + Chr(183) + " " + plural(episodes, tr("1 episode"), tr("%1 episodes"))
         return line
     end function
 
     function playsLine(plays as integer) as string
-        if plays = 1 then return "Watched once"
-        return "Watched " + thousands(plays) + " times"
+        if plays = 1 then return tr("Watched once")
+        return tr("Watched %1 times").Replace("%1", thousands(plays))
     end function
 
     function viewerLabel(viewerType as string) as string
         labels = {
-            "early_bird": "Early bird"
-            "daytime": "Daytime viewer"
-            "prime_time": "Prime-time viewer"
-            "night_owl": "Night owl"
+            "early_bird": tr("Early bird")
+            "daytime": tr("Daytime viewer")
+            "prime_time": tr("Prime-time viewer")
+            "night_owl": tr("Night owl")
         }
         if labels.doesExist(viewerType) then return labels[viewerType]
         return ""
@@ -377,28 +380,26 @@ namespace Wrapped
         end if
         h12 = hour mod 12
         if h12 = 0 then h12 = 12
-        suffix = " AM"
-        if hour >= 12 then suffix = " PM"
-        return h12.ToStr() + suffix
+        if hour >= 12 then return tr("%1 PM").Replace("%1", h12.ToStr())
+        return tr("%1 AM").Replace("%1", h12.ToStr())
     end function
 
     function monthDay(isoDate as string) as string
         if isoDate.len() < 10 then return ""
         mo = Val(isoDate.mid(5, 2))
         d = Val(isoDate.mid(8, 2))
-        names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         if isoDate.mid(4, 1) <> "-" or isoDate.mid(7, 1) <> "-" or mo < 1 or mo > 12 or d < 1 or d > 31 then return ""
-        return names[mo - 1] + " " + Int(d).ToStr()
+        return I18n.dayMonth(Int(mo), Int(d))
     end function
 
     function sinceLine(isoDate as string) as string
         md = monthDay(isoDate)
         if md = "" then return ""
-        return "Since " + md
+        return tr("Since %1").Replace("%1", md)
     end function
 
     function streak(days as integer) as string
-        return plural(days, "day", "days")
+        return plural(days, tr("1 day"), tr("%1 days"))
     end function
 
     ' ---- Story cards (decision 5): which play, in order, and what each says.
@@ -459,15 +460,15 @@ namespace Wrapped
             since = sinceLine(view.since)
             if since <> "" then card.lines.push(since)
         else if cardId = "time"
-            card.lead = "You watched for"
+            card.lead = tr("You watched for")
             card.headline = hours(view.totalSeconds)
             days = daysLine(view.totalSeconds)
             if days <> "" then card.lines.push(days)
         else if cardId = "count"
-            card.lead = "You watched"
+            card.lead = tr("You watched")
             card.headline = countLine(view.episodes, view.movies)
         else if cardId = "showOfYear" and view.showOfYear <> invalid
-            card.lead = "Show of the year"
+            card.lead = tr("Show of the year")
             card.headline = view.showOfYear.name
             card.lines.push(showLine(view.showOfYear.seconds, view.showOfYear.episodes))
             card.poster = { id: view.showOfYear.id, name: view.showOfYear.name }
@@ -475,7 +476,7 @@ namespace Wrapped
             fillMovie(card, view.movieOfYear)
         else if cardId = "topShows"
             shown = view.topShows
-            card.lead = "Your top " + shown.count().ToStr() + " shows"
+            card.lead = tr("Your top %1 shows").Replace("%1", shown.count().ToStr())
             rank = 0
             for each e in shown
                 rank = rank + 1
@@ -484,42 +485,42 @@ namespace Wrapped
         else if cardId = "movies"
             if view.movieOfYear <> invalid and view.showOfYear <> invalid
                 fillMovie(card, view.movieOfYear)
-                if view.topGenre <> "" then card.stats.push({ label: "Top genre", value: view.topGenre })
+                if view.topGenre <> "" then card.stats.push({ label: tr("Top genre"), value: view.topGenre })
             else
-                card.lead = "Top genre"
+                card.lead = tr("Top genre")
                 card.headline = view.topGenre
             end if
         else if cardId = "habits"
-            card.lead = "Your viewing style"
+            card.lead = tr("Your viewing style")
             card.headline = viewerLabel(view.viewerType)
-            if view.peakHour >= 0 then card.lines.push("Most of it around " + hourOfDay(view.peakHour, use24))
+            if view.peakHour >= 0 then card.lines.push(tr("Most of it around %1").Replace("%1", hourOfDay(view.peakHour, use24)))
             if view.biggestDay <> invalid
                 day = monthDay(view.biggestDay.date)
                 if day <> ""
-                    card.stats.push({ label: "Biggest day", value: day + " " + Chr(183) + " " + hours(view.biggestDay.seconds) })
+                    card.stats.push({ label: tr("Biggest day"), value: day + " " + Chr(183) + " " + hours(view.biggestDay.seconds) })
                 end if
             end if
-            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
+            if view.longestStreakDays >= 2 then card.stats.push({ label: tr("Longest streak"), value: streak(view.longestStreakDays) })
         else if cardId = "summary"
-            card.lead = "Your " + yr + " on Sashimi"
-            card.stats.push({ label: "Watched", value: hours(view.totalSeconds) })
-            if view.episodes > 0 then card.stats.push({ label: "Episodes", value: thousands(view.episodes) })
-            if view.movies > 0 then card.stats.push({ label: "Movies", value: thousands(view.movies) })
+            card.lead = tr("Your %1 on Sashimi").Replace("%1", yr)
+            card.stats.push({ label: tr("Watched"), value: hours(view.totalSeconds) })
+            if view.episodes > 0 then card.stats.push({ label: tr("Episodes"), value: thousands(view.episodes) })
+            if view.movies > 0 then card.stats.push({ label: tr("Movies"), value: thousands(view.movies) })
             top = ""
             if view.showOfYear <> invalid
                 top = view.showOfYear.name
             else if view.movieOfYear <> invalid
                 top = view.movieOfYear.name
             end if
-            if top <> "" then card.stats.push({ label: "Show of the year", value: top })
-            if view.longestStreakDays >= 2 then card.stats.push({ label: "Longest streak", value: streak(view.longestStreakDays) })
-            card.hint = "Press OK to close"
+            if top <> "" then card.stats.push({ label: tr("Show of the year"), value: top })
+            if view.longestStreakDays >= 2 then card.stats.push({ label: tr("Longest streak"), value: streak(view.longestStreakDays) })
+            card.hint = tr("Press OK to close")
         end if
         return card
     end function
 
     sub fillMovie(card as object, movie as object)
-        card.lead = "Movie of the year"
+        card.lead = tr("Movie of the year")
         card.headline = movie.name
         card.lines.push(playsLine(movie.plays))
         card.poster = { id: movie.id, name: movie.name }

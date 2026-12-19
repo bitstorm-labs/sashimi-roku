@@ -10,7 +10,7 @@ namespace Confirm
     const CONFIRM_INDEX = 1
 
     function buttons(actionLabel as string) as object
-        return ["Cancel", actionLabel]
+        return [tr("Cancel"), actionLabel]
     end function
 
     ' buttonSelected is an integer on device, but a dialog torn down early can
@@ -29,14 +29,14 @@ namespace Confirm
     ' could be any series.
     function deleteItemTitle(item as dynamic) as string
         name = deleteName(item)
-        if name = "" then return "Delete this item?"
-        return "Delete " + Chr(34) + name + Chr(34) + "?"
+        if name = "" then return tr("Delete this item?")
+        return tr("Delete ""%1""?").Replace("%1", name)
     end function
 
     function deleteItemMessage(itemType as dynamic) as string
-        if itemType = "Series" then return "This removes every season and episode of this show, and all their files, from the server. It cannot be undone."
-        if itemType = "Season" then return "This removes every episode in this season, and all their files, from the server. It cannot be undone."
-        return "This removes its files from the server and cannot be undone."
+        if itemType = "Series" then return tr("This removes every season and episode of this show, and all their files, from the server. It cannot be undone.")
+        if itemType = "Season" then return tr("This removes every episode in this season, and all their files, from the server. It cannot be undone.")
+        return tr("This removes its files from the server and cannot be undone.")
     end function
 
     function deleteName(item as dynamic) as string
@@ -56,16 +56,16 @@ namespace Confirm
     end function
 
     function removeServerTitle(serverLabel as string) as string
-        if serverLabel = "" then serverLabel = "this server"
-        return "Remove " + serverLabel + "?"
+        if serverLabel = "" then return tr("Remove this server?")
+        return tr("Remove %1?").Replace("%1", serverLabel)
     end function
 
     ' Says what happens next, because it differs: removing the only server
     ' signs out, removing the active one reloads on another.
     function removeServerMessage(isOnly as boolean, isActive as boolean) as string
-        if isOnly then return "It's your only server, so you'll be signed out."
-        if isActive then return "Sashimi will switch to another saved server. You can add this one back by signing in again."
-        return "You can add it back by signing in again."
+        if isOnly then return tr("It's your only server, so you'll be signed out.")
+        if isActive then return tr("Sashimi will switch to another saved server. You can add this one back by signing in again.")
+        return tr("You can add it back by signing in again.")
     end function
 
 end namespace

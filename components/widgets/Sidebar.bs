@@ -24,6 +24,8 @@ sub init()
     m.avatarLabel = m.top.findNode("avatarLabel")
     m.accountLabel = m.top.findNode("accountLabel")
     m.accountSub = m.top.findNode("accountSub")
+    m.accountLabel.text = tr("Account")
+    m.accountSub.text = tr("Switch server")
     m.versionLabel = m.top.findNode("versionLabel")
     m.apiTask = m.top.findNode("apiTask")
 
@@ -200,7 +202,7 @@ end sub
 
 sub buildItems()
     pool = {}
-    pool["home"] = { id: "home", kind: "home", title: "Home", iconLocal: "pkg:/images/nav_home.png", iconSelected: "pkg:/images/nav_home_selected.png" }
+    pool["home"] = { id: "home", kind: "home", title: tr("Home"), iconLocal: "pkg:/images/nav_home.png", iconSelected: "pkg:/images/nav_home_selected.png" }
     ' SashimiTV uses the same broadcast glyph as the other clients -- the TV
     ' library's icon read as a duplicate. Where any entry sits (Search
     ' included) is the Home & Side Menu list's order (RailItems.ids); only
@@ -232,12 +234,12 @@ sub buildItems()
         pool[item.id] = item
         libraryIds.push(lib.Id)
     end for
-    pool["lists"] = { id: "lists", kind: "lists", title: "Lists", iconLocal: "pkg:/images/nav_lists.png", iconSelected: "pkg:/images/nav_lists_selected.png" }
-    pool["watchlist"] = { id: "watchlist", kind: "watchlist", title: "Watchlist", iconLocal: "pkg:/images/nav_watchlist.png", iconSelected: "pkg:/images/nav_watchlist_selected.png" }
-    pool["requests"] = { id: "requests", kind: "requests", title: "Requests", iconLocal: "pkg:/images/nav_requests.png", iconSelected: "pkg:/images/nav_requests_selected.png" }
-    pool["dashboard"] = { id: "dashboard", kind: "dashboard", title: "Dashboard", iconLocal: "pkg:/images/nav_dashboard.png", iconSelected: "pkg:/images/nav_dashboard_selected.png" }
-    pool["search"] = { id: "search", kind: "search", title: "Search", iconLocal: "pkg:/images/nav_search.png", iconSelected: "pkg:/images/nav_search_selected.png" }
-    pool["settings"] = { id: "settings", kind: "settings", title: "Settings", iconLocal: "pkg:/images/nav_settings.png", iconSelected: "pkg:/images/nav_settings_selected.png" }
+    pool["lists"] = { id: "lists", kind: "lists", title: tr("Lists"), iconLocal: "pkg:/images/nav_lists.png", iconSelected: "pkg:/images/nav_lists_selected.png" }
+    pool["watchlist"] = { id: "watchlist", kind: "watchlist", title: tr("Watchlist"), iconLocal: "pkg:/images/nav_watchlist.png", iconSelected: "pkg:/images/nav_watchlist_selected.png" }
+    pool["requests"] = { id: "requests", kind: "requests", title: tr("Requests"), iconLocal: "pkg:/images/nav_requests.png", iconSelected: "pkg:/images/nav_requests_selected.png" }
+    pool["dashboard"] = { id: "dashboard", kind: "dashboard", title: tr("Dashboard"), iconLocal: "pkg:/images/nav_dashboard.png", iconSelected: "pkg:/images/nav_dashboard_selected.png" }
+    pool["search"] = { id: "search", kind: "search", title: tr("Search"), iconLocal: "pkg:/images/nav_search.png", iconSelected: "pkg:/images/nav_search_selected.png" }
+    pool["settings"] = { id: "settings", kind: "settings", title: tr("Settings"), iconLocal: "pkg:/images/nav_settings.png", iconSelected: "pkg:/images/nav_settings_selected.png" }
     ' Which of them show, and in what order: Settings > Home & Side Menu.
     m.items = []
     available = { requests: Seerr.menuAvailable(m.global.seerrState), dashboard: m.global.isAdministrator = true }

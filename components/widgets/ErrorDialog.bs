@@ -9,7 +9,7 @@ sub onShowError()
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = errorInfo.title
     dialog.message = [errorInfo.message]
-    dialog.buttons = ["OK"]
+    dialog.buttons = [tr("OK")]
     dialog.observeFieldScoped("buttonSelected", "onDialogButton")
 
     m.top.getScene().dialog = dialog

@@ -88,7 +88,7 @@ namespace SearchServers
             name = Mid(name, 8)
         end if
         if Right(name, 1) = "/" then name = Left(name, Len(name) - 1)
-        if name = "" then return "Server"
+        if name = "" then return tr("Server")
         return name
     end function
 
@@ -229,7 +229,7 @@ namespace SearchServers
     function cardPills(card as object) as object
         n = card.sources.Count()
         if n < 2 then return []
-        return [n.ToStr() + " servers"]
+        return [tr("%1 servers").Replace("%1", n.ToStr())]
     end function
 
 end namespace

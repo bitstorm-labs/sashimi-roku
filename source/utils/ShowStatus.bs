@@ -27,10 +27,10 @@ namespace ShowStatus
         if itemType <> "Series" and itemType <> "Season" and itemType <> "Episode" then return invalid
         if type(status) <> "String" and type(status) <> "roString" then return invalid
         s = LCase(status.Trim())
-        if s = "continuing" then return { label: "Continuing", color: "#3FBF7FFF", bg: BG_URI, ring: RING_URI }
-        if s = "ended" then return { label: "Ended", color: "#B8B6C4FF", bg: BG_URI, ring: RING_URI }
+        if s = "continuing" then return { label: tr("Continuing"), color: "#3FBF7FFF", bg: BG_URI, ring: RING_URI }
+        if s = "ended" then return { label: tr("Ended"), color: "#B8B6C4FF", bg: BG_URI, ring: RING_URI }
         ' Jellyfin's "Unreleased" reads as "Upcoming" to a viewer.
-        if s = "unreleased" then return { label: "Upcoming", color: "#5CADE6FF", bg: BG_URI, ring: RING_URI }
+        if s = "unreleased" then return { label: tr("Upcoming"), color: "#5CADE6FF", bg: BG_URI, ring: RING_URI }
         return invalid
     end function
 

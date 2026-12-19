@@ -199,6 +199,50 @@ literal is not an Integer there.
 
 Always run `npm run lint` and `npm test` before committing. Both must be clean.
 
+## Languages
+
+English, German, Spanish, French, Brazilian Portuguese and Japanese, the
+Apple app's set (its String Catalogs were the starting point, so the two
+read alike). English is the source text: every user-visible string is
+`tr("English text")` with a **string literal** argument, and Roku reads
+`locale/<xx_YY>/translations.ts` for the device's language. Roku matches the
+locale id exactly, so Spanish ships as `es_ES` and `es_MX`, French as `fr_CA`
+and `fr_FR` (each copy identical to its main file); `ja_JP` is there for the
+day Roku offers Japanese (it is not among the locales Roku documents).
+There is no English file.
+
+- Text with a value in it is a template so a language can reorder it:
+  `tr("Season %1").Replace("%1", n)`, or `I18n.fmt(tr("%1 of %2"), [a, b])`
+  for two or more (fmt never re-reads a value, so a title "%2" stays).
+  Dates, months and weekdays come from `source/utils/I18n.bs`; only it may
+  hold a template that is nothing but placeholders ("%1 %2, %3").
+- A source text has one translation wherever it appears (no contexts), and
+  English shows the source itself, so a key can't carry a disambiguator.
+- SceneGraph XML attributes are never translated: set `text` / `title` in
+  `init()`. Stored values (registry, sync, server bodies) stay English;
+  translate where they are shown, and never pick an action by its label.
+- `tests/i18n.js` (part of `npm test`) fails on a non-literal `tr()`, an XML
+  or `.text = "..."` English literal, a string missing from or unused in a
+  locale file, a dropped placeholder, malformed XML or a regional copy that
+  drifted. `node tests/i18n.js --list` prints every string with where it's
+  used. To add strings, write `{ "English": { "de", "es", "fr", "pt-BR", "ja" } }`
+  to a JSON file and run `node scripts/i18n.js that.json`: it merges, sorts,
+  escapes, drops unused entries and refreshes the regional copies.
+  `tests/I18nTests.brs` runs once per locale against the staged files, so a
+  file Roku couldn't read fails there too.
+- Size anything that holds text from the drawn text, never from its
+  character count ("52 + Len * 13" fitted English and clipped German):
+  `source/utils/Measure.bs` measures in the label's font on a detached probe
+  Label (no render pass needed), and `Measure.clamp` caps it so a very long
+  translation ellipsizes instead of pushing a row off screen. Settings rows
+  share their width between title and value with `Measure.split`.
+- To see a language without changing the Roku's language,
+  `scripts/package-locale.sh de_DE` builds `out/sashimi-roku-de_DE.zip` with
+  that file copied into the English locale folders, then sideload it. tr()
+  can't be pointed at another locale at run time (no API sets it and the
+  built-in can't be replaced), so a registry override isn't possible. Never
+  ship that zip.
+
 ## Claude Code helpers
 
 `.claude/` holds this repo's automation (committed; `settings.local.json` is

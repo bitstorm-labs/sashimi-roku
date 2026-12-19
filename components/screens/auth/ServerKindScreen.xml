@@ -14,10 +14,10 @@
     </interface>
     <children>
         <Rectangle width="1920" height="1080" color="#101420FF" />
-        <Label text="Welcome to Sashimi" color="#FFFFFFFF" translation="[120, 84]">
+        <Label id="welcomeLabel" text="" color="#FFFFFFFF" translation="[120, 84]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="60" />
         </Label>
-        <Label text="Choose the kind of server you watch from." color="#AAAAAAFF" translation="[120, 172]">
+        <Label id="chooseLabel" text="" color="#AAAAAAFF" translation="[120, 172]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="34" />
         </Label>
         <Group id="cards" translation="[0, 0]" />

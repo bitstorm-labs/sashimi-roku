@@ -2,6 +2,7 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' The Watchlist's title page (Watchlist v2). It draws what it was opened with
 ' at once, asks the plugin for the rest, and never requests anything on its
@@ -97,9 +98,9 @@ sub onApiResponse()
             m.t.onWatchlist = true
             m.t.entryId = r.entry.id
             m.global.listsVersion = m.global.listsVersion + 1
-            m.global.toastMessage = { message: "Added to your Watchlist" }
+            m.global.toastMessage = { message: tr("Added to your Watchlist") }
         else
-            m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
         end if
         draw()
     else if r.action = "lists" and r.op = "watchlistRemove"
@@ -108,9 +109,9 @@ sub onApiResponse()
             m.t.onWatchlist = false
             m.t.entryId = ""
             m.global.listsVersion = m.global.listsVersion + 1
-            m.global.toastMessage = { message: "Removed from your Watchlist" }
+            m.global.toastMessage = { message: tr("Removed from your Watchlist") }
         else
-            m.global.toastMessage = { message: "Couldn't update. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't update. Check your connection.") }
         end if
         draw()
     end if
@@ -145,10 +146,10 @@ end sub
 sub draw()
     t = m.t
     if t = invalid then return
-    note = "Not on your server"
-    if m.requested then note = "Requested"
+    note = tr("Not on your server")
+    if m.requested then note = tr("Requested")
     overview = t.overview
-    if m.loaded and not t.found and overview = "" then overview = "Details aren't available."
+    if m.loaded and not t.found and overview = "" then overview = tr("Details aren't available.")
     d = detailsLike()
     m.titleLabel.text = textOf(t.title)
     m.metaLabel.text = Watchlist.titlePageMeta(d)
@@ -214,7 +215,10 @@ sub buildTags(tags as object)
     end while
     tx = 0
     for each t in tags
-        bw = 24 + Len(t) * 10
+        tagFont = CreateObject("roSGNode", "Font")
+        tagFont.uri = "pkg:/fonts/Inter-Medium.ttf"
+        tagFont.size = 17
+        bw = Measure.clamp(Measure.width(t, tagFont), 24, 0, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
         bg.width = bw

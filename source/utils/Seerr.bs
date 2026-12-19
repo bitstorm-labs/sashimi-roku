@@ -11,6 +11,7 @@
 '           5 available, 6 blocklisted, 7 deleted
 '   request 1 pending, 2 approved, 3 declined, 4 failed, 5 completed
 import "pkg:/source/utils/SeerrSeasons.bs"
+import "pkg:/source/utils/I18n.bs"
 
 namespace Seerr
 
@@ -109,18 +110,18 @@ namespace Seerr
             v = trimmed(getStr(user, key))
             if v <> "" then return v
         end for
-        return "Seerr user"
+        return tr("Seerr user")
     end function
 
     ' A request's requester. Seerr fills displayName in itself from the
     ' username, the Plex or Jellyfin name, or the email.
     function requesterName(user as dynamic) as string
-        if not isAA(user) then return "Unknown"
+        if not isAA(user) then return tr("Unknown")
         for each key in ["displayName", "username", "plexUsername"]
             v = trimmed(getStr(user, key))
             if v <> "" then return v
         end for
-        return "User " + numStr(getInt(user, "id", 0))
+        return tr("User %1").Replace("%1", numStr(getInt(user, "id", 0)))
     end function
 
     ' "seerr.example.com" -> https://seerr.example.com; trailing slashes dropped; only
@@ -194,18 +195,18 @@ namespace Seerr
     end function
 
     function lockedServerLine() as string
-        return "Requests server " + Chr(183) + " Set by your server"
+        return tr("Requests server") + " " + Chr(183) + " " + tr("Set by your server")
     end function
 
     function serverLabel(server as string) as string
-        if server = "" then return "Not set"
+        if server = "" then return tr("Not set")
         return server
     end function
 
     function accountLabel(state as string, name as string) as string
-        if state = "signedIn" then return "Signed in as " + name
-        if state = "expired" then return "Sign-in expired"
-        return "Not set up"
+        if state = "signedIn" then return tr("Signed in as %1").Replace("%1", name)
+        if state = "expired" then return tr("Sign-in expired")
+        return tr("Not set up")
     end function
 
     ' The side menu's Requests entry and the Home row's editor line exist while
@@ -340,15 +341,15 @@ namespace Seerr
     ' The words for a failed call. A server message (Seerr's { message } or
     ' { error }) wins for server errors.
     function errorMessage(kind as string, statusCode as integer, body as dynamic) as string
-        if kind = "invalidCredentials" then return "That email and password didn't work."
-        if kind = "unauthorized" then return "Seerr didn't allow that."
-        if kind = "noSession" then return "The server signed in but didn't start a session. Check the server address."
-        if kind = "network" then return "Couldn't reach the request server."
-        if kind = "decoding" then return "The request server sent something unexpected."
+        if kind = "invalidCredentials" then return tr("That email and password didn't work.")
+        if kind = "unauthorized" then return tr("Seerr didn't allow that.")
+        if kind = "noSession" then return tr("The server signed in but didn't start a session. Check the server address.")
+        if kind = "network" then return tr("Couldn't reach the request server.")
+        if kind = "decoding" then return tr("The request server sent something unexpected.")
         msg = getStr(body, "message")
         if msg = "" then msg = getStr(body, "error")
         if msg <> "" then return msg
-        return "The request server answered with an error (" + numStr(statusCode) + ")."
+        return tr("The request server answered with an error (%1).").Replace("%1", numStr(statusCode))
     end function
 
     ' ---------- Images ----------
@@ -414,13 +415,10 @@ namespace Seerr
         day = Int((secs + tzOffset) / 86400)
         today = Int((nowSecs + tzOffset) / 86400)
         diff = today - day
-        if diff < 1 then return "today"
-        if diff = 1 then return "yesterday"
-        if diff < 7
-            ' 1970-01-01 was a Thursday.
-            names = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
-            return names[day mod 7]
-        end if
+        if diff < 1 then return tr("today")
+        if diff = 1 then return tr("yesterday")
+        ' 1970-01-01 was a Thursday (weekday 4, Sunday = 0).
+        if diff < 7 then return I18n.weekdayShort((day + 4) mod 7)
         return monthDay(day)
     end function
 
@@ -435,8 +433,7 @@ namespace Seerr
         d = doy - Int((153 * mp + 2) / 5) + 1
         mon = mp + 3
         if mon > 12 then mon = mon - 12
-        names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        return names[mon - 1] + " " + numStr(d)
+        return I18n.dayMonth(mon, d)
     end function
 
     function year(date as dynamic) as integer
@@ -509,22 +506,22 @@ namespace Seerr
     end function
 
     function badgeLabel(b as string) as string
-        if b = "pending" then return "Pending"
-        if b = "coming" then return "Coming"
-        if b = "declined" then return "Declined"
-        if b = "available" then return "On server"
-        return "Request"
+        if b = "pending" then return tr("Pending")
+        if b = "coming" then return tr("Coming")
+        if b = "declined" then return tr("Declined")
+        if b = "available" then return tr("On server")
+        return tr("Request")
     end function
 
     ' Discover's pill, in Seerr web's words: nothing for a title nobody has
     ' asked for. { label, tone } or invalid.
     function discoverTag(info as dynamic, b as string) as dynamic
         s = mediaStatus(info)
-        if s = 5 then return { label: "Available", tone: "available" }
-        if s = 4 then return { label: "Partially Available", tone: "coming" }
-        if s = 3 then return { label: "Processing", tone: "coming" }
-        if s = 2 then return { label: "Requested", tone: "pending" }
-        if b = "declined" then return { label: "Declined", tone: "declined" }
+        if s = 5 then return { label: tr("Available"), tone: "available" }
+        if s = 4 then return { label: tr("Partially Available"), tone: "coming" }
+        if s = 3 then return { label: tr("Processing"), tone: "coming" }
+        if s = 2 then return { label: tr("Requested"), tone: "pending" }
+        if b = "declined" then return { label: tr("Declined"), tone: "declined" }
         return invalid
     end function
 
@@ -708,9 +705,9 @@ namespace Seerr
     ' TMDB's show status to the show-status badge's words, or "".
     function seriesStatus(tmdbStatus as string) as string
         s = LCase(tmdbStatus)
-        if s = "returning series" or s = "in production" then return "Continuing"
-        if s = "ended" or s = "canceled" or s = "cancelled" then return "Ended"
-        if s = "planned" or s = "pilot" then return "Upcoming"
+        if s = "returning series" or s = "in production" then return tr("Continuing")
+        if s = "ended" or s = "canceled" or s = "cancelled" then return tr("Ended")
+        if s = "planned" or s = "pilot" then return tr("Upcoming")
         return ""
     end function
 
@@ -721,12 +718,12 @@ namespace Seerr
     function detailAction(d as object, plan as dynamic, userId as integer) as object
         if plan <> invalid and SeerrSeasons.hasMissing(plan) then return { kind: "chooseSeasons", text: "" }
         b = badge(d.mediaInfo, userId)
-        if b = "available" then return { kind: "status", text: "On your server" }
-        if b = "coming" then return { kind: "status", text: "Coming soon" }
-        if b = "pending" then return { kind: "status", text: "Requested " + Chr(8226) + " waiting for approval" }
+        if b = "available" then return { kind: "status", text: tr("On your server") }
+        if b = "coming" then return { kind: "status", text: tr("Coming soon") }
+        if b = "pending" then return { kind: "status", text: tr("Requested") + " " + Chr(8226) + " " + tr("waiting for approval") }
         if plan <> invalid
             if SeerrSeasons.anyPickable(plan) then return { kind: "chooseSeasons", text: "" }
-            return { kind: "status", text: "Every season is on the server or requested" }
+            return { kind: "status", text: tr("Every season is on the server or requested") }
         end if
         return { kind: "request", text: "" }
     end function
@@ -817,11 +814,11 @@ namespace Seerr
     end function
 
     function stateLabel(state as string) as string
-        if state = "pending" then return "Pending"
-        if state = "coming" then return "Coming"
-        if state = "ready" then return "Ready"
-        if state = "declined" then return "Declined"
-        return "Failed"
+        if state = "pending" then return tr("Pending")
+        if state = "coming" then return tr("Coming")
+        if state = "ready" then return tr("Ready")
+        if state = "declined" then return tr("Declined")
+        return tr("Failed")
     end function
 
     ' When the title landed on the server, or invalid.
@@ -831,24 +828,25 @@ namespace Seerr
         return a
     end function
 
-    function dated(verb as string, secs as dynamic, nowSecs as integer, tzOffset as integer) as string
-        if secs = invalid then return verb
-        return verb + " " + dayLabel(secs, nowSecs, tzOffset)
+    ' `word` alone without a date, else `template` with the day in %1.
+    function dated(word as string, template as string, secs as dynamic, nowSecs as integer, tzOffset as integer) as string
+        if secs = invalid then return word
+        return template.Replace("%1", dayLabel(secs, nowSecs, tzOffset))
     end function
 
     ' "Requested today", "Approved Tue · 62% downloaded", "Arrived yesterday".
     function subtitle(request as object, nowSecs as integer, tzOffset as integer) as string
         state = requestState(request)
         if state = "coming"
-            approved = dated("Approved", parseDate(getStr(request, "updatedAt")), nowSecs, tzOffset)
+            approved = dated(tr("Approved"), tr("Approved %1"), parseDate(getStr(request, "updatedAt")), nowSecs, tzOffset)
             p = progress(request.media)
             if p < 0 then return approved
-            return approved + " " + Chr(183) + " " + numStr(Int(p * 100 + 0.5)) + "% downloaded"
+            return approved + " " + Chr(183) + " " + tr("%1% downloaded").Replace("%1", numStr(Int(p * 100 + 0.5)))
         end if
-        if state = "ready" then return dated("Arrived", arrival(request), nowSecs, tzOffset)
-        if state = "failed" then return "Approved, but it couldn't be sent for download"
+        if state = "ready" then return dated(tr("Arrived"), tr("Arrived %1"), arrival(request), nowSecs, tzOffset)
+        if state = "failed" then return tr("Approved, but it couldn't be sent for download")
         ' Pending, and declined (Seerr keeps no reason; the tag says Declined).
-        return dated("Requested", parseDate(getStr(request, "createdAt")), nowSecs, tzOffset)
+        return requestedLabel(request, nowSecs, tzOffset)
     end function
 
     ' Home's row: while something waits, or for a week after it arrives.
@@ -869,7 +867,7 @@ namespace Seerr
         t = target(request)
         if t = invalid then return invalid
         key = itemKey(t.kind, t.tmdbId)
-        title = "Unknown title"
+        title = tr("Unknown title")
         poster = ""
         if titles.DoesExist(key)
             if titles[key].title <> "" then title = titles[key].title
@@ -896,9 +894,9 @@ namespace Seerr
         if nums.count() = 0 then return ""
         first = nums[0]
         last = nums[nums.count() - 1]
-        if nums.count() = 1 then return "S" + numStr(first)
-        if last - first + 1 = nums.count() then return "S" + numStr(first) + Chr(8211) + numStr(last)
-        return numStr(nums.count()) + " seasons"
+        if nums.count() = 1 then return tr("S%1").Replace("%1", numStr(first))
+        if last - first + 1 = nums.count() then return I18n.fmt(tr("S%1–%2"), [first, last])
+        return tr("%1 seasons").Replace("%1", numStr(nums.count()))
     end function
 
     ' "Dune: Prophecy · S1" for a show request.
@@ -911,36 +909,36 @@ namespace Seerr
 
     ' "Movie", "Series · S1–3".
     function kindLabel(r as object) as string
-        if r.kind <> "tv" then return "Movie"
+        if r.kind <> "tv" then return tr("Movie")
         span = seasonSpan(seasonNumbers(r.request))
-        if span = "" then return "Series"
-        return "Series " + Chr(183) + " " + span
+        if span = "" then return tr("Series")
+        return tr("Series") + " " + Chr(183) + " " + span
     end function
 
     ' The request's own state, as Seerr's request list words it.
     function requestStatusLabel(request as object) as object
         s = getInt(request, "status")
-        if s = 1 then return { label: "Pending", tone: "pending" }
-        if s = 2 then return { label: "Approved", tone: "coming" }
-        if s = 3 then return { label: "Declined", tone: "declined" }
-        if s = 4 then return { label: "Failed", tone: "declined" }
-        if s = 5 then return { label: "Completed", tone: "available" }
-        return { label: "Unknown", tone: "request" }
+        if s = 1 then return { label: tr("Pending"), tone: "pending" }
+        if s = 2 then return { label: tr("Approved"), tone: "coming" }
+        if s = 3 then return { label: tr("Declined"), tone: "declined" }
+        if s = 4 then return { label: tr("Failed"), tone: "declined" }
+        if s = 5 then return { label: tr("Completed"), tone: "available" }
+        return { label: tr("Unknown"), tone: "request" }
     end function
 
     ' Where the title itself stands; invalid when that adds nothing.
     function mediaStatusLabel(request as object) as dynamic
         s = mediaStatus(request.media)
-        if s = 5 then return { label: "Available", tone: "available" }
-        if s = 4 then return { label: "Partially Available", tone: "coming" }
-        if s = 3 then return { label: "Processing", tone: "coming" }
-        if s = 7 then return { label: "Deleted", tone: "declined" }
-        if s = 6 then return { label: "Blocklisted", tone: "declined" }
+        if s = 5 then return { label: tr("Available"), tone: "available" }
+        if s = 4 then return { label: tr("Partially Available"), tone: "coming" }
+        if s = 3 then return { label: tr("Processing"), tone: "coming" }
+        if s = 7 then return { label: tr("Deleted"), tone: "declined" }
+        if s = 6 then return { label: tr("Blocklisted"), tone: "declined" }
         return invalid
     end function
 
     function requestedLabel(request as object, nowSecs as integer, tzOffset as integer) as string
-        return dated("Requested", parseDate(getStr(request, "createdAt")), nowSecs, tzOffset)
+        return dated(tr("Requested"), tr("Requested %1"), parseDate(getStr(request, "createdAt")), nowSecs, tzOffset)
     end function
 
     ' What the person may do to one request: managers approve or decline a
@@ -956,18 +954,18 @@ namespace Seerr
     end function
 
     function actionTitle(action as string) as string
-        if action = "approve" then return "Approve"
-        if action = "decline" then return "Decline"
-        if action = "cancel" then return "Cancel Request"
-        return "Delete Request"
+        if action = "approve" then return tr("Approve")
+        if action = "decline" then return tr("Decline")
+        if action = "cancel" then return tr("Cancel Request")
+        return tr("Delete Request")
     end function
 
     ' The confirmation's buttons, the way out first (StandardMessageDialog
     ' focuses its first button; index 1 confirms, as Confirm.buttons). "Cancel"
     ' next to "Cancel Request" would be ambiguous, so that one says Keep.
     function confirmButtons(action as string) as object
-        if action = "cancel" then return ["Keep Request", "Cancel Request"]
-        return ["Cancel", actionTitle(action)]
+        if action = "cancel" then return [tr("Keep Request"), tr("Cancel Request")]
+        return [tr("Cancel"), actionTitle(action)]
     end function
 
     function isDestructive(action as string) as boolean
@@ -1037,9 +1035,9 @@ namespace Seerr
     ' declined requests; they appear under All.
     function filters() as object
         return [
-            { id: "all", title: "All" }, { id: "pending", title: "Pending" },
-            { id: "approved", title: "Approved" }, { id: "processing", title: "Processing" },
-            { id: "available", title: "Available" }, { id: "failed", title: "Failed" }
+            { id: "all", title: tr("All") }, { id: "pending", title: tr("Pending") },
+            { id: "approved", title: tr("Approved") }, { id: "processing", title: tr("Processing") },
+            { id: "available", title: tr("Available") }, { id: "failed", title: tr("Failed") }
         ]
     end function
 
@@ -1047,7 +1045,7 @@ namespace Seerr
     ' account that can only see its own requests.
     function scopes(permissions as integer) as object
         if not canViewAllRequests(permissions) then return []
-        return [{ id: "everyone", title: "Everyone" }, { id: "mine", title: "Mine" }]
+        return [{ id: "everyone", title: tr("Everyone") }, { id: "mine", title: tr("Mine") }]
     end function
 
     function effectiveScope(permissions as integer, scope as string) as string
@@ -1067,9 +1065,9 @@ namespace Seerr
     ' GET /request/count (everyone's, so only for those who may see them).
     function countSummary(c as dynamic) as string
         if not isAA(c) then return ""
-        s = numStr(getInt(c, "total", 0)) + " requests " + Chr(183) + " " + numStr(getInt(c, "pending", 0)) + " pending"
-        if isNum(c.processing) then s = s + " " + Chr(183) + " " + numStr(Int(c.processing)) + " processing"
-        if isNum(c.available) then s = s + " " + Chr(183) + " " + numStr(Int(c.available)) + " available"
+        s = tr("%1 requests").Replace("%1", numStr(getInt(c, "total", 0))) + " " + Chr(183) + " " + tr("%1 pending").Replace("%1", numStr(getInt(c, "pending", 0)))
+        if isNum(c.processing) then s = s + " " + Chr(183) + " " + tr("%1 processing").Replace("%1", numStr(Int(c.processing)))
+        if isNum(c.available) then s = s + " " + Chr(183) + " " + tr("%1 available").Replace("%1", numStr(Int(c.available)))
         return s
     end function
 
@@ -1078,9 +1076,7 @@ namespace Seerr
     function quotaSummary(quota as dynamic, kind as string) as string
         if not isAA(quota) then return ""
         st = invalid
-        noun = "movie"
         if kind = "movie" then st = quota.movie else st = quota.tv
-        if kind <> "movie" then noun = "season"
         if not isAA(st) then return ""
         limit = getInt(st, "limit", 0)
         if limit <= 0 then return ""
@@ -1088,14 +1084,17 @@ namespace Seerr
         if remainingN < 0 then remainingN = 0
         window = ""
         days = getInt(st, "days", 0)
-        if days > 0
-            window = " " + Chr(183) + " resets over " + numStr(days) + " day"
-            if days <> 1 then window = window + "s"
+        if days = 1
+            window = " " + Chr(183) + " " + tr("resets over 1 day")
+        else if days > 0
+            window = " " + Chr(183) + " " + tr("resets over %1 days").Replace("%1", numStr(days))
         end if
         if st.restricted = true or remainingN = 0
-            return "You've used all " + numStr(limit) + " of your " + noun + " requests" + window
+            if kind = "movie" then line = tr("You've used all %1 of your movie requests") else line = tr("You've used all %1 of your season requests")
+            return line.Replace("%1", numStr(limit)) + window
         end if
-        return numStr(remainingN) + " of " + numStr(limit) + " " + noun + " requests left" + window
+        if kind = "movie" then line = tr("%1 of %2 movie requests left") else line = tr("%1 of %2 season requests left")
+        return I18n.fmt(line, [remainingN, limit]) + window
     end function
 
     ' ---------- Discover ----------
@@ -1104,13 +1103,13 @@ namespace Seerr
     ' GET /request (path ""); the Watchlist is hidden when empty.
     function sliders() as object
         return [
-            { id: "recentRequests", title: "Recent Requests", path: "" },
-            { id: "trending", title: "Trending", path: "discover/trending" },
-            { id: "popularMovies", title: "Popular Movies", path: "discover/movies" },
-            { id: "upcomingMovies", title: "Upcoming Movies", path: "discover/movies/upcoming" },
-            { id: "popularSeries", title: "Popular Series", path: "discover/tv" },
-            { id: "upcomingSeries", title: "Upcoming Series", path: "discover/tv/upcoming" },
-            { id: "watchlist", title: "Your Watchlist", path: "discover/watchlist" }
+            { id: "recentRequests", title: tr("Recent Requests"), path: "" },
+            { id: "trending", title: tr("Trending"), path: "discover/trending" },
+            { id: "popularMovies", title: tr("Popular Movies"), path: "discover/movies" },
+            { id: "upcomingMovies", title: tr("Upcoming Movies"), path: "discover/movies/upcoming" },
+            { id: "popularSeries", title: tr("Popular Series"), path: "discover/tv" },
+            { id: "upcomingSeries", title: tr("Upcoming Series"), path: "discover/tv/upcoming" },
+            { id: "watchlist", title: tr("Your Watchlist"), path: "discover/watchlist" }
         ]
     end function
 
@@ -1122,7 +1121,7 @@ namespace Seerr
             t = target(req)
             if t = invalid then continue for
             key = itemKey(t.kind, t.tmdbId)
-            title = "Unknown title"
+            title = tr("Unknown title")
             poster = ""
             info = invalid
             if titles.DoesExist(key)
@@ -1193,8 +1192,8 @@ namespace Seerr
     ' Everyone's recent requests for those Seerr lets see them, else the
     ' person's own.
     function homeTitle(permissions as integer) as string
-        if canViewAllRequests(permissions) then return "Recent Requests"
-        return "Your Requests"
+        if canViewAllRequests(permissions) then return tr("Recent Requests")
+        return tr("Your Requests")
     end function
 
     ' The requester's name under the title, only on everyone's row.
@@ -1357,13 +1356,14 @@ namespace Seerr
 
     ' The words for a PIN read that went wrong ("" for none).
     function plexPinMessage(pinStep as string) as string
-        if pinStep = "gone" then return "The Plex code expired. Try again."
-        if pinStep = "unreachable" then return "Couldn't reach plex.tv. Still trying..."
+        if pinStep = "gone" then return tr("The Plex code expired. Try again.")
+        if pinStep = "unreachable" then return tr("Couldn't reach plex.tv. Still trying...")
         return ""
     end function
 
-    const PLEX_SLOW_MESSAGE = "Plex sign-in is taking a while. Still trying..."
-    const GENERIC_ERROR = "Something went wrong. Try again."
+    ' bsc inlines a const at each use, so these tr() run where they're read.
+    const PLEX_SLOW_MESSAGE = tr("Plex sign-in is taking a while. Still trying...")
+    const GENERIC_ERROR = tr("Something went wrong. Try again.")
 
     ' A failed response's words, never empty: every failure says something.
     function failureText(r as dynamic) as string

@@ -14,7 +14,7 @@
     <children>
         <Poster uri="pkg:/images/bg_gradient.png" width="1920" height="1080" />
 
-        <Label text="Dashboard" color="#FFFFFF" translation="[90, 56]">
+        <Label id="titleLabel" text="" color="#FFFFFF" translation="[90, 56]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="56" />
         </Label>
         <Label id="serverLabel" text="" color="#A3ADBAFF" width="700" maxLines="1"
@@ -24,7 +24,7 @@
         <!-- Header counts, right-aligned; built in code to size to their text. -->
         <Group id="chips" />
 
-        <Label text="Now playing" color="#A3ADBAFF" translation="[90, 146]">
+        <Label id="nowPlayingLabel" text="" color="#A3ADBAFF" translation="[90, 146]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="30" />
         </Label>
         <Label id="pageLabel" text="" color="#A3ADBAFF" width="400" horizAlign="right"
@@ -41,13 +41,13 @@
         </Label>
 
         <Poster uri="pkg:/images/card_r16.9.png" width="855" height="400" translation="[90, 640]" />
-        <Label text="Recent activity" color="#A3ADBAFF" translation="[118, 662]">
+        <Label id="activityLabel" text="" color="#A3ADBAFF" translation="[118, 662]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="30" />
         </Label>
         <Group id="activityRows" translation="[118, 720]" />
 
         <Poster uri="pkg:/images/card_r16.9.png" width="855" height="400" translation="[975, 640]" />
-        <Label text="Health" color="#A3ADBAFF" translation="[1003, 662]">
+        <Label id="healthLabel" text="" color="#A3ADBAFF" translation="[1003, 662]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="30" />
         </Label>
         <Group id="healthRows" translation="[1003, 720]" />

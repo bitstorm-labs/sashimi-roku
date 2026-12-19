@@ -12,6 +12,12 @@ sub onShowToast()
     if toastInfo = invalid then return
 
     m.toastLabel.text = toastInfo.message
+    ' One line keeps the 80 px box; a wrapped message grows it to fit.
+    m.toastLabel.height = 0
+    h = Int(m.toastLabel.boundingRect().height + 0.5) + 32
+    if h < 80 then h = 80
+    m.toastBg.height = h
+    m.toastLabel.height = h
 
     duration = 3
     if toastInfo.duration <> invalid

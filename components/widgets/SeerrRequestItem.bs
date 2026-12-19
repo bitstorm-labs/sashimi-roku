@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 ' Recycled by the grid: every field is reset on each new content.
 
 sub init()
@@ -36,7 +37,10 @@ sub onItemContentChanged()
     if c.doesExist("pills") and c.pills <> invalid then pills = c.pills
     for i = pills.count() - 1 to 0 step -1
         p = pills[i]
-        w = 28 + Len(p.label) * 12
+        pillFont = CreateObject("roSGNode", "Font")
+        pillFont.uri = "pkg:/fonts/Inter-Bold.ttf"
+        pillFont.size = 20
+        w = Measure.clamp(Measure.width(p.label, pillFont), 28, 0, 300)
         x = x - w
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/pill_white.9.png"

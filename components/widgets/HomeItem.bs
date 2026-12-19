@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
@@ -41,6 +42,7 @@ sub init()
     m.livePillMask = m.top.findNode("livePillMask")
     m.liveDot = m.top.findNode("liveDot")
     m.livePillLabel = m.top.findNode("livePillLabel")
+    m.livePillLabel.text = tr("LIVE")
     m.synopsisLabel = m.top.findNode("synopsisLabel")
     m.countdownLabel = m.top.findNode("countdownLabel")
     m.nextLabel = m.top.findNode("nextLabel")
@@ -50,6 +52,7 @@ sub init()
     m.wrappedCaption = m.top.findNode("wrappedCaption")
     m.wrappedYear = m.top.findNode("wrappedYear")
     m.wrappedWord = m.top.findNode("wrappedWord")
+    m.wrappedWord.text = tr("Wrapped")
     m.wrappedRing = m.top.findNode("wrappedRing")
     m.isWrapped = false
     m.isChannel = false
@@ -399,9 +402,10 @@ sub onItemContentChanged()
     if content.doesExist("newLabel") and content.newLabel <> invalid then newText = content.newLabel
     if newText <> "" or badgeCount >= 1
         m.newBadgeLabel.text = newText
-        if newText = "" then m.newBadgeLabel.text = str(badgeCount).Trim() + " new"
-        ' Size capsule to text (approx 11px/char at 19pt bold + padding)
-        bw = 24 + Len(m.newBadgeLabel.text) * 11
+        if newText = "" then m.newBadgeLabel.text = tr("%1 new").Replace("%1", str(badgeCount).Trim())
+        ' Capsule sized from the drawn text; a word too long for the card
+        ' ellipsizes.
+        bw = Measure.clamp(Measure.width(m.newBadgeLabel.text, m.newBadgeLabel.font), 24, 0, m.itemWidth - 12)
         m.newBadge.width = bw
         m.newBadgeLabel.width = bw
         m.newBadge.translation = [m.itemWidth - bw - 6, 6]
@@ -503,7 +507,7 @@ sub applyChannelCaption(content as object)
     end if
 
     if content.doesExist("nextTitle") and content.nextTitle <> ""
-        m.nextLabel.text = "NEXT  >  " + content.nextTitle
+        m.nextLabel.text = tr("NEXT  >  %1").Replace("%1", content.nextTitle)
         m.nextLabel.visible = true
     end if
 end sub
@@ -518,9 +522,8 @@ sub applyChannelChrome(content as object)
     name = content.channelName
     if name = invalid or name = "" then return
 
-    ' The station's white logo, then its name. Widths are estimated (~11-12px
-    ' a character at 18pt bold): measuring needs a render pass we do not have
-    ' here, and the badge is a capsule, so a few pixels generous costs nothing.
+    ' The station's white logo, then its name, measured in the badge's font
+    ' on a detached probe (Measure.width needs no render pass).
     label = UCase(name)
     logoUri = ""
     if content.doesExist("channelLogoUri") and content.channelLogoUri <> invalid then logoUri = content.channelLogoUri
@@ -533,7 +536,7 @@ sub applyChannelChrome(content as object)
     m.channelBadgeLogo.uri = logoUri
     m.channelBadgeLogo.visible = (logoUri <> "")
 
-    nameW = Len(label) * 13 + 6
+    nameW = Measure.width(label, m.channelBadgeLabel.font) + 6
     badgeWidth = (x - 10) + nameW + 12
     if badgeWidth > m.itemWidth - 100
         badgeWidth = m.itemWidth - 100
@@ -552,7 +555,10 @@ sub applyChannelChrome(content as object)
 
     isLive = (content.doesExist("isLive") and content.isLive = true)
     if isLive
-        pillWidth = 74
+        ' Dot, then the word measured; at least the old 74 px pill.
+        liveW = Measure.width(m.livePillLabel.text, m.livePillLabel.font)
+        pillWidth = Measure.clamp(liveW, 28 + 12, 74, 200)
+        m.livePillLabel.width = pillWidth - 28 - 8
         pillX = m.itemWidth - pillWidth - 10
         m.livePillMask.maskSize = [pillWidth, 30]
         m.livePillMask.translation = [pillX, 10]

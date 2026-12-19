@@ -17,6 +17,7 @@ sub init()
     m.modeLabel = m.top.findNode("modeLabel")
     m.grid = m.top.findNode("grid")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.statusLabel.text = tr("Loading...")
     m.apiTask = m.top.findNode("apiTask")
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
@@ -94,18 +95,18 @@ sub onApiResponse()
         else if r.op = "subscribe" or r.op = "unsubscribe"
             if r.success
                 changed()
-                if r.op = "subscribe" then toast("Subscribed. It's on your Home screen now.") else toast("Unsubscribed")
+                if r.op = "subscribe" then toast(tr("Subscribed. It's on your Home screen now.")) else toast(tr("Unsubscribed"))
             else
-                toast("Couldn't update. Check your connection.")
+                toast(tr("Couldn't update. Check your connection."))
             end if
             load()
         else if r.op = "delete"
             if r.success
                 changed()
-                toast("Deleted")
+                toast(tr("Deleted"))
                 m.top.closed = true
             else
-                toast("Couldn't delete the list. Check your connection.")
+                toast(tr("Couldn't delete the list. Check your connection."))
             end if
         else if r.op = "setPublic"
             ' The task re-read the server; the reload shows what it has.
@@ -115,12 +116,12 @@ sub onApiResponse()
                 if r.step <> invalid then said = r.step
                 toast(ListsModel.publicMessage(r.isPublic = true, said))
             else
-                toast("Couldn't update. Check your connection.")
+                toast(tr("Couldn't update. Check your connection."))
             end if
             load()
         else
             ' rename / remove / move
-            if r.success then changed() else toast("Couldn't update. Check your connection.")
+            if r.success then changed() else toast(tr("Couldn't update. Check your connection."))
             load()
         end if
     else if r.action = "getItems"
@@ -129,9 +130,9 @@ sub onApiResponse()
         if r.success and r.items <> invalid and r.items.count() > 0
             m.top.playItem = { item: r.items[0], action: ListLayout.titleAction({ item: r.items[0] }).kind }
         else if r.success <> true
-            toast("Couldn't load this show. Check your connection.")
+            toast(tr("Couldn't load this show. Check your connection."))
         else
-            toast("This show has no episodes to play yet.")
+            toast(tr("This show has no episodes to play yet."))
         end if
     end if
     pump()
@@ -144,20 +145,20 @@ end sub
 sub onDetail(r as object)
     if r.success <> true
         if r.gone = true
-            toast("That list is no longer shared.")
+            toast(tr("That list is no longer shared."))
             changed()
             m.top.closed = true
             return
         end if
-        m.statusLabel.text = "Couldn't load the list. Check your connection."
+        m.statusLabel.text = tr("Couldn't load the list. Check your connection.")
         m.statusLabel.visible = true
         return
     end if
     m.list = r
     m.cards = ListsModel.cards(r.items)
     m.statusLabel.visible = (m.cards.count() = 0)
-    m.statusLabel.text = "Nothing on this list yet."
-    if r.isMine then m.statusLabel.text = "Nothing on this list yet. Add titles with Add to List on any movie or show."
+    m.statusLabel.text = tr("Nothing on this list yet.")
+    if r.isMine then m.statusLabel.text = tr("Nothing on this list yet. Add titles with Add to List on any movie or show.")
 
     seen = r.seen
     newCount = 0
@@ -321,7 +322,7 @@ sub showMenu(title as string, items as object, handler as string)
     for each it in items
         labels.push(it.label)
     end for
-    labels.push("Cancel")
+    labels.push(tr("Cancel"))
     dialog.buttons = labels
     dialog.observeFieldScoped("buttonSelected", handler)
     m.top.getScene().dialog = dialog
@@ -343,9 +344,9 @@ sub onEditButton()
     focusZone(m.zone)
     if kind = "rename"
         dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-        dialog.title = "Rename List"
+        dialog.title = tr("Rename List")
         dialog.text = m.list.name
-        dialog.buttons = ["Save", "Cancel"]
+        dialog.buttons = [tr("Save"), tr("Cancel")]
         dialog.observeFieldScoped("buttonSelected", "onRenameButton")
         m.top.getScene().dialog = dialog
     else if kind = "private" or kind = "public"
@@ -355,9 +356,9 @@ sub onEditButton()
         focusZone("grid")
     else if kind = "delete"
         dialog = CreateObject("roSGNode", "StandardMessageDialog")
-        dialog.title = "Delete " + Chr(8220) + m.list.name + Chr(8221) + "?"
-        dialog.message = ["Everyone subscribed to it loses it too. The titles stay in your library."]
-        dialog.buttons = Confirm.buttons("Delete List")
+        dialog.title = tr("Delete “%1”?").Replace("%1", m.list.name)
+        dialog.message = [tr("Everyone subscribed to it loses it too. The titles stay in your library.")]
+        dialog.buttons = Confirm.buttons(tr("Delete List"))
         dialog.observeFieldScoped("buttonSelected", "onDeleteButton")
         m.top.getScene().dialog = dialog
     end if
@@ -393,8 +394,8 @@ sub onGridSelected()
         m.pendingCard = idx
         item = ListsModel.cardItem(card)
         dialog = CreateObject("roSGNode", "StandardMessageDialog")
-        dialog.title = "Remove " + Chr(8220) + item.Name + Chr(8221) + "?"
-        dialog.buttons = Confirm.buttons("Remove")
+        dialog.title = tr("Remove “%1”?").Replace("%1", item.Name)
+        dialog.buttons = Confirm.buttons(tr("Remove"))
         dialog.observeFieldScoped("buttonSelected", "onRemoveButton")
         m.top.getScene().dialog = dialog
     else if m.mode = "reorder"

@@ -32,7 +32,7 @@
             <!-- An empty list's placeholder poster. -->
             <Poster id="emptyIcon" uri="pkg:/images/nav_lists.png" width="72" height="72" translation="[54, 99]"
                     blendColor="#6E6C7AFF" visible="false" />
-            <Label id="newTileLabel" text="+ New List" color="#C9C7D1" width="180" height="270"
+            <Label id="newTileLabel" text="" color="#C9C7D1" width="180" height="270"
                    horizAlign="center" vertAlign="center" visible="false">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>

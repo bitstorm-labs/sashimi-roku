@@ -3,6 +3,7 @@ import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/Filmography.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' A cast or crew member and what else they are in, across every saved server
 ' (tvOS PersonDetailView; the multi-server part is #120, after
@@ -29,6 +30,9 @@ sub init()
     kind = m.global.serverKind
     m.top.findNode("retryBg").color = Theme.accent(kind)
     m.top.findNode("retryLabel").color = Theme.onAccent(kind)
+    m.top.findNode("retryLabel").text = tr("Retry")
+    m.top.findNode("loadingLabel").text = tr("Loading...")
+    m.top.findNode("sectionLabel").text = tr("Movies & Shows")
     m.personImage = m.top.findNode("personImage")
     m.personInitial = m.top.findNode("personInitial")
     m.nameLabel = m.top.findNode("nameLabel")
@@ -125,8 +129,8 @@ end sub
 ' caption so the header never has an empty second line.
 function displayRole(person as object) as string
     if person.Role <> invalid and person.Role.Trim() <> "" then return person.Role
-    if person.Type <> invalid and person.Type.Trim() <> "" then return person.Type
-    return "Cast & Crew"
+    if person.Type <> invalid and person.Type.Trim() <> "" then return Filmography.creditType(person.Type)
+    return tr("Cast & Crew")
 end function
 
 ' ---------- Servers ----------
@@ -190,7 +194,7 @@ sub loadFilmography()
     hideStatus()
     m.noteLabel.text = ""
     if m.personId = "" or m.servers.count() = 0
-        showStatus("Couldn't load this person.", false)
+        showStatus(tr("Couldn't load this person."), false)
         return
     end if
     m.posterGrid.visible = false
@@ -258,22 +262,22 @@ sub render()
     m.noteLabel.text = ""
     if m.failed >= m.servers.count()
         ' Never let "nobody answered" pass for an empty filmography.
-        showStatus("Couldn't load this filmography. Check your server connection.", true)
+        showStatus(tr("Couldn't load this filmography. Check your server connection."), true)
     else if m.failed > 0
-        showStatus("No other movies or shows found. " + unreachableText(), true)
+        showStatus(tr("No other movies or shows found. %1").Replace("%1", unreachableText()), true)
     else if m.servers.count() = 1
-        showStatus("No other movies or shows with this person on this server.", false)
+        showStatus(tr("No other movies or shows with this person on this server."), false)
     else
-        showStatus("No other movies or shows with this person on your servers.", false)
+        showStatus(tr("No other movies or shows with this person on your servers."), false)
     end if
 end sub
 
 sub updateNote()
     if m.pending > 0 and m.servers.count() > 1
         if m.pending = 1
-            m.noteLabel.text = "Checking 1 more server..."
+            m.noteLabel.text = tr("Checking 1 more server...")
         else
-            m.noteLabel.text = "Checking " + str(m.pending).Trim() + " more servers..."
+            m.noteLabel.text = tr("Checking %1 more servers...").Replace("%1", str(m.pending).Trim())
         end if
     else if m.failed > 0 and m.failed < m.servers.count()
         m.noteLabel.text = unreachableText()
@@ -285,11 +289,14 @@ end sub
 function unreachableText() as string
     parts = []
     down = m.failed - m.signedOut
-    if down = 1 then parts.push("1 server couldn't be reached")
-    if down > 1 then parts.push(str(down).Trim() + " servers couldn't be reached")
-    if m.signedOut = 1 then parts.push("1 server needs you to sign in again")
-    if m.signedOut > 1 then parts.push(str(m.signedOut).Trim() + " servers need you to sign in again")
-    return parts.Join(" and ") + ", so this list may be incomplete."
+    if down = 1 then parts.push(tr("1 server couldn't be reached"))
+    if down > 1 then parts.push(tr("%1 servers couldn't be reached").Replace("%1", str(down).Trim()))
+    if m.signedOut = 1 then parts.push(tr("1 server needs you to sign in again"))
+    if m.signedOut > 1 then parts.push(tr("%1 servers need you to sign in again").Replace("%1", str(m.signedOut).Trim()))
+    if parts.count() > 1 then return I18n.fmt(tr("%1 and %2, so this list may be incomplete."), [parts[0], parts[1]])
+    if parts.count() = 1 then return tr("%1, so this list may be incomplete.").Replace("%1", parts[0])
+    ' Only called once a server has failed, so one of the above always holds.
+    return ""
 end function
 
 ' Rebuilt each time a server lands. MarkupGrid resets focus when its content is
@@ -322,9 +329,9 @@ sub buildGrid(groups as object)
         itemType = ""
         if item.Type <> invalid then itemType = item.Type
         if itemType = "Series"
-            parts.push("Show")
+            parts.push(tr("Show"))
         else if itemType = "Movie"
-            parts.push("Movie")
+            parts.push(tr("Movie"))
         end if
         subtitle = ""
         for p = 0 to parts.count() - 1
@@ -375,12 +382,12 @@ sub showServerPicker(g as object)
         label = Filmography.serverLabel(m.serverById[src.serverId])
         q = Quality.badge(src.item)
         if q <> "" then label += " " + Chr(8226) + " " + q
-        if src.serverId = m.activeServerId then label += " (current)"
+        if src.serverId = m.activeServerId then label = tr("%1 (current)").Replace("%1", label)
         buttons.push(label)
     end for
-    buttons.push("Cancel")
+    buttons.push(tr("Cancel"))
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Choose a Server"
+    dialog.title = tr("Choose a Server")
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onServerPickerButton")
     m.top.getScene().dialog = dialog

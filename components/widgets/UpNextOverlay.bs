@@ -2,8 +2,11 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/NextEpisode.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 
-const PLAY_W = 280
+' The Play capsule's narrowest width; it grows for a longer translation.
+const PLAY_MIN_W = 280
+const PLAY_MAX_W = 520
 const BTN_H = 64
 const BTN_GAP = 24
 const CARD_TOP = 0
@@ -33,7 +36,11 @@ sub init()
     m.playFill = m.top.findNode("playFill")
     m.playIcon = m.top.findNode("playIcon")
     m.playText = m.top.findNode("playText")
+    m.playText.text = tr("Play")
     m.playRing = m.top.findNode("playRing")
+    m.playTrack = m.top.findNode("playTrack")
+    m.sweepInterp = m.top.findNode("sweepInterp")
+    m.playW = PLAY_MIN_W
     m.otherBtns = m.top.findNode("otherBtns")
     m.sweepAnim = m.top.findNode("sweepAnim")
     m.fadeAnim = m.top.findNode("fadeAnim")
@@ -157,19 +164,16 @@ sub onButtons()
             m.playBtn.visible = true
             m.playBtn.translation = [x, 0]
             m.buttons.push({ kind: "play" })
+            sizePlay(d.label)
             setPlayText(d.label)
-            x = x + PLAY_W + BTN_GAP
+            x = x + m.playW + BTN_GAP
         else
             icon = ""
             if d.kind = "skip" then icon = "pkg:/images/icon_skip_next.png"
-            w = 64 + Len(d.label) * 15
-            if icon <> "" then w = w + 40
-            if w < 180 then w = 180
             cell = m.otherBtns.createChild("Group")
             cell.translation = [x, 0]
             bg = cell.createChild("Poster")
             bg.uri = "pkg:/images/pill64.9.png"
-            bg.width = w
             bg.height = BTN_H
             lbl = cell.createChild("Label")
             lbl.text = d.label
@@ -180,7 +184,14 @@ sub onButtons()
             f.size = 28
             lbl.font = f
             iconNode = invalid
-            tw = lbl.boundingRect().width
+            ' From the drawn label (plus the icon); past the cap it ellipsizes.
+            pad = 64
+            if icon <> "" then pad = pad + 38
+            w = Measure.fit(lbl, pad, 180, 520)
+            tw = w - pad
+            if tw > lbl.boundingRect().width then tw = lbl.boundingRect().width
+            lbl.width = tw
+            bg.width = w
             if icon <> ""
                 ' Label then icon, the glyph trailing as on the remote's key.
                 startX = Int((w - tw - 12 - 26) / 2)
@@ -208,11 +219,28 @@ sub onPlayLabel()
     setPlayText(m.top.playLabel)
 end sub
 
-' Icon and label centred together in the fixed-width capsule.
+' One width for the capsule while it counts down, from the widest label it
+' will show ("Play in 10" or the plain one), so it never jumps or clips.
+sub sizePlay(text as string)
+    widest = Measure.widest([text, tr("Play in %1").Replace("%1", "10"), tr("Play")], m.playText.font)
+    m.playW = Measure.clamp(widest, 26 + 14 + 56, PLAY_MIN_W, PLAY_MAX_W)
+    m.playTrack.width = m.playW
+    m.playRing.width = m.playW
+    m.sweepInterp.keyValue = [64.0, m.playW * 1.0]
+end sub
+
+' Icon and label centred together in the capsule.
 sub setPlayText(text as string)
     m.playText.text = text
     tw = m.playText.boundingRect().width
-    startX = Int((PLAY_W - 26 - 14 - tw) / 2)
+    maxTw = m.playW - 26 - 14 - 56
+    if tw > maxTw
+        m.playText.width = maxTw
+        tw = maxTw
+    else
+        m.playText.width = 0
+    end if
+    startX = Int((m.playW - 26 - 14 - tw) / 2)
     m.playIcon.translation = [startX, Int((BTN_H - 26) / 2)]
     m.playText.translation = [startX + 26 + 14, 0]
     ' Where the sweeping fill covers the label's middle (onSweepWidth).

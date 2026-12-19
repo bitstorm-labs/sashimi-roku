@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/ListLayout.bs"
+import "pkg:/source/utils/Measure.bs"
 
 sub init()
     ' Ring art is baked per accent colour; the screen is rebuilt on a server
@@ -16,6 +17,7 @@ sub init()
     end for
     m.emptyIcon = m.top.findNode("emptyIcon")
     m.newTileLabel = m.top.findNode("newTileLabel")
+    m.newTileLabel.text = tr("+ New List")
     m.focusRing = m.top.findNode("focusRing")
     m.subPill = m.top.findNode("subPill")
     m.subLabel = m.top.findNode("subLabel")
@@ -52,7 +54,16 @@ sub onContentChanged()
     subscribed = (c.doesExist("subscribed") and c.subscribed = true)
     m.subPill.visible = subscribed
     m.subLabel.visible = subscribed
-    if subscribed then m.subLabel.text = Chr(10003) + " Subscribed" else m.subLabel.text = ""
+    if subscribed then m.subLabel.text = Chr(10003) + " " + tr("Subscribed") else m.subLabel.text = ""
+    if subscribed
+        ' Sized from the drawn word, centred on the 180 px card; a word too
+        ' long for it ellipsizes.
+        w = Measure.clamp(Measure.width(m.subLabel.text, m.subLabel.font), 28, 0, 172)
+        m.subPill.width = w
+        m.subLabel.width = w
+        m.subPill.translation = [Int((180 - w) / 2), 228]
+        m.subLabel.translation = [Int((180 - w) / 2), 228]
+    end if
     onFocusChanged()
 end sub
 

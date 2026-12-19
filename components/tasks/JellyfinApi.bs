@@ -1,4 +1,5 @@
 import "pkg:/source/utils/StreamLine.bs"
+import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/ViewMode.bs"
 import "pkg:/source/utils/LibraryView.bs"
@@ -264,7 +265,7 @@ sub doGetPublicInfo(request as object)
         return
     end if
 
-    serverName = "Jellyfin Server"
+    serverName = tr("Jellyfin Server")
     if probe.info.ServerName <> invalid then serverName = probe.info.ServerName
 
     m.top.response = {
@@ -300,7 +301,7 @@ function probePublicInfo(serverUrl as string) as object
         #if DEBUG
             print "[API] AsyncGetToString failed to start"
         #end if
-        return { ok: false, info: invalid, statusCode: -1, error: "Could not reach the server. Check the address and that the server is running." }
+        return { ok: false, info: invalid, statusCode: -1, error: tr("Could not reach the server. Check the address and that the server is running.") }
     end if
 
     msg = wait(SignInError.TIMEOUT_MS, port)
@@ -316,7 +317,7 @@ function probePublicInfo(serverUrl as string) as object
         #if DEBUG
             print "[API] Unexpected message type: " + type(msg)
         #end if
-        return { ok: false, info: invalid, statusCode: -1, error: "That address answered, but not as a Jellyfin server." }
+        return { ok: false, info: invalid, statusCode: -1, error: tr("That address answered, but not as a Jellyfin server.") }
     end if
 
     code = msg.GetResponseCode()
@@ -330,14 +331,14 @@ function probePublicInfo(serverUrl as string) as object
             print "[API] Connection error: " + str(code).Trim() + " " + reason
         #end if
         failure = SignInError.transport(code, reason)
-        if failure = "" then failure = "Could not reach the server. Check the address and that the server is running."
+        if failure = "" then failure = tr("Could not reach the server. Check the address and that the server is running.")
         return { ok: false, info: invalid, statusCode: code, error: failure }
     end if
 
     if code >= 300 and code < 400
         ' Not expected -- the transfer follows redirects for us -- but if one
         ' ever does surface, say so rather than blaming the network.
-        return { ok: false, info: invalid, statusCode: code, error: "That address redirects somewhere else. Enter the address the server answers on directly." }
+        return { ok: false, info: invalid, statusCode: code, error: tr("That address redirects somewhere else. Enter the address the server answers on directly.") }
     end if
 
     if code >= 200 and code < 300
@@ -348,7 +349,7 @@ function probePublicInfo(serverUrl as string) as object
         if info <> invalid and type(info) = "roAssociativeArray" and info.Id <> invalid
             return { ok: true, info: info, statusCode: code, error: "" }
         end if
-        return { ok: false, info: invalid, statusCode: code, error: "That address answered, but not as a Jellyfin server." }
+        return { ok: false, info: invalid, statusCode: code, error: tr("That address answered, but not as a Jellyfin server.") }
     end if
 
     return { ok: false, info: invalid, statusCode: code, error: probeFailureMessage(code) }
@@ -359,13 +360,13 @@ end function
 ' act on, so it stays behind the #if DEBUG above and never reaches the screen.
 function probeFailureMessage(code as integer) as string
     if code = 401 or code = 403
-        return "That server would not accept the connection. Check the address."
+        return tr("That server would not accept the connection. Check the address.")
     else if code = 404
-        return "Nothing answered as a Jellyfin server at that address. Check the address and the port."
+        return tr("Nothing answered as a Jellyfin server at that address. Check the address and the port.")
     else if code >= 500
-        return "The server is there but not answering properly right now. Try again in a moment."
+        return tr("The server is there but not answering properly right now. Try again in a moment.")
     end if
-    return "That address answered, but not as a Jellyfin server."
+    return tr("That address answered, but not as a Jellyfin server.")
 end function
 
 ' Anything the user cannot act on and must never see the internals of. Callers
@@ -378,7 +379,7 @@ function requestUserId() as string
 end function
 
 function genericFailureMessage() as string
-    return "Something went wrong. Try again."
+    return tr("Something went wrong. Try again.")
 end function
 
 sub doAuthenticate(request as object)
@@ -397,7 +398,7 @@ sub doAuthenticate(request as object)
     meta = {}
     result = Http.postJson(url, body, meta, SignInError.TIMEOUT_MS)
 
-    failure = "Authentication failed. Check your username and password."
+    failure = tr("Authentication failed. Check your username and password.")
     if result = invalid
         code = metaCode(meta)
         #if DEBUG
@@ -447,19 +448,19 @@ end sub
 ' unreachable.
 function authFailureMessage(code as integer) as string
     if code = 401 or code = 403
-        return "Authentication failed. Check your username and password."
+        return tr("Authentication failed. Check your username and password.")
     else if code >= 300 and code < 400
         ' The base URL is resolved before sign-in, so a redirect here means the
         ' server sends the API somewhere the probe never saw.
-        return "The server redirected sign-in to another address. Check the server address."
+        return tr("The server redirected sign-in to another address. Check the server address.")
     else if code = 0
-        return "The server did not respond in time."
+        return tr("The server did not respond in time.")
     else if code >= 500
-        return "The server could not sign you in right now. Try again in a moment."
+        return tr("The server could not sign you in right now. Try again in a moment.")
     else if code > 0
-        return "The server would not accept the sign-in. Check the server address, username and password."
+        return tr("The server would not accept the sign-in. Check the server address, username and password.")
     end if
-    return "Could not reach the server. Check the address and that the server is running."
+    return tr("Could not reach the server. Check the address and that the server is running.")
 end function
 
 ' The { statusCode, failureReason } an Http call left in its meta AA. A request
@@ -539,7 +540,7 @@ sub doQuickConnectInitiate(request as object)
     end if
 
     failure = SignInError.transport(metaCode(meta), metaReason(meta))
-    if failure = "" then failure = "Could not start Quick Connect on this server."
+    if failure = "" then failure = tr("Could not start Quick Connect on this server.")
     m.top.response = {
         success: false
         action: "quickConnectInitiate"
@@ -594,14 +595,14 @@ sub doAuthenticateWithQuickConnect(request as object)
     meta = {}
     result = Http.postJson(Http.apiUrl("/Users/AuthenticateWithQuickConnect"), { Secret: request.secret }, meta, SignInError.TIMEOUT_MS)
 
-    failure = "Quick Connect sign-in failed. Try again."
+    failure = tr("Quick Connect sign-in failed. Try again.")
     if result = invalid
         code = metaCode(meta)
         ' The server 404s an unapproved or expired secret; 401/403 means it
         ' will not honour this one either. None of those are a password
         ' problem, so authFailureMessage's wording would only mislead.
         if code = 404 or code = 401 or code = 403
-            failure = "That Quick Connect code is no longer valid. Start again to get a new one."
+            failure = tr("That Quick Connect code is no longer valid. Start again to get a new one.")
         else
             failure = SignInError.transport(code, metaReason(meta))
             if failure = "" then failure = authFailureMessage(code)
@@ -671,7 +672,7 @@ sub doValidateSession()
         m.top.response = {
             success: false
             action: "validateSession"
-            error: "Session is no longer valid."
+            error: tr("Session is no longer valid.")
         }
     end if
 end sub
@@ -693,8 +694,8 @@ sub doGetLibraryViews()
         ' "server unreachable" (0/5xx) instead of spinning forever.
         code = 0
         if meta.statusCode <> invalid then code = meta.statusCode
-        msg = "Could not reach your server."
-        if code = 401 or code = 403 then msg = "Your session has expired. Please sign in again."
+        msg = tr("Could not reach your server.")
+        if code = 401 or code = 403 then msg = tr("Your session has expired. Please sign in again.")
         m.top.response = { success: false, action: "getLibraryViews", error: msg, statusCode: code }
     end if
 end sub
@@ -1037,7 +1038,7 @@ function guideSubtitle(item as object) as string
         ' A YouTube channel's "episodes" carry the upload year as the season
         ' and a long index as the episode; the video's title says more.
         if item.ParentIndexNumber >= 1900 and item.IndexNumber > 999 and item.Name <> invalid and item.Name <> "" then return item.Name
-        return "S" + str(item.ParentIndexNumber).Trim() + ":E" + str(item.IndexNumber).Trim()
+        return I18n.fmt(tr("S%1:E%2"), [str(item.ParentIndexNumber).Trim(), str(item.IndexNumber).Trim()])
     end if
     if item.ProductionYear <> invalid then return str(item.ProductionYear).Trim()
     return ""
@@ -1388,7 +1389,7 @@ sub doGetItems(request as object)
         m.top.response = {
             success: false
             action: "getItems"
-            error: "Could not load items."
+            error: tr("Could not load items.")
             items: []
             totalRecordCount: 0
             startIndex: startIndex
@@ -1502,7 +1503,7 @@ sub doGetItem(request as object)
     if result <> invalid and result.Id <> invalid
         m.top.response = { success: true, action: "getItem", item: result, context: ctx }
     else
-        m.top.response = { success: false, action: "getItem", error: "Could not load item.", context: ctx }
+        m.top.response = { success: false, action: "getItem", error: tr("Could not load item."), context: ctx }
     end if
 end sub
 
@@ -1621,7 +1622,7 @@ sub doGetSeasons(request as object)
     else
         ' A failed read, not "no seasons": the screen says so instead of
         ' drawing an empty show.
-        m.top.response = { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: "Couldn't load the seasons. Go back and try again." }
+        m.top.response = { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: tr("Couldn't load the seasons. Go back and try again.") }
     end if
 end sub
 
@@ -1641,7 +1642,7 @@ sub doGetEpisodes(request as object)
     if result <> invalid and result.Items <> invalid
         m.top.response = { success: true, action: "getEpisodes", items: result.Items, seriesId: seriesId, seasonId: seasonId, context: request.context }
     else
-        m.top.response = { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: "Couldn't load the episodes. Go back and try again." }
+        m.top.response = { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: tr("Couldn't load the episodes. Go back and try again.") }
     end if
 end sub
 
@@ -1668,7 +1669,7 @@ sub doSearch(request as object)
         ' A request that never came back is not an empty library. Reporting it as
         ' one told the user "No results found for ..." about content they have --
         ' the screen already has the right message for this, it just never ran.
-        m.top.response = { success: false, action: "search", items: [], query: query, error: "Couldn't search right now. Check your connection and try again." }
+        m.top.response = { success: false, action: "search", items: [], query: query, error: tr("Couldn't search right now. Check your connection and try again.") }
     else
         m.top.response = { success: true, action: "search", items: [], query: query }
     end if
@@ -1908,11 +1909,11 @@ sub doGetPlaybackStream(request as object)
             if s.Language <> invalid then lang = s.Language
             isDef = (s.IsDefault <> invalid and s.IsDefault = true)
             if s.Type = "Subtitle"
-                if t = "" then t = "Subtitle " + str(s.Index).Trim()
+                if t = "" then t = tr("Subtitle %1").Replace("%1", str(s.Index).Trim())
                 forced = (s.IsForced <> invalid and s.IsForced = true)
                 subTracks.push({ index: s.Index, title: t, isForced: forced, isDefault: isDef, language: lang })
             else if s.Type = "Audio"
-                if t = "" then t = "Audio " + str(s.Index).Trim()
+                if t = "" then t = tr("Audio %1").Replace("%1", str(s.Index).Trim())
                 audTracks.push({ index: s.Index, title: t, isDefault: isDef, language: lang })
             else if s.Type = "Video" and videoRes = ""
                 w = 0

@@ -87,7 +87,7 @@ sub startPin()
     ' The poll timer also watches this request for going silent (onPoll).
     m.startedAt = CreateObject("roDateTime").AsSeconds()
     m.pollTimer.control = "start"
-    m.titleLabel.text = "Sign in with Plex"
+    m.titleLabel.text = tr("Sign in with Plex")
     m.subLabel.text = ""
     render()
     send({ action: "plexPinStart" })
@@ -121,7 +121,7 @@ sub onPoll()
     pollStage = Seerr.plexPollStep(m.pin.started, now, m.checking, m.checkStarted)
     if pollStage = "expire"
         stopPin()
-        showError("The Plex code expired. Try again.")
+        showError(tr("The Plex code expired. Try again."))
         m.stage = "expired"
         render()
         return
@@ -154,7 +154,7 @@ end sub
 
 sub loadServers()
     m.stage = "loading"
-    m.titleLabel.text = "Choose your Plex servers"
+    m.titleLabel.text = tr("Choose your Plex servers")
     m.subLabel.text = ""
     render()
     send({ action: "plexResources", timeoutMs: 15000 })
@@ -331,9 +331,9 @@ sub render()
     if m.stage = "code" or m.stage = "expired" or m.stage = "starting"
         drawCode()
     else if m.stage = "loading"
-        m.body.appendChild(label("Loading your servers" + Chr(8230), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 36), "#AAAAAAFF"))
+        m.body.appendChild(label(tr("Loading your servers…"), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 36), "#AAAAAAFF"))
     else if m.stage = "failed"
-        m.body.appendChild(label("Press Select to try again, or Back to leave.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
+        m.body.appendChild(label(tr("Press Select to try again, or Back to leave."), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
     else if m.stage = "gone"
         drawGone()
     else
@@ -343,7 +343,7 @@ end sub
 
 sub drawCode()
     m.body.appendChild(rect(120, 280, 1680, 620, "#1C2233FF"))
-    m.body.appendChild(label("On your phone or computer, go to plex.tv/link and enter:", 180, 320, 1560, 70, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
+    m.body.appendChild(label(tr("On your phone or computer, go to plex.tv/link and enter:"), 180, 320, 1560, 70, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
     if m.pin <> invalid
         spaced = ""
         for i = 1 to Len(m.pin.code)
@@ -351,33 +351,33 @@ sub drawCode()
             spaced = spaced + Mid(m.pin.code, i, 1)
         end for
         m.body.appendChild(label(spaced, 180, 430, 1560, 220, font("pkg:/fonts/Inter-Bold.ttf", 160), m.accent))
-        hint = "Waiting for you to enter the code" + Chr(8230) + " (Back cancels)"
+        hint = tr("Waiting for you to enter the code… (Back cancels)")
     else if m.stage = "starting"
-        hint = "Getting a code" + Chr(8230)
+        hint = tr("Getting a code…")
     else
-        hint = "Press Select to get a new code (Back cancels)"
+        hint = tr("Press Select to get a new code (Back cancels)")
     end if
     m.body.appendChild(label(hint, 180, 700, 1560, 70, font("pkg:/fonts/Inter-Medium.ttf", 32), "#AAAAAAFF"))
 end sub
 
 sub drawGone()
     m.subLabel.text = ""
-    m.body.appendChild(label(m.reauthName + " is no longer shared with you.", 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
-    m.body.appendChild(label("Remove it from this Roku, or press Back to keep it.", 120, 380, 1680, 60, font("pkg:/fonts/Inter-Medium.ttf", 30), "#AAAAAAFF"))
+    m.body.appendChild(label(tr("%1 is no longer shared with you.").Replace("%1", m.reauthName), 120, 300, 1680, 80, font("pkg:/fonts/Inter-Medium.ttf", 40), "#FFFFFFFF"))
+    m.body.appendChild(label(tr("Remove it from this Roku, or press Back to keep it."), 120, 380, 1680, 60, font("pkg:/fonts/Inter-Medium.ttf", 30), "#AAAAAAFF"))
     m.body.appendChild(rect(114, 494, 412, 102, "#FFFFFFFF"))
     m.body.appendChild(rect(120, 500, 400, 90, m.accent))
-    b = label("Remove", 120, 500, 400, 90, font("pkg:/fonts/Inter-Bold.ttf", 32), m.onAccent)
+    b = label(tr("Remove"), 120, 500, 400, 90, font("pkg:/fonts/Inter-Bold.ttf", 32), m.onAccent)
     b.horizAlign = "center"
     m.body.appendChild(b)
 end sub
 
 sub drawList()
     who = ""
-    if m.userName <> invalid and m.userName <> "" then who = "Signed in as " + m.userName + " " + Chr(183) + " "
-    m.subLabel.text = who + "Select to tick, then Add"
+    if m.userName <> invalid and m.userName <> "" then who = tr("Signed in as %1").Replace("%1", m.userName) + " " + Chr(183) + " "
+    m.subLabel.text = who + tr("Select to tick, then Add")
     n = m.servers.count()
     if n = 0
-        m.subLabel.text = "No Plex servers on this account."
+        m.subLabel.text = tr("No Plex servers on this account.")
         return
     end if
     first = 0
@@ -418,7 +418,7 @@ sub drawList()
     m.body.appendChild(rect(120, 870, 480, 90, bg))
     if count > 0 then fg = m.onAccent else fg = "#888888FF"
     if m.stage = "adding"
-        text = "Adding" + Chr(8230)
+        text = tr("Adding…")
     else
         text = PlexTv.addLabel(count)
     end if

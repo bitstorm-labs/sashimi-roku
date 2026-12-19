@@ -13,7 +13,7 @@
     </interface>
     <children>
         <Poster uri="pkg:/images/bg_gradient.png" width="1920" height="1080" />
-        <Label id="heading" text="Requests" color="#FFFFFF" translation="[60, 40]">
+        <Label id="heading" color="#FFFFFF" translation="[60, 40]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="48" />
         </Label>
         <Group id="tabs" translation="[60, 116]" />

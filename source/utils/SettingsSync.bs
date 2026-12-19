@@ -70,13 +70,13 @@ namespace SettingsSync
     ' Same list on every platform: Always, 10 s, 30 s, 1, 2, 5 and 10 min.
     function resumeOptions() as object
         return [
-            { label: "Always resume", value: "0" }
-            { label: "10 seconds", value: "10" }
-            { label: "30 seconds", value: "30" }
-            { label: "1 minute", value: "60" }
-            { label: "2 minutes", value: "120" }
-            { label: "5 minutes", value: "300" }
-            { label: "10 minutes", value: "600" }
+            { label: tr("Always resume"), value: "0" }
+            { label: tr("10 seconds"), value: "10" }
+            { label: tr("30 seconds"), value: "30" }
+            { label: tr("1 minute"), value: "60" }
+            { label: tr("2 minutes"), value: "120" }
+            { label: tr("5 minutes"), value: "300" }
+            { label: tr("10 minutes"), value: "600" }
         ]
     end function
 

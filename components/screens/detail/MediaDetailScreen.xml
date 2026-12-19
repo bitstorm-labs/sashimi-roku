@@ -139,7 +139,7 @@
             visible="false"
         />
 
-        <Label id="loadingLabel" text="Loading..." color="#8C8C8C"
+        <Label id="loadingLabel" text="" color="#8C8C8C"
                horizAlign="center" width="1920" translation="[0, 500]" visible="false">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
@@ -153,7 +153,7 @@
         </Label>
         <Group id="errorRetry" translation="[860, 560]" visible="false">
             <Rectangle id="errorRetryBg" width="200" height="56" />
-            <Label id="errorRetryLabel" text="Retry" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Label id="errorRetryLabel" text="" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

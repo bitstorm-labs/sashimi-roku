@@ -1,0 +1,54 @@
+' Widths from the drawn text, not from its character count. "52 + Len * 13"
+' fitted English in Inter, but a German label runs longer and a Japanese
+' glyph is twice as wide, so capsules and pills clipped their text. A
+' measured width is clamped: past maxW the label keeps the box and Roku's
+' Label ellipsizes it.
+namespace Measure
+
+    ' pad + measured, at least minW, at most maxW (0 = no limit).
+    function clamp(measured as integer, pad as integer, minW as integer, maxW as integer) as integer
+        w = measured + pad
+        if w < minW then w = minW
+        if maxW > 0 and w > maxW then w = maxW
+        return w
+    end function
+
+    ' A row with a title on the left and a value right-aligned on the right,
+    ' `room` wide between them less `gap`: { title, value } box widths that
+    ' fill it. Both fit: the title keeps its width, the value takes the rest.
+    ' Otherwise the one under half keeps its width and the other gets what is
+    ' left (and ellipsizes); both over half split it evenly.
+    function split(titleW as integer, valueW as integer, room as integer, gap as integer) as object
+        avail = room - gap
+        half = Int(avail / 2)
+        if titleW + valueW <= avail or titleW <= half then return { title: titleW, value: avail - titleW }
+        if valueW <= half then return { title: avail - valueW, value: valueW }
+        return { title: half, value: avail - half }
+    end function
+
+    ' The width text takes in font (a Font node or a "font:..." name).
+    function width(text as string, textFont as dynamic) as integer
+        if m.measureLabel = invalid then m.measureLabel = CreateObject("roSGNode", "Label")
+        probe = m.measureLabel
+        probe.font = textFont
+        probe.text = text
+        return Int(probe.boundingRect().width + 0.5)
+    end function
+
+    ' The box for a label's own text and font: clamp(width, pad, minW, maxW).
+    function fit(lbl as object, pad as integer, minW as integer, maxW as integer) as integer
+        return clamp(width(lbl.text, lbl.font), pad, minW, maxW)
+    end function
+
+    ' The widest of several texts in one font (a label whose text changes,
+    ' like a countdown, keeps one box).
+    function widest(texts as object, textFont as dynamic) as integer
+        best = 0
+        for each t in texts
+            w = width(t, textFont)
+            if w > best then best = w
+        end for
+        return best
+    end function
+
+end namespace

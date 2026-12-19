@@ -64,7 +64,7 @@ sub discover()
                     ' here so what the picker hands the login path is a URL,
                     ' and so two replies for the same server dedupe as one.
                     serverUrl = Http.normalizeServerUrl(parsed.Address)
-                    serverName = "Jellyfin Server"
+                    serverName = tr("Jellyfin Server")
                     if parsed.Name <> invalid and type(parsed.Name) = "String" then serverName = parsed.Name
 
                     if serverUrl <> "" and not seenUrls.DoesExist(serverUrl)

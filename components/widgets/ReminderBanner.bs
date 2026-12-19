@@ -1,12 +1,14 @@
 import "pkg:/source/utils/TimeFormat.bs"
 import "pkg:/source/utils/Reminders.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/I18n.bs"
 
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = "jellyfin"
     m.top.findNode("reminderBar").color = Theme.accent(kind)
     m.top.findNode("hint").color = Theme.accent(kind)
+    m.top.findNode("hint").text = tr("Press Play to watch")
     m.panel = m.top.findNode("panel")
     m.checkTimer = m.top.findNode("checkTimer")
     m.hideTimer = m.top.findNode("hideTimer")
@@ -44,9 +46,9 @@ sub check()
     ' long title never cuts off the part that says when it starts.
     m.top.findNode("headline").text = r.title
     if minutes > 0
-        m.top.findNode("detail").text = "Starts in " + minutes.toStr() + " min on " + station + "   ·   " + startClock(r.startEpoch)
+        m.top.findNode("detail").text = I18n.fmt(tr("Starts in %1 min on %2"), [minutes, station]) + "   ·   " + startClock(r.startEpoch)
     else
-        m.top.findNode("detail").text = "On now on " + station
+        m.top.findNode("detail").text = tr("On now on %1").Replace("%1", station)
     end if
     m.panel.visible = true
     m.global.reminderShowing = true

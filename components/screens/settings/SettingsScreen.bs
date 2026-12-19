@@ -17,6 +17,7 @@ import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/ServerPlugins.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -29,6 +30,7 @@ sub init()
     m.apiTask = m.top.findNode("apiTask")
     m.apiTask.control = "RUN"
     m.rowsGroup = m.top.findNode("rowsGroup")
+    m.top.findNode("heading").text = tr("Settings")
 
     m.rowW = 800
     m.rowH = 76
@@ -55,7 +57,7 @@ sub init()
     ' Values are Mbps (the stored unit); below 4K they are the player's
     ' quality tiers, so each also caps the picture width (StreamQuality).
     m.bitrateOptions = [
-        { label: "Auto", value: "0" },
+        { label: tr("Auto"), value: "0" },
         { label: "4K (80 Mbps)", value: "80" },
         { label: "1080p (20 Mbps)", value: "20" },
         { label: "720p (8 Mbps)", value: "8" },
@@ -75,8 +77,8 @@ sub init()
 
     ' First option is the default (currentValueLabel falls back to it).
     m.tvShuffleOptions = [
-        { label: "Random Episode", value: "randomEpisode" },
-        { label: "Random Show, Next Episode", value: "randomShowNextEpisode" }
+        { label: tr("Random Episode"), value: "randomEpisode" },
+        { label: tr("Random Show, Next Episode"), value: "randomShowNextEpisode" }
     ]
 
     ' Normal first: it is the default when nothing is stored.
@@ -90,36 +92,36 @@ sub init()
 
     m.allItems = [
         ' Never synced itself (WORK-106); on by default.
-        { key: SettingsSyncLocal.ENABLED_KEY, title: "Sync Settings Across Devices", kind: "toggle", default: "true", footer: "Playback, display and Home rows follow you to every Sashimi app signed in as you on this server." },
-        { key: "", title: "Servers", kind: "servers" },
+        { key: SettingsSyncLocal.ENABLED_KEY, title: tr("Sync Settings Across Devices"), kind: "toggle", default: "true", footer: tr("Playback, display and Home rows follow you to every Sashimi app signed in as you on this server.") },
+        { key: "", title: tr("Servers"), kind: "servers" },
         ' Which of the plugins Sashimi uses this server has; admins also see
         ' versions and status. Not on Plex, which has none of them.
-        { key: "", title: "Server Plugins", kind: "serverPlugins" },
+        { key: "", title: tr("Server Plugins"), kind: "serverPlugins" },
         ' One Plex sign-in, shared by the Plex servers and Requests; shown
         ' while there is one (shownItems).
-        { key: "", title: "Plex account", kind: "plexAccount" },
-        { key: "", title: "Requests", kind: "seerr" },
-        { key: "", title: "Home & Side Menu", kind: "homerows" },
-        { key: "maxBitrateMbps", title: "Maximum Bitrate", kind: "picker", options: m.bitrateOptions },
-        { key: "forceDirectPlay", title: "Always Play Original", kind: "toggle", default: "false" },
-        { key: "autoPlayNextEpisode", title: "Auto-Play Next Episode", kind: "toggle", default: "true" },
-        { key: "autoSkipIntro", title: "Auto-Skip Intro", kind: "toggle", default: "false" },
-        { key: "autoSkipCredits", title: "Auto-Skip Credits", kind: "toggle", default: "false" },
-        { key: "resumeThresholdSeconds", title: "Resume Threshold", kind: "picker", options: m.resumeOptions },
-        { key: "defaultViewMode", title: "Default View Mode", kind: "picker", options: m.viewModeOptions },
-        { key: "tvShuffleMode", title: "TV Shuffle", kind: "picker", options: m.tvShuffleOptions },
-        { key: "preferredAudioLanguage", title: "Audio Language", kind: "picker", options: m.languageOptions },
-        { key: "subtitlesDefaultOn", title: "Subtitles On By Default", kind: "toggle", default: "false" },
-        { key: "preferredSubtitleLanguage", title: "Subtitle Language", kind: "picker", options: m.languageOptions },
-        { key: "use24HourTime", title: "24-Hour Time", kind: "toggle", default: "false" },
-        { key: "showQualityBadges", title: "Show Quality Badges", kind: "toggle", default: "true" },
-        { key: "showReviewRatings", title: "Show Review Ratings", kind: "toggle", default: "true" },
-        { key: "useEpisodeRatings", title: "Use Episode Ratings", kind: "toggle", default: "false" },
-        { key: "playThemeSongs", title: "Play Theme Songs", kind: "toggle", default: "true" },
-        { key: "playHeroTrailers", title: "Play Trailers on Detail Screens", kind: "toggle", default: "true" },
-        { key: "", title: "Version", kind: "info", value: m.versionText },
-        { key: "", title: "Licenses", kind: "licenses" },
-        { key: "", title: "Sign Out", kind: "signout" }
+        { key: "", title: tr("Plex account"), kind: "plexAccount" },
+        { key: "", title: tr("Requests"), kind: "seerr" },
+        { key: "", title: tr("Home & Side Menu"), kind: "homerows" },
+        { key: "maxBitrateMbps", title: tr("Maximum Bitrate"), kind: "picker", options: m.bitrateOptions },
+        { key: "forceDirectPlay", title: tr("Always Play Original"), kind: "toggle", default: "false" },
+        { key: "autoPlayNextEpisode", title: tr("Auto-Play Next Episode"), kind: "toggle", default: "true" },
+        { key: "autoSkipIntro", title: tr("Auto-Skip Intro"), kind: "toggle", default: "false" },
+        { key: "autoSkipCredits", title: tr("Auto-Skip Credits"), kind: "toggle", default: "false" },
+        { key: "resumeThresholdSeconds", title: tr("Resume Threshold"), kind: "picker", options: m.resumeOptions },
+        { key: "defaultViewMode", title: tr("Default View Mode"), kind: "picker", options: m.viewModeOptions },
+        { key: "tvShuffleMode", title: tr("TV Shuffle"), kind: "picker", options: m.tvShuffleOptions },
+        { key: "preferredAudioLanguage", title: tr("Audio Language"), kind: "picker", options: m.languageOptions },
+        { key: "subtitlesDefaultOn", title: tr("Subtitles On By Default"), kind: "toggle", default: "false" },
+        { key: "preferredSubtitleLanguage", title: tr("Subtitle Language"), kind: "picker", options: m.languageOptions },
+        { key: "use24HourTime", title: tr("24-Hour Time"), kind: "toggle", default: "false" },
+        { key: "showQualityBadges", title: tr("Show Quality Badges"), kind: "toggle", default: "true" },
+        { key: "showReviewRatings", title: tr("Show Review Ratings"), kind: "toggle", default: "true" },
+        { key: "useEpisodeRatings", title: tr("Use Episode Ratings"), kind: "toggle", default: "false" },
+        { key: "playThemeSongs", title: tr("Play Theme Songs"), kind: "toggle", default: "true" },
+        { key: "playHeroTrailers", title: tr("Play Trailers on Detail Screens"), kind: "toggle", default: "true" },
+        { key: "", title: tr("Version"), kind: "info", value: m.versionText },
+        { key: "", title: tr("Licenses"), kind: "licenses" },
+        { key: "", title: tr("Sign Out"), kind: "signout" }
     ]
 
     ' The Dashboard is a side-menu entry now (Home & Side Menu), as on Apple.
@@ -174,7 +176,7 @@ end function
 ' Apple names the saved server; a Jellyfin entry's saved name is its address,
 ' so this says "your server" until the server tells its own name.
 function pluginsFallbackName() as string
-    return "your server"
+    return tr("your server")
 end function
 
 ' Once per server/user/admin flag unless forced (Refresh, Retry).
@@ -202,7 +204,7 @@ end sub
 sub setPluginsState(state as object)
     m.pluginsState = state
     for i = 0 to m.items.count() - 1
-        if m.items[i].kind = "serverPlugins" and i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if m.items[i].kind = "serverPlugins" and i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
     if m.pluginsPanel <> invalid then m.pluginsPanel.state = state
 end sub
@@ -252,7 +254,7 @@ end sub
 
 sub refreshValues()
     for i = 0 to m.items.count() - 1
-        if i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
 end sub
 
@@ -311,7 +313,7 @@ sub onWatchlistResponse()
         if r.success = true
             m.global.listsVersion = m.global.listsVersion + 1
         else
-            m.global.toastMessage = { message: "Couldn't update. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't update. Check your connection.") }
         end if
         loadPlex()
     end if
@@ -345,7 +347,7 @@ sub showPlexDialog()
     for each a in m.plexRow.actions
         labels.push(a.label)
     end for
-    labels.push("Cancel")
+    labels.push(tr("Cancel"))
     dialog.buttons = labels
     dialog.observeFieldScoped("buttonSelected", "onPlexButton")
     m.top.getScene().dialog = dialog
@@ -362,9 +364,9 @@ sub onPlexButton()
         m.top.connectPlex = true
     else if kind = "disconnect"
         d = createObject("roSGNode", "StandardMessageDialog")
-        d.title = "Disconnect Plex?"
-        d.message = ["Your Watchlist stays as it is and stops syncing with Plex."]
-        d.buttons = Confirm.buttons("Disconnect")
+        d.title = tr("Disconnect Plex?")
+        d.message = [tr("Your Watchlist stays as it is and stops syncing with Plex.")]
+        d.buttons = Confirm.buttons(tr("Disconnect"))
         d.observeFieldScoped("buttonSelected", "onPlexDisconnectButton")
         m.top.getScene().dialog = d
     end if
@@ -380,7 +382,7 @@ end sub
 
 sub onSeerrChanged()
     for i = 0 to m.items.count() - 1
-        if m.items[i].kind = "seerr" and i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if m.items[i].kind = "seerr" and i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
 end sub
 
@@ -389,15 +391,15 @@ function currentValueLabel(item as object) as string
         return item.options[pickerIndex(item)].label
     else if item.kind = "toggle"
         v = AppSettings.read(item.key, item.default)
-        if v = "true" then return "On"
-        return "Off"
+        if v = "true" then return tr("On")
+        return tr("Off")
     else if item.kind = "info"
         return item.value
     else if item.kind = "plex"
         if m.plexRow <> invalid then return m.plexRow.value
         return ""
     else if item.kind = "plexAccount"
-        return PlexAccount.username() + " " + Chr(183) + " Sign Out of Plex"
+        return PlexAccount.username() + " " + Chr(183) + " " + tr("Sign Out of Plex")
     else if item.kind = "servers"
         ' On Plex, which server (a Jellyfin one says it in the switcher).
         if Caps.isPlex(m.kind)
@@ -440,7 +442,6 @@ sub buildRows()
         title.text = item.title
         title.translation = [28, 0]
         title.height = m.rowH
-        title.width = 460
         title.vertAlign = "center"
         if item.kind = "signout"
             title.color = "#FF5555"
@@ -455,25 +456,16 @@ sub buildRows()
 
         value = CreateObject("roSGNode", "Label")
         value.text = currentValueLabel(item)
-        ' Wide enough for "Random Show, Next Episode"; right-aligned, so the
-        ' short values sit where they always did.
-        value.translation = [m.rowW - 428, 0]
         value.height = m.rowH
-        value.width = 400
         value.vertAlign = "center"
         value.horizAlign = "right"
         value.color = "#BFBFBF"
-        if item.kind = "serverPlugins"
-            ' "5 of 5 found on <server> · 1 needs attention" needs more
-            ' room than a picker value; the title is short.
-            value.translation = [240, 0]
-            value.width = m.rowW - 268
-        end if
         vf = CreateObject("roSGNode", "Font")
         vf.uri = "pkg:/fonts/Inter-Medium.ttf"
         vf.size = 24
         value.font = vf
         row.appendChild(value)
+        fitRow(title, value)
 
         rowPitch = m.rowH + m.rowSpacing
         if item.footer <> invalid
@@ -493,11 +485,28 @@ sub buildRows()
         end if
 
         m.rowsGroup.appendChild(row)
-        m.rows.push({ bg: bg, group: row, value: value })
+        m.rows.push({ bg: bg, group: row, title: title, value: value })
         y += rowPitch
     end for
 
     updateFocus()
+end sub
+
+' A row's title and value share its width from their drawn text: a long
+' translated title or value takes the room the other doesn't use, and
+' ellipsizes only when both are long (Measure.split).
+sub fitRow(title as object, value as object)
+    room = m.rowW - 56
+    widths = Measure.split(Measure.width(title.text, title.font), Measure.width(value.text, value.font), room, 24)
+    title.width = widths.title
+    value.width = widths.value
+    value.translation = [28 + room - widths.value, 0]
+end sub
+
+sub setRowValue(i as integer, text as string)
+    if i < 0 or i >= m.rows.count() then return
+    m.rows[i].value.text = text
+    fitRow(m.rows[i].title, m.rows[i].value)
 end sub
 
 sub onFocusGained()
@@ -561,7 +570,7 @@ sub activateRow(index as integer)
             if SettingsSyncLocal.enabled() then SettingsSyncLocal.requestSync()
         end if
         SettingsSyncLocal.recordChange(item.key)
-        m.rows[index].value.text = currentValueLabel(item)
+        setRowValue(index, currentValueLabel(item))
     else if item.kind = "picker"
         idx = (pickerIndex(item) + 1) mod item.options.count()
         AppSettings.write(item.key, item.options[idx].value)
@@ -569,7 +578,7 @@ sub activateRow(index as integer)
         ' A new default is the newer decision, so it replaces a mode picked in
         ' the player earlier this session (same rule as the Apple client).
         if item.key = "defaultViewMode" then m.global.sessionViewMode = ""
-        m.rows[index].value.text = currentValueLabel(item)
+        setRowValue(index, currentValueLabel(item))
     else if item.kind = "servers"
         openServersManager()
     else if item.kind = "homerows"
@@ -598,12 +607,12 @@ end sub
 
 sub showAboutDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "About Sashimi"
+    dialog.title = tr("About Sashimi")
     dialog.message = [
-        "Sashimi for Roku " + m.versionText,
-        "A client for your own Jellyfin media server."
+        tr("Sashimi for Roku %1").Replace("%1", m.versionText),
+        tr("A client for your own Jellyfin media server.")
     ]
-    dialog.buttons = ["Close"]
+    dialog.buttons = [tr("Close")]
     dialog.observeFieldScoped("buttonSelected", "onAboutButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -618,11 +627,11 @@ end sub
 ' when it was made with Plex. MainScene does the clearing.
 sub showPlexSignOutDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Sign Out of Plex?"
-    lines = ["This removes:", Chr(8226) + " Plex servers on this Roku"]
-    if Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod()) then lines.push(Chr(8226) + " Requests sign-in")
+    dialog.title = tr("Sign Out of Plex?")
+    lines = [tr("This removes:"), Chr(8226) + " " + tr("Plex servers on this Roku")]
+    if Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod()) then lines.push(Chr(8226) + " " + tr("Requests sign-in"))
     dialog.message = lines
-    dialog.buttons = Confirm.buttons("Sign Out of Plex")
+    dialog.buttons = Confirm.buttons(tr("Sign Out of Plex"))
     dialog.observeFieldScoped("buttonSelected", "onPlexSignOutButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -640,9 +649,9 @@ end sub
 
 sub showSignOutDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Sign Out"
-    dialog.message = ["Are you sure you want to sign out?"]
-    dialog.buttons = Confirm.buttons("Sign Out")
+    dialog.title = tr("Sign Out")
+    dialog.message = [tr("Are you sure you want to sign out?")]
+    dialog.buttons = Confirm.buttons(tr("Sign Out"))
     dialog.observeFieldScoped("buttonSelected", "onSignOutButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -726,7 +735,7 @@ end function
 sub openHomeRowsEditor()
     cfg = Registry.readJson("settings", "homeRowOrder")
     if cfg = invalid or type(cfg) <> "roArray" or cfg.count() = 0
-        m.global.toastMessage = { message: "Visit the Home tab first to load your libraries" }
+        m.global.toastMessage = { message: tr("Visit the Home tab first to load your libraries") }
         return
     end if
     ' Requests and the Dashboard are listed only while they exist (a Seerr
@@ -776,7 +785,7 @@ sub renderHomeRows()
         bg.opacity = 1.0
         m.hrPanel.appendChild(bg)
         title = CreateObject("roSGNode", "Label")
-        title.text = "Home & Side Menu"
+        title.text = tr("Home & Side Menu")
         title.color = "#FFFFFF"
         f = CreateObject("roSGNode", "Font")
         f.uri = "pkg:/fonts/Inter-Bold.ttf"
@@ -785,7 +794,8 @@ sub renderHomeRows()
         title.translation = [560, 90]
         m.hrPanel.appendChild(title)
         hint = CreateObject("roSGNode", "Label")
-        hint.text = "Up/Down select " + Chr(8226) + " Left/Right move " + Chr(8226) + " OK Home " + Chr(8226) + " * Side menu " + Chr(8226) + " Back done"
+        sep = " " + Chr(8226) + " "
+        hint.text = tr("Up/Down select") + sep + tr("Left/Right move") + sep + tr("OK Home") + sep + tr("* Side menu") + sep + tr("Back done")
         hint.color = "#888888"
         f2 = CreateObject("roSGNode", "Font")
         f2.uri = "pkg:/fonts/Inter-Medium.ttf"
@@ -794,7 +804,7 @@ sub renderHomeRows()
         hint.translation = [560, 150]
         m.hrPanel.appendChild(hint)
         ' Column heads over the two toggles.
-        for each head in [{ text: "Home", x: 1100 }, { text: "Side menu", x: 1220 }]
+        for each head in [{ text: tr("Home"), x: 1100 }, { text: tr("Side menu"), x: 1220 }]
             hl = CreateObject("roSGNode", "Label")
             hl.text = head.text
             hl.color = "#888888"
@@ -808,7 +818,7 @@ sub renderHomeRows()
         m.hrRows.translation = [560, 236]
         m.hrPanel.appendChild(m.hrRows)
         m.hrFooter = CreateObject("roSGNode", "Label")
-        m.hrFooter.text = "Always in the side menu: Home first, Settings last"
+        m.hrFooter.text = tr("Always in the side menu: Home first, Settings last")
         m.hrFooter.color = "#888888"
         m.hrFooter.font = hrFont("pkg:/fonts/Inter-Medium.ttf", 22)
         m.hrPanel.appendChild(m.hrFooter)
@@ -833,7 +843,7 @@ sub renderHomeRows()
         end if
         cell.appendChild(bg)
         lbl = CreateObject("roSGNode", "Label")
-        lbl.text = c.name
+        lbl.text = RailItems.displayName(c)
         lbl.width = 500
         lbl.height = 60
         noteText = RailItems.note(c)
@@ -900,8 +910,8 @@ sub renderHomeRows()
 end sub
 
 function hrMarkText(mark as string) as string
-    if mark = "on" then return "On"
-    if mark = "off" then return "Off"
+    if mark = "on" then return tr("On")
+    if mark = "off" then return tr("Off")
     return Chr(8212)
 end function
 
@@ -929,7 +939,7 @@ sub closeHomeRowsEditor()
     saveHomeRows()
     m.hrOpen = false
     if m.hrPanel <> invalid then m.hrPanel.visible = false
-    m.global.toastMessage = { message: "Saved" }
+    m.global.toastMessage = { message: tr("Saved") }
     ' The rail rebuilds from the saved config (Sidebar.onHomeRowsChanged).
     m.global.homeRowsVersion = m.global.homeRowsVersion + 1
 end sub
@@ -995,7 +1005,7 @@ sub renderServers()
         bg.opacity = 1.0
         m.svPanel.appendChild(bg)
         t = CreateObject("roSGNode", "Label")
-        t.text = "Servers"
+        t.text = tr("Servers")
         t.color = "#FFFFFF"
         f = CreateObject("roSGNode", "Font")
         f.uri = "pkg:/fonts/Inter-Bold.ttf"
@@ -1004,7 +1014,8 @@ sub renderServers()
         t.translation = [560, 90]
         m.svPanel.appendChild(t)
         h = CreateObject("roSGNode", "Label")
-        h.text = "OK switch " + Chr(8226) + " * remove " + Chr(8226) + " Back done"
+        sep = " " + Chr(8226) + " "
+        h.text = tr("OK switch") + sep + tr("* remove") + sep + tr("Back done")
         h.color = "#888888"
         f2 = CreateObject("roSGNode", "Font")
         f2.uri = "pkg:/fonts/Inter-Medium.ttf"
@@ -1027,7 +1038,7 @@ sub renderServers()
     for each srv in m.svList
         rows.push(ServerKind.switchLabel(srv, srv.id = activeId))
     end for
-    rows.push("+ Add Server")
+    rows.push(tr("+ Add Server"))
     for i = 0 to rows.count() - 1
         cell = CreateObject("roSGNode", "Group")
         cell.translation = [0, i * 68]
@@ -1097,7 +1108,7 @@ sub confirmRemoveServer(srv as object)
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = Confirm.removeServerTitle(Filmography.serverLabel(srv))
     dialog.message = [Confirm.removeServerMessage(m.svList.count() = 1, srv.id = activeId)]
-    dialog.buttons = Confirm.buttons("Remove")
+    dialog.buttons = Confirm.buttons(tr("Remove"))
     dialog.observeFieldScoped("buttonSelected", "onRemoveServerButton")
     m.top.getScene().dialog = dialog
 end sub

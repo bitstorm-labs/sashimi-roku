@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' SashimiTV channel management (Channels plugin 0.11+, `/VirtualChannels/Manage`),
 ' the Roku side of what sashimi-apple shipped in #565. Admin-only on the server;
@@ -30,13 +31,13 @@ namespace ChannelManagement
     function errorMessage(result as object, loading as boolean) as string
         if result.detail <> invalid and result.detail <> "" then return result.detail
         code = result.code
-        if code = 400 then return "The server didn't accept that change."
-        if code = 401 or code = 403 then return "Only server administrators can manage channels."
-        if code = 404 and loading then return "This server's Channels plugin can't manage channels yet. Update the plugin and try again."
-        if code = 404 then return "That channel or title no longer exists, or it comes from a rule set in the dashboard."
-        if code = 503 then return "The Channels plugin isn't running on the server."
-        if code = 0 then return "The server didn't answer in time. Try again."
-        return "Couldn't reach the server. Try again."
+        if code = 400 then return tr("The server didn't accept that change.")
+        if code = 401 or code = 403 then return tr("Only server administrators can manage channels.")
+        if code = 404 and loading then return tr("This server's Channels plugin can't manage channels yet. Update the plugin and try again.")
+        if code = 404 then return tr("That channel or title no longer exists, or it comes from a rule set in the dashboard.")
+        if code = 503 then return tr("The Channels plugin isn't running on the server.")
+        if code = 0 then return tr("The server didn't answer in time. Try again.")
+        return tr("Couldn't reach the server. Try again.")
     end function
 
     ' ---------- Model (render thread) ----------
@@ -133,8 +134,8 @@ namespace ChannelManagement
 
     ' "(via Science Fiction)" beside a rule-sourced checkmark.
     function viaLabel(opt as object) as string
-        if opt.ruleSummary = invalid or opt.ruleSummary = "" then return "(via a rule)"
-        return "(via " + opt.ruleSummary + ")"
+        if opt.ruleSummary = invalid or opt.ruleSummary = "" then return tr("(via a rule)")
+        return tr("(via %1)").Replace("%1", opt.ruleSummary)
     end function
 
     ' Under a scheduled channel's name: which dayparts already carry the title.
@@ -146,8 +147,8 @@ namespace ChannelManagement
             if opt.state = "ViaRule" then anyRule = true
         end for
         if added.count() > 0 then return Chr(10003) + " " + added.join(", ")
-        if anyRule then return "Airs through a rule"
-        return "Scheduled " + Chr(183) + " pick a daypart"
+        if anyRule then return tr("Airs through a rule")
+        return tr("Scheduled · pick a daypart")
     end function
 
     function dayparts(channel as object) as object
@@ -200,21 +201,27 @@ namespace ChannelManagement
     ' "12 titles added", or what makes a scheduled channel different.
     function managementSummary(channel as object) as string
         count = addedCount(channel)
-        added = count.toStr() + " titles added"
-        if count = 1 then added = "1 title added"
+        added = tr("%1 titles added").Replace("%1", count.toStr())
+        if count = 1 then added = tr("1 title added")
         if not isTrue(channel.IsScheduled) then return added
         parts = dayparts(channel).count()
-        partsText = parts.toStr() + " dayparts"
-        if parts = 1 then partsText = "1 daypart"
-        return "Scheduled " + Chr(183) + " " + partsText + " " + Chr(183) + " " + added
+        partsText = tr("%1 dayparts").Replace("%1", parts.toStr())
+        if parts = 1 then partsText = tr("1 daypart")
+        return tr("Scheduled") + " " + Chr(183) + " " + partsText + " " + Chr(183) + " " + added
     end function
 
-    ' "Series · 2018".
+    ' "Series · 2018". Type is Jellyfin's enum, shown in the viewer's words.
     function itemDetailLine(item as object) as string
         parts = []
-        if item.Type <> invalid and item.Type <> "" then parts.push(item.Type)
+        if item.Type <> invalid and item.Type <> "" then parts.push(typeLabel(item.Type))
         if item.ProductionYear <> invalid then parts.push(item.ProductionYear.toStr())
         return parts.join(" " + Chr(183) + " ")
+    end function
+
+    function typeLabel(kind as string) as string
+        words = { Series: tr("Series"), Movie: tr("Movie"), Video: tr("Video"), Season: tr("Season"), Episode: tr("Episode") }
+        if words.DoesExist(kind) then return words[kind]
+        return kind
     end function
 
     ' "18:00–24:00 · Seasonal", or "All day".
@@ -223,11 +230,11 @@ namespace ChannelManagement
         endMin = 1440
         if daypart.StartMinutes <> invalid then startMin = daypart.StartMinutes
         if daypart.EndMinutes <> invalid then endMin = daypart.EndMinutes
-        text = "All day"
+        text = tr("All day")
         if not (startMin = 0 and (endMin = 1440 or endMin = 0))
             text = clock(startMin) + Chr(8211) + clock(endMin)
         end if
-        if isTrue(daypart.IsSeasonal) then text += " " + Chr(183) + " Seasonal"
+        if isTrue(daypart.IsSeasonal) then text += " " + Chr(183) + " " + tr("Seasonal")
         return text
     end function
 
@@ -242,7 +249,7 @@ namespace ChannelManagement
     ' dashboard in v1.
     function ruleSentence(daypart as object) as string
         if daypart.RuleSummary = invalid or daypart.RuleSummary = "" then return ""
-        return "Also airs: " + daypart.RuleSummary + " " + Chr(8212) + " edit rules in the Jellyfin dashboard."
+        return tr("Also airs: %1 — edit rules in the Jellyfin dashboard.").Replace("%1", daypart.RuleSummary)
     end function
 
     ' A logo by key, not by channel: the picker shows keys no channel wears

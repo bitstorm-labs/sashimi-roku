@@ -23,6 +23,8 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS MediaDetailView parity with a Roku-native focus model:
 '  - Fixed header (backdrop/logo/title/meta/ratings/badges/overview)
@@ -38,6 +40,8 @@ sub init()
     m.top.findNode("endsAtLabel").color = Theme.accent(kind)
     m.top.findNode("errorRetryBg").color = Theme.accent(kind)
     m.top.findNode("errorRetryLabel").color = Theme.onAccent(kind)
+    m.top.findNode("errorRetryLabel").text = tr("Retry")
+    m.top.findNode("loadingLabel").text = tr("Loading...")
     m.statusPill = invalid
     m.badgesEndX = 0
     m.seriesStatus = invalid
@@ -211,9 +215,9 @@ end function
 sub confirmSwitchServer()
     label = Filmography.serverLabel(m.pinned)
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Switch to " + label + "?"
-    dialog.message = ["This title is on " + label + ". Playing it makes " + label + " your active server, and Sashimi reloads there."]
-    dialog.buttons = ["Switch", "Cancel"]
+    dialog.title = tr("Switch to %1?").Replace("%1", label)
+    dialog.message = [tr("This title is on %1. Playing it makes %1 your active server, and Sashimi reloads there.").Replace("%1", label)]
+    dialog.buttons = [tr("Switch"), tr("Cancel")]
     dialog.observeFieldScoped("buttonSelected", "onSwitchServerDialog")
     m.top.getScene().dialog = dialog
 end sub
@@ -280,7 +284,7 @@ sub onApiResponse()
         end if
     else if action = "markPlayed" or action = "markUnplayed"
         if response.success and m.item <> invalid
-            m.global.toastMessage = { message: "Updated" }
+            m.global.toastMessage = { message: tr("Updated") }
             ' Home must refresh on return even inside its 20s debounce —
             ' the just-toggled show otherwise lingers in Continue Watching.
             m.global.watchStateDirty = true
@@ -317,14 +321,14 @@ sub onApiResponse()
         if response.success and response.items <> invalid and response.items.count() > 0
             m.top.playItem = { item: response.items[0], action: "play" }
         else if not response.success
-            m.global.toastMessage = { message: "Couldn't load the trailer. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't load the trailer. Check your connection.") }
         end if
     end if
     pumpQueue()
 end sub
 
 function watchStateFailureMessage() as string
-    return "Couldn't update. Check your connection."
+    return tr("Couldn't update. Check your connection.")
 end function
 
 ' What a deep link is allowed to resolve to: something this screen can play, or
@@ -432,7 +436,7 @@ sub onItemLoaded(response as object)
         else if m.item <> invalid
             ' A re-fetch after a watched-state toggle failing changes nothing
             ' that is already on screen — keep the detail and just say so.
-            m.global.toastMessage = { message: "Couldn't reach the server. Try again." }
+            m.global.toastMessage = { message: tr("Couldn't reach the server. Try again.") }
         else
             ' In-app navigation has a screen to go back to, so stay put and
             ' offer a retry instead of popping the user home.
@@ -580,7 +584,7 @@ end sub
 ' ---------- Failed load ----------
 
 sub showLoadError()
-    m.errorLabel.text = "Couldn't load this title."
+    m.errorLabel.text = tr("Couldn't load this title.")
     m.errorLabel.visible = true
     m.errorRetry.visible = true
     if m.top.isInFocusChain() then m.errorRetry.setFocus(true)
@@ -660,7 +664,7 @@ sub onPlayTargetFirst(response as object)
     else if m.pendingPlay
         ' Nothing playable and the viewer already pressed Play.
         m.pendingPlay = false
-        m.global.toastMessage = { message: "No episodes to play" }
+        m.global.toastMessage = { message: tr("No episodes to play") }
     end if
 end sub
 
@@ -974,7 +978,7 @@ sub setHeader(item as object)
     if m.itemType = "Season" and item.SeriesName <> invalid and item.SeriesName <> "" then title = YT.cleanTitle(item.SeriesName)
     ' S:E prefix only for regular (non-YouTube) episodes
     if m.itemType = "Episode" and not m.isYouTube and item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid
-        title = "S" + str(item.ParentIndexNumber).Trim() + ":E" + str(item.IndexNumber).Trim() + " " + Chr(8226) + " " + title
+        title = I18n.fmt(tr("S%1:E%2"), [str(item.ParentIndexNumber).Trim(), str(item.IndexNumber).Trim()]) + " " + Chr(8226) + " " + title
     end if
     m.titleLabel.text = title
 
@@ -984,14 +988,14 @@ sub setHeader(item as object)
         if item.PremiereDate <> invalid and Len(item.PremiereDate) >= 10 then meta.push(YT.formatDateLong(item.PremiereDate))
         if item.RunTimeTicks <> invalid and item.RunTimeTicks > 0
             mins = Int(item.RunTimeTicks / 600000000)
-            if mins > 0 then meta.push(str(mins).Trim() + " min")
+            if mins > 0 then meta.push(tr("%1 min").Replace("%1", str(mins).Trim()))
             dt = CreateObject("roDateTime")
             dt.ToLocalTime()
             totalMin = dt.GetHours() * 60 + dt.GetMinutes() + Int(item.RunTimeTicks / 600000000)
             eh = (totalMin \ 60) mod 24
             em = totalMin mod 60
             ' 24-Hour Time setting honored via shared helper
-            m.endsAtText = "Ends at " + TimeFormat.clock(eh, em)
+            m.endsAtText = tr("Ends at %1").Replace("%1", TimeFormat.clock(eh, em))
         end if
     else if m.itemType = "Series"
         line = SeriesMeta.line(item.ProductionYear, item.ChildCount)
@@ -1009,9 +1013,9 @@ sub setHeader(item as object)
                 hours = Int(minutes / 60)
                 mins2 = minutes mod 60
                 if hours > 0
-                    meta.push(str(hours).Trim() + "h " + str(mins2).Trim() + "m")
+                    meta.push(I18n.fmt(tr("%1h %2m"), [str(hours).Trim(), str(mins2).Trim()]))
                 else
-                    meta.push(str(mins2).Trim() + "m")
+                    meta.push(tr("%1m").Replace("%1", str(mins2).Trim()))
                 end if
             end if
             dt2 = CreateObject("roDateTime")
@@ -1020,7 +1024,7 @@ sub setHeader(item as object)
             eh2 = (totalMin2 \ 60) mod 24
             em2 = totalMin2 mod 60
             ' 24-Hour Time setting honored via shared helper
-            m.endsAtText = "Ends at " + TimeFormat.clock(eh2, em2)
+            m.endsAtText = tr("Ends at %1").Replace("%1", TimeFormat.clock(eh2, em2))
         end if
     end if
     metaStr = ""
@@ -1240,7 +1244,10 @@ sub buildTags(item as object)
     end if
     tx = 0
     for each t in tags
-        bw = 24 + Len(t) * 10
+        tagFont = CreateObject("roSGNode", "Font")
+        tagFont.uri = "pkg:/fonts/Inter-Medium.ttf"
+        tagFont.size = 17
+        bw = Measure.clamp(Measure.width(t, tagFont), 24, 0, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
         bg.width = bw
@@ -1346,7 +1353,10 @@ end sub
 
 ' One white capsule chip on the badges line at x; returns the next x.
 function addTextBadge(text as string, x as integer) as integer
-    bw = 22 + Len(text) * 10
+    badgeFont = CreateObject("roSGNode", "Font")
+    badgeFont.uri = "pkg:/fonts/Inter-Bold.ttf"
+    badgeFont.size = 15
+    bw = Measure.clamp(Measure.width(text, badgeFont), 22, 0, 300)
     bg = CreateObject("roSGNode", "Poster")
     bg.uri = "pkg:/images/badge_r6.9.png"
     bg.width = bw
@@ -1516,13 +1526,13 @@ sub runAction(kind as string)
     else if kind = "more"
         showMoreDialog()
     else if kind = "fullOverview"
-        showTextPanel(item.Name, [fullOverviewText()], "Close")
+        showTextPanel(item.Name, [fullOverviewText()], tr("Close"))
     else if kind = "fileInfo"
         ' PlaybackInfo's source; else one the item itself carries (a Plex
         ' item maps its Media/Part/Stream into MediaSources).
         src = m.mediaSource
         if src = invalid and type(item.MediaSources) = "roArray" and item.MediaSources.count() > 0 then src = item.MediaSources[0]
-        showTextPanel("File Info", FileInfo.lines(src), "OK")
+        showTextPanel(tr("File Info"), FileInfo.lines(src), tr("OK"))
     else if kind = "refreshMetadata"
         if DetailActions.canRefreshMetadata(Caps.forKind(titleKind()).refreshMetadata, titleIsAdministrator())
             enqueue({ action: "refreshMetadata", itemId: item.Id })
@@ -1562,7 +1572,7 @@ sub confirmDelete()
     if item.Type = invalid then item = { Name: m.item.Name, SeriesName: m.item.SeriesName, Type: m.itemType }
     dialog.title = Confirm.deleteItemTitle(item)
     dialog.message = [Confirm.deleteItemMessage(m.itemType)]
-    dialog.buttons = Confirm.buttons("Delete")
+    dialog.buttons = Confirm.buttons(tr("Delete"))
     dialog.observeFieldScoped("buttonSelected", "onDeleteButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -1609,9 +1619,9 @@ sub onListsResponse(response as object)
     if response.op = "picker"
         if response.success <> true
             if response.error = "noAnchor"
-                m.global.toastMessage = { message: "This show has no episodes to add yet." }
+                m.global.toastMessage = { message: tr("This show has no episodes to add yet.") }
             else
-                m.global.toastMessage = { message: "Couldn't load your lists. Check your connection." }
+                m.global.toastMessage = { message: tr("Couldn't load your lists. Check your connection.") }
             end if
             return
         end if
@@ -1621,21 +1631,21 @@ sub onListsResponse(response as object)
             if response.added = true then m.global.listsVersion = m.global.listsVersion + 1
             m.global.toastMessage = { message: ListsModel.addedMessage(Watchlist.NAME(), response.added <> true) }
         else
-            m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
         end if
     else if response.op = "add"
         if response.success = true
             if response.already <> true then m.global.listsVersion = m.global.listsVersion + 1
             m.global.toastMessage = { message: ListsModel.addedMessage(response.listName, response.already = true) }
         else
-            m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
         end if
     else if response.op = "create"
         if response.success = true
             m.global.listsVersion = m.global.listsVersion + 1
             m.global.toastMessage = { message: ListsModel.addedMessage(response.listName, false) }
         else
-            m.global.toastMessage = { message: "Couldn't create the list. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't create the list. Check your connection.") }
         end if
     end if
 end sub
@@ -1649,7 +1659,7 @@ sub showListPicker(response as object)
     ' allowNew is false for a show with no episodes yet: only the Watchlist,
     ' which stores ids, can take it.
     buttons = ListsModel.pickerLabels(response.lists, response.allowNew <> false)
-    buttons.push("Cancel")
+    buttons.push(tr("Cancel"))
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onListPickerButton")
     m.top.getScene().dialog = dialog
@@ -1681,10 +1691,10 @@ end sub
 
 sub showNewListDialog(text = "" as string)
     dialog = createObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = "New List"
-    dialog.message = ["Lists are private until you make them public."]
+    dialog.title = tr("New List")
+    dialog.message = [tr("Lists are private until you make them public.")]
     dialog.text = text
-    dialog.buttons = ["Create and Add", ListsModel.publicLabel(m.newListPublic), "Cancel"]
+    dialog.buttons = [tr("Create and Add"), ListsModel.publicLabel(m.newListPublic), tr("Cancel")]
     dialog.observeFieldScoped("buttonSelected", "onNewListButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -1766,7 +1776,7 @@ sub showMoreDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = m.item.Name
     buttons = DetailActions.labels(m.moreMenu)
-    buttons.push("Cancel")
+    buttons.push(tr("Cancel"))
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onMoreDialogButton")
     m.top.getScene().dialog = dialog
@@ -1825,13 +1835,13 @@ sub onEpisodesLoaded(response as object)
 
     if m.itemType = "Series" and m.seasons.count() > 0
         srow = m.rowContent.createChild("ContentNode")
-        srow.title = "Seasons"
+        srow.title = tr("Seasons")
         for i = 0 to m.seasons.count() - 1
             s = m.seasons[i]
             child = srow.createChild("ContentNode")
             child.addFields({ kind: "season", isSelected: false })
             child.kind = "season"
-            name = "Season"
+            name = tr("Season")
             if s.Name <> invalid then name = s.Name
             child.title = name
             child.isSelected = (i = m.selectedSeasonIndex)
@@ -1840,7 +1850,7 @@ sub onEpisodesLoaded(response as object)
     end if
 
     erow = m.rowContent.createChild("ContentNode")
-    if m.itemType = "Episode" then erow.title = "More Episodes" else erow.title = "Episodes"
+    if m.itemType = "Episode" then erow.title = tr("More Episodes") else erow.title = tr("Episodes")
     currentId = ""
     if m.itemType = "Episode" then currentId = m.item.Id
     for each ep in episodes
@@ -1854,13 +1864,13 @@ sub onEpisodesLoaded(response as object)
         if m.isYouTube
             if ep.PremiereDate <> invalid and Len(ep.PremiereDate) >= 10 then sub_ = Left(ep.PremiereDate, 10)
         else if ep.ParentIndexNumber <> invalid and ep.IndexNumber <> invalid
-            sub_ = "S" + str(ep.ParentIndexNumber).Trim() + ":E" + str(ep.IndexNumber).Trim()
+            sub_ = I18n.fmt(tr("S%1:E%2"), [str(ep.ParentIndexNumber).Trim(), str(ep.IndexNumber).Trim()])
         end if
         if ep.RunTimeTicks <> invalid
             mins = Int(ep.RunTimeTicks / 600000000)
             if mins > 0
                 if sub_ <> "" then sub_ += " " + Chr(8226) + " "
-                sub_ += str(mins).Trim() + " min"
+                sub_ += tr("%1 min").Replace("%1", str(mins).Trim())
             end if
         end if
         child.description = sub_
@@ -1903,7 +1913,7 @@ sub updateSeasonState()
         buildButtons()
         if m.pendingPlay
             m.pendingPlay = false
-            m.global.toastMessage = { message: "No episodes to play" }
+            m.global.toastMessage = { message: tr("No episodes to play") }
         end if
         return
     end if
@@ -1936,7 +1946,7 @@ sub buildCastRow(item as object)
     if ordered.count() = 0 then return
 
     crow = m.rowContent.createChild("ContentNode")
-    crow.title = "Cast & Crew"
+    crow.title = tr("Cast & Crew")
     seen = {}
     for each person in ordered
         if crow.getChildCount() >= 20 then exit for
@@ -1953,7 +1963,7 @@ sub buildCastRow(item as object)
             if person.Role <> invalid and person.Role <> ""
                 desc = person.Role
             else if person.Type <> invalid and person.Type <> "Actor" and person.Type <> "GuestStar"
-                desc = person.Type
+                desc = Filmography.creditType(person.Type)
             end if
             child.description = desc
             ' Plex hands its own photo url (PlexThumb); Jellyfin an id + tag.
@@ -2196,7 +2206,7 @@ function showSeasonOptions() as boolean
     m.chipMenu = DetailActions.seasonChipMenu(played)
 
     buttons = DetailActions.labels(m.chipMenu)
-    buttons.push("Cancel")
+    buttons.push(tr("Cancel"))
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = SeasonPage.seasonName(season)
     dialog.buttons = buttons
@@ -2239,9 +2249,9 @@ end sub
 sub confirmSeasonWatch(season as object, index as integer, played as boolean)
     m.seasonAction = { season: season, index: index, played: played }
     name = SeasonPage.seasonName(season)
-    if name = "" then name = "this season"
-    msg = "Mark every episode in " + name + " as watched?"
-    if played then msg = "Mark every episode in " + name + " as unwatched?"
+    if name = "" then name = tr("this season")
+    msg = tr("Mark every episode in %1 as watched?").Replace("%1", name)
+    if played then msg = tr("Mark every episode in %1 as unwatched?").Replace("%1", name)
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = name
     dialog.message = [msg]
@@ -2276,9 +2286,9 @@ sub onSeasonWatchResponse(response as object)
             return
         end if
         if action = "markPlayed"
-            m.global.toastMessage = { message: "Season marked watched" }
+            m.global.toastMessage = { message: tr("Season marked watched") }
         else
-            m.global.toastMessage = { message: "Season marked unwatched" }
+            m.global.toastMessage = { message: tr("Season marked unwatched") }
         end if
         ' Home refreshes Continue Watching / Next Up on return.
         m.global.watchStateDirty = true

@@ -179,21 +179,21 @@ namespace PlexTv
 
     ' The pick list's tag for a server: Offline, Yours, or Shared by <owner>.
     function serverTag(server as object) as string
-        if server.online <> true then return "Offline"
-        if server.owned = true then return "Yours"
-        if server.ownerName <> "" then return "Shared by " + server.ownerName
-        return "Shared"
+        if server.online <> true then return tr("Offline")
+        if server.owned = true then return tr("Yours")
+        if server.ownerName <> "" then return tr("Shared by %1").Replace("%1", server.ownerName)
+        return tr("Shared")
     end function
 
     ' The add button for n ticked servers.
     function addLabel(n as integer) as string
-        if n <= 0 then return "Add servers"
-        if n = 1 then return "Add 1 server"
-        return "Add " + n.ToStr().Trim() + " servers"
+        if n <= 0 then return tr("Add servers")
+        if n = 1 then return tr("Add 1 server")
+        return tr("Add %1 servers").Replace("%1", n.ToStr().Trim())
     end function
 
     function unreachableText(name as string) as string
-        return "Couldn't reach " + name + ". Check it's on."
+        return tr("Couldn't reach %1. Check it's on.").Replace("%1", name)
     end function
 
     ' Servers ticked by default on the pick list: the ones online. An

@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' What the detail screen offers and where: the action row under the header,
 ' the More menu, and the Options (*) menu on a series' season chip (#246).
 ' Navigation (Go to Series / Go to Season) and admin tools (Add to Channel)
@@ -37,33 +39,33 @@ namespace DetailActions
         defs = []
         if pinned <> ""
             ' Another server's title cannot play from here.
-            defs.push({ kind: "switchServer", label: "Switch to " + pinned, primary: true })
+            defs.push({ kind: "switchServer", label: tr("Switch to %1").Replace("%1", pinned), primary: true })
         else if ctx.hasProgress = true
-            defs.push({ kind: "resume", label: "Resume" + suffix, primary: true })
+            defs.push({ kind: "resume", label: withSuffix(tr("Resume"), tr("Resume %1"), suffix), primary: true })
             ' A series starts the episode Resume would continue over; the Season
             ' page keeps the mockup's row.
-            if itemType <> "Season" then defs.push({ kind: "startOver", label: "Start Over", primary: false })
+            if itemType <> "Season" then defs.push({ kind: "startOver", label: tr("Start Over"), primary: false })
         else
-            defs.push({ kind: "play", label: "Play" + suffix, primary: true })
+            defs.push({ kind: "play", label: withSuffix(tr("Play"), tr("Play %1"), suffix), primary: true })
         end if
 
         if itemType = "Season"
             ' The Season page's row is the approved mockup's, and nothing else:
             ' Play, the season-wide watched toggle, Series.
             defs.push({ kind: "seasonWatch", label: seasonWatchLabel(ctx.seasonPlayed = true), primary: false })
-            if ctx.hasSeries = true then defs.push({ kind: "series", label: "Series", primary: false })
+            if ctx.hasSeries = true then defs.push({ kind: "series", label: tr("Series"), primary: false })
             return defs
         end if
 
-        if itemType = "Series" and pinned = "" then defs.push({ kind: "shuffle", label: "Shuffle", primary: false })
-        if ctx.hasTrailer = true and pinned = "" and itemType <> "Episode" then defs.push({ kind: "trailer", label: "Trailer", primary: false })
+        if itemType = "Series" and pinned = "" then defs.push({ kind: "shuffle", label: tr("Shuffle"), primary: false })
+        if ctx.hasTrailer = true and pinned = "" and itemType <> "Episode" then defs.push({ kind: "trailer", label: tr("Trailer"), primary: false })
         if ctx.isPlayed = true
-            defs.push({ kind: "markUnplayed", label: "Watched", primary: false })
+            defs.push({ kind: "markUnplayed", label: tr("Watched"), primary: false })
         else
-            defs.push({ kind: "markPlayed", label: "Mark Watched", primary: false })
+            defs.push({ kind: "markPlayed", label: tr("Mark Watched"), primary: false })
         end if
-        if ctx.canAddToList = true and pinned = "" then defs.push({ kind: "addToList", label: "Add to List", primary: false })
-        defs.push({ kind: "more", label: "More", primary: false })
+        if ctx.canAddToList = true and pinned = "" then defs.push({ kind: "addToList", label: tr("Add to List"), primary: false })
+        defs.push({ kind: "more", label: tr("More"), primary: false })
         return defs
     end function
 
@@ -73,27 +75,27 @@ namespace DetailActions
         pinned = str_(ctx.pinnedLabel)
         items = []
         if itemType = "Episode"
-            if ctx.hasSeries = true then items.push({ kind: "series", label: "Go to Series" })
+            if ctx.hasSeries = true then items.push({ kind: "series", label: tr("Go to Series") })
             if str_(ctx.seasonId) <> "" then items.push({ kind: "season", label: goToSeasonLabel(ctx.seasonNumber) })
         end if
         ' Seerr says some aired seasons are neither on the server nor asked for.
-        if itemType = "Series" and pinned = "" and ctx.missingSeasons = true then items.push({ kind: "requestSeasons", label: "Request Missing Seasons" })
-        if ctx.canAddToChannel = true then items.push({ kind: "addToChannel", label: "Add to Channel" })
+        if itemType = "Series" and pinned = "" and ctx.missingSeasons = true then items.push({ kind: "requestSeasons", label: tr("Request Missing Seasons") })
+        if ctx.canAddToChannel = true then items.push({ kind: "addToChannel", label: tr("Add to Channel") })
         ' Absent means offered; Plex has no favourites (Caps.favorites).
         if ctx.canFavorite = false
             ' none
         else if ctx.isFavorite = true
-            items.push({ kind: "favorite", label: "Remove from Favorites" })
+            items.push({ kind: "favorite", label: tr("Remove from Favorites") })
         else
-            items.push({ kind: "favorite", label: "Add to Favorites" })
+            items.push({ kind: "favorite", label: tr("Add to Favorites") })
         end if
         ' Then Apple's tail, in its order: Full Overview (only with an
         ' overview), File Info (always: "Path not available" when there is
         ' no file, as on a series), Refresh Metadata, Delete.
-        if ctx.hasOverview = true then items.push({ kind: "fullOverview", label: "Full Overview" })
-        items.push({ kind: "fileInfo", label: "File Info" })
-        if ctx.canRefresh = true then items.push({ kind: "refreshMetadata", label: "Refresh Metadata" })
-        if ctx.canDelete = true then items.push({ kind: "deleteItem", label: "Delete" })
+        if ctx.hasOverview = true then items.push({ kind: "fullOverview", label: tr("Full Overview") })
+        items.push({ kind: "fileInfo", label: tr("File Info") })
+        if ctx.canRefresh = true then items.push({ kind: "refreshMetadata", label: tr("Refresh Metadata") })
+        if ctx.canDelete = true then items.push({ kind: "deleteItem", label: tr("Delete") })
         return items
     end function
 
@@ -135,35 +137,35 @@ namespace DetailActions
     function manageResultMessage(op as string, code as integer) as string
         ok = (code >= 200 and code < 300)
         if op = "deleteItem"
-            if ok then return "Item deleted"
-            if code = 401 or code = 403 then return "This server doesn't allow you to delete this."
-            return "Failed to delete"
+            if ok then return tr("Item deleted")
+            if code = 401 or code = 403 then return tr("This server doesn't allow you to delete this.")
+            return tr("Failed to delete")
         end if
-        if ok then return "Metadata refresh started"
-        if code = 401 or code = 403 then return "Only an administrator can refresh metadata."
-        return "Failed to refresh metadata"
+        if ok then return tr("Metadata refresh started")
+        if code = 401 or code = 403 then return tr("Only an administrator can refresh metadata.")
+        return tr("Failed to refresh metadata")
     end function
 
     ' Options (*) on a series' season chip, or in the episode row that belongs
     ' to it. The watched item still goes through Confirm before writing.
     function seasonChipMenu(played as boolean) as object
         return [
-            { kind: "openSeason", label: "Open Season" },
+            { kind: "openSeason", label: tr("Open Season") },
             { kind: "seasonWatch", label: seasonWatchLabel(played) }
         ]
     end function
 
     function seasonWatchLabel(played as boolean) as string
-        if played then return "Mark Season Unwatched"
-        return "Mark Season Watched"
+        if played then return tr("Mark Season Unwatched")
+        return tr("Mark Season Watched")
     end function
 
     ' Season 0 is where Jellyfin files specials.
     function goToSeasonLabel(seasonNumber as dynamic) as string
         n = int_(seasonNumber)
-        if n = 0 then return "Go to Specials"
-        if n < 0 then return "Go to Season"
-        return "Go to Season " + n.ToStr()
+        if n = 0 then return tr("Go to Specials")
+        if n < 0 then return tr("Go to Season")
+        return tr("Go to Season %1").Replace("%1", n.ToStr())
     end function
 
     ' " S2:E6" -- the suffix a container's Play button carries for the episode
@@ -173,7 +175,14 @@ namespace DetailActions
         s = int_(ep.ParentIndexNumber)
         e = int_(ep.IndexNumber)
         if s < 0 or e < 0 then return ""
-        return " S" + s.ToStr() + ":E" + e.ToStr()
+        return " " + I18n.fmt(tr("S%1:E%2"), [s, e])
+    end function
+
+    ' "Play" alone, or "Play S2:E6" from its template; suffix is
+    ' episodeSuffix's, leading space and all.
+    function withSuffix(bare as string, template as string, suffix as string) as string
+        if suffix = "" then return bare
+        return template.Replace("%1", suffix.Trim())
     end function
 
     function labels(items as object) as object

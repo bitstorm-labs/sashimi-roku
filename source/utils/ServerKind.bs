@@ -21,7 +21,7 @@ namespace ServerKind
     ' The switcher's kind label: Jellyfin, Plex, or Plex · shared.
     function kindLabel(entry as dynamic) as string
         if kindOf(entry) <> "plex" then return "Jellyfin"
-        if entry.owned = false then return "Plex " + Chr(183) + " shared"
+        if entry.owned = false then return "Plex " + Chr(183) + " " + tr("shared")
         return "Plex"
     end function
 
@@ -37,7 +37,7 @@ namespace ServerKind
     ' "user • name — Kind", plus " (active)" on the active server.
     function switchLabel(entry as dynamic, active as boolean) as string
         line = text(entry.userName) + " " + Chr(8226) + " " + displayName(entry) + "   " + Chr(8212) + "   " + kindLabel(entry)
-        if active then line = line + " (active)"
+        if active then line = line + " " + tr("(active)")
         return line
     end function
 

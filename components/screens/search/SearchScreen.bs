@@ -6,6 +6,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/SearchServers.bs"
 import "pkg:/source/utils/Confirm.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' tvOS-parity search, Roku-native input: persistent MiniKeyboard with LIVE
 ' debounced results (300ms, like tvOS) — no modal dialog. Query empty shows
@@ -27,6 +28,9 @@ sub init()
     m.statusLabel = m.top.findNode("statusLabel")
     m.recentTitle = m.top.findNode("recentTitle")
     m.recentList = m.top.findNode("recentList")
+    m.queryLabel.text = tr("Search movies, shows...")
+    m.statusLabel.text = tr("Search your library — find movies and TV shows")
+    m.recentTitle.text = tr("Recent Searches")
     m.debounceTimer = m.top.findNode("debounceTimer")
     m.apiTask = m.top.findNode("apiTask")
 
@@ -84,7 +88,7 @@ sub loadHistory()
     end for
     if m.history.count() > 0
         node = content.createChild("ContentNode")
-        node.title = "Clear Recent Searches"
+        node.title = tr("Clear Recent Searches")
     end if
     m.recentList.content = content
 end sub
@@ -106,7 +110,7 @@ sub onQueryChanged()
     q = m.keyboard.text
     if q = invalid then q = ""
     if q = ""
-        m.queryLabel.text = "Search movies, shows..."
+        m.queryLabel.text = tr("Search movies, shows...")
         m.queryLabel.color = "#666666"
         ' Cancel any in-flight debounce. Without this, the timer armed by the
         ' last keystroke still fires and repaints results over the idle state
@@ -140,7 +144,7 @@ sub showIdleState()
     else
         m.recentTitle.visible = false
         m.recentList.visible = false
-        m.statusLabel.text = "Search your library — find movies and TV shows"
+        m.statusLabel.text = tr("Search your library — find movies and TV shows")
     end if
 end sub
 
@@ -148,7 +152,7 @@ sub doSearch(query as string)
     m.currentQuery = query
     m.recentTitle.visible = false
     m.recentList.visible = false
-    m.statusLabel.text = "Searching..."
+    m.statusLabel.text = tr("Searching...")
     m.seerrItems = []
     m.libraryItems = []
     m.answers = {}
@@ -236,13 +240,13 @@ sub onServerAnswer(serverId as string, response as object)
     if SearchServers.allFailed(m.targets, m.answers)
         ' Silently returning left the "Searching..." label up indefinitely, so a
         ' failed request was indistinguishable from a slow one.
-        m.statusLabel.text = "Couldn't search right now. Check your connection and try again."
+        m.statusLabel.text = tr("Couldn't search right now. Check your connection and try again.")
         if m.resultsGrid.isInFocusChain() then m.keyboard.setFocus(true)
         m.resultsGrid.visible = false
         return
     end if
     if m.seerrItems.count() = 0
-        m.statusLabel.text = "No results found for " + chr(34) + m.currentQuery + chr(34)
+        m.statusLabel.text = tr("No results found for ""%1""").Replace("%1", m.currentQuery)
         ' Hand focus back before hiding: an invisible grid that still holds
         ' focus swallows every keypress and the screen looks frozen.
         if m.resultsGrid.isInFocusChain() then m.keyboard.setFocus(true)
@@ -267,7 +271,7 @@ end sub
 sub renderResults()
     cardList = SearchServers.cards(m.targets, m.answers)
     total = cardList.count()
-    m.statusLabel.text = str(total).Trim() + " results for " + chr(34) + m.currentQuery + chr(34)
+    m.statusLabel.text = I18n.fmt(tr("%1 results for ""%2"""), [total, m.currentQuery])
     ' A server answering late rebuilds the grid; keep the viewer's place.
     refocus = -1
     if m.resultsGrid.isInFocusChain() then refocus = m.resultsGrid.itemFocused
@@ -299,7 +303,7 @@ sub renderResults()
             end if
             if item.Type <> invalid
                 if subtitle <> "" then subtitle += " - "
-                subtitle += item.Type
+                subtitle += typeLabel(item.Type)
             end if
         end if
         child.shortDescriptionLine2 = subtitle
@@ -331,11 +335,11 @@ sub renderResults()
             child.addFields({ itemJson: "", isCircular: false, pillText: Seerr.badgeLabel(it.badge), pillColor: Seerr.toneColor(it.badge) })
             m.flat.push({ seerr: { kind: it.kind, tmdbId: it.tmdbId, title: it.title, posterPath: it.posterPath } })
         end for
-        notHere = Str(m.seerrItems.count()).Trim() + " not in your library " + Chr(183) + " from " + m.global.seerrTitle
+        notHere = I18n.fmt(tr("%1 not in your library · from %2"), [m.seerrItems.count(), m.global.seerrTitle])
         if total = 0
             m.statusLabel.text = notHere
         else
-            m.statusLabel.text = m.statusLabel.text + ", then " + notHere
+            m.statusLabel.text = I18n.fmt(tr("%1, then %2"), [m.statusLabel.text, notHere])
         end if
     end if
 
@@ -387,14 +391,22 @@ end sub
 sub confirmSwitch(act as object, item as object)
     m.pendingSwitch = { serverId: act.serverId, item: item }
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Switch to " + act.label + "?"
-    dialog.message = ["This title is on " + act.label + ". Opening it makes " + act.label + " your active server, and Sashimi reloads there."]
+    dialog.title = tr("Switch to %1?").Replace("%1", act.label)
+    dialog.message = [tr("This title is on %1. Opening it makes %1 your active server, and Sashimi reloads there.").Replace("%1", act.label)]
     ' Cancel first (Confirm): a switch drops every open screen, so a reflexive
     ' OK must not do it.
-    dialog.buttons = Confirm.buttons("Switch")
+    dialog.buttons = Confirm.buttons(tr("Switch"))
     dialog.observeFieldScoped("buttonSelected", "onSwitchDialog")
     m.top.getScene().dialog = dialog
 end sub
+
+' The server's item type as a card's second line; a type with no word of
+' its own here shows as the server names it.
+function typeLabel(itemType as string) as string
+    labels = { Movie: tr("Movie"), Series: tr("Series"), Episode: tr("Episode"), Season: tr("Season"), Video: tr("Video") }
+    if labels.DoesExist(itemType) then return labels[itemType]
+    return itemType
+end function
 
 sub onSwitchDialog()
     dialog = m.top.getScene().dialog

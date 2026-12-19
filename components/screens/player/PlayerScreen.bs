@@ -1,4 +1,5 @@
 import "pkg:/source/utils/StreamLine.bs"
+import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/LanguagePrefs.bs"
@@ -16,6 +17,7 @@ import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/TrackMemory.bs"
 import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -39,6 +41,8 @@ sub init()
     m.top.findNode("skipFill").color = Theme.accent(kind)
     m.video = m.top.findNode("video")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.statusLabel.text = tr("Loading...")
+    m.top.findNode("bannerHints").text = tr("▲▼ channels     ◀▶ guide     OK  info     hold OK  options")
     m.apiTask = m.top.findNode("apiTask")
     m.progressTimer = m.top.findNode("progressTimer")
 
@@ -279,7 +283,7 @@ sub onItemDataChanged()
     restoreRememberedTracks()
     hideNextUp()
     m.statusLabel.visible = true
-    m.statusLabel.text = "Loading..."
+    m.statusLabel.text = tr("Loading...")
     m.startedReported = false
     m.stoppedReported = false
     ' Per-item, like the flags above: a stale lastPosition from the previous item
@@ -327,7 +331,7 @@ sub setChapters(item as object)
         if ch.StartPositionTicks <> invalid
             nm = ""
             if ch.Name <> invalid then nm = ch.Name
-            if nm = "" then nm = "Chapter " + str(i + 1).Trim()
+            if nm = "" then nm = tr("Chapter %1").Replace("%1", str(i + 1).Trim())
             m.chapters.push({ name: nm, startSec: Int(ch.StartPositionTicks / 10000000&) })
         end if
     end for
@@ -423,10 +427,10 @@ function stepDown(linkIsSlow as boolean) as boolean
         if m.global.measuredBitrate <= 0 or m.global.measuredBitrate > ceiling then m.global.measuredBitrate = ceiling
     end if
     m.pendingStartSecs = retryStartSecs()
-    m.pendingNotice = "Quality lowered for your connection " + Chr(183) + " " + StreamQuality.label(nextBps)
+    m.pendingNotice = tr("Quality lowered for your connection") + " " + Chr(183) + " " + StreamQuality.label(nextBps)
     m.rebufferTimes = []
     m.statusLabel.visible = true
-    m.statusLabel.text = "Lowering quality for your connection..."
+    m.statusLabel.text = tr("Lowering quality for your connection...")
     #if DEBUG
         print "[Player] step down -> "; nextBps; " from "; currentRateBps(); " at "; m.pendingStartSecs; "s linkIsSlow="; linkIsSlow
     #end if
@@ -503,7 +507,7 @@ sub considerSustainedUpgrade()
     ' A stall lowered the measurement so the next item would not start too
     ' high; playback has since shown the link carries more.
     if probed > m.global.measuredBitrate then m.global.measuredBitrate = probed
-    restartStream("Raising quality for your connection...")
+    restartStream(tr("Raising quality for your connection..."))
 end sub
 
 ' A remux reads the link itself, so the remembered readings (this one among
@@ -564,7 +568,7 @@ sub onBufferTimer()
     ' Any other state here is a request still in flight, which a lower
     ' bitrate cannot help.
     if state = "buffering" and stepDown(true) then return
-    showPlaybackError("Playback stalled", "The video stopped loading. This is usually a slow or interrupted connection to the server.")
+    showPlaybackError(tr("Playback stalled"), tr("The video stopped loading. This is usually a slow or interrupted connection to the server."))
 end sub
 
 ' Terminal failures used to be a bare full-screen string with no explanation and
@@ -578,7 +582,7 @@ sub showPlaybackError(title as string, message as string)
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = title
     dialog.message = [message]
-    dialog.buttons = ["Try Again", "Back"]
+    dialog.buttons = [tr("Try Again"), tr("Back")]
     dialog.observeFieldScoped("buttonSelected", "onPlaybackErrorButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -610,7 +614,7 @@ sub retryPlayback()
     m.video.control = "stop"
     m.pendingStartSecs = retryStartSecs()
     m.statusLabel.visible = true
-    m.statusLabel.text = "Loading..."
+    m.statusLabel.text = tr("Loading...")
     requestStream(m.item)
 end sub
 
@@ -668,7 +672,8 @@ sub closePlayback()
 end sub
 
 ' Stop and re-negotiate (track/quality change), resuming at current position.
-sub restartStream(status = "Loading..." as string)
+sub restartStream(status = "" as string)
+    if status = "" then status = tr("Loading...")
     m.pendingStartSecs = Int(m.video.position)
     m.video.control = "stop"
     m.statusLabel.visible = true
@@ -787,12 +792,12 @@ end sub
 sub onStreamReady(r as object)
     if not r.success or r.url = invalid or r.url = ""
         m.statusLabel.visible = true
-        m.statusLabel.text = "Unable to play this item."
+        m.statusLabel.text = tr("Unable to play this item.")
         ' The server's own reason when it gave one (Plex: remote streaming
         ' needs a pass, the transcoder is busy).
-        detail = "The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works."
+        detail = tr("The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works.")
         if r.error <> invalid and GetInterface(r.error, "ifString") <> invalid and r.error <> "" then detail = r.error
-        showPlaybackError("Can't play this item", detail)
+        showPlaybackError(tr("Can't play this item"), detail)
         return
     end if
     m.playSessionId = r.playSessionId
@@ -1132,7 +1137,7 @@ sub onVideoState()
         if not directPlayOnly and not m.forceTranscode and m.playMethod <> "Transcode"
             m.forceTranscode = true
             m.statusLabel.visible = true
-            m.statusLabel.text = "Loading..."
+            m.statusLabel.text = tr("Loading...")
             m.pendingStartSecs = retryStartSecs()
             requestStream(m.item)
             return
@@ -1161,18 +1166,18 @@ sub onVideoState()
             if directPlayOnly then print "[Player] Force Direct Play on - skipping HLS/step-down fallback; surfacing playback error"
         #end if
         m.statusLabel.visible = true
-        m.statusLabel.text = "Playback error."
+        m.statusLabel.text = tr("Playback error.")
         m.progressTimer.control = "stop"
-        detail = "This video stopped unexpectedly. It may be in a format this Roku can't play, or the connection to the server dropped."
+        detail = tr("This video stopped unexpectedly. It may be in a format this Roku can't play, or the connection to the server dropped.")
         ' Only the numeric code is safe to show: errorMsg/errorInfo can embed the
         ' stream URL, which carries api_key=<token>.
         if m.video.errorCode <> invalid and m.video.errorCode <> 0
-            detail = detail + " (error code " + str(m.video.errorCode).Trim() + ")"
+            detail = detail + " " + tr("(error code %1)").Replace("%1", str(m.video.errorCode).Trim())
         end if
-        showPlaybackError("Playback error", detail)
+        showPlaybackError(tr("Playback error"), detail)
     else if state = "buffering"
         m.statusLabel.visible = true
-        m.statusLabel.text = "Buffering..."
+        m.statusLabel.text = tr("Buffering...")
         armStallWatchdog()
         if m.startedReported and not m.isPaused and noteRebuffer() then stepDown(true)
     end if
@@ -1450,16 +1455,16 @@ sub buildButtons()
 
     defs = []
     if m.isPaused
-        defs.push({ kind: "playpause", label: "Play", icon: "play" })
+        defs.push({ kind: "playpause", label: tr("Play"), icon: "play" })
     else
-        defs.push({ kind: "playpause", label: "Pause", icon: "pause" })
+        defs.push({ kind: "playpause", label: tr("Pause"), icon: "pause" })
     end if
-    defs.push({ kind: "restart", label: "Start Over", icon: "restart" })
-    defs.push({ kind: "subs", label: "Subtitles", icon: "subs" })
-    if m.audTracks.count() > 1 then defs.push({ kind: "audio", label: "Audio", icon: "audio" })
-    if m.chapters.count() > 1 then defs.push({ kind: "chapters", label: "Chapters", icon: "chapters" })
-    defs.push({ kind: "quality", label: "Quality", icon: "quality" })
-    defs.push({ kind: "viewMode", label: "View Mode", icon: "viewmode" })
+    defs.push({ kind: "restart", label: tr("Start Over"), icon: "restart" })
+    defs.push({ kind: "subs", label: tr("Subtitles"), icon: "subs" })
+    if m.audTracks.count() > 1 then defs.push({ kind: "audio", label: tr("Audio"), icon: "audio" })
+    if m.chapters.count() > 1 then defs.push({ kind: "chapters", label: tr("Chapters"), icon: "chapters" })
+    defs.push({ kind: "quality", label: tr("Quality"), icon: "quality" })
+    defs.push({ kind: "viewMode", label: tr("View Mode"), icon: "viewmode" })
 
     ' Apple TV's transport buttons: glass circles with a glyph, right-aligned
     ' to the scrubber's end; the focused one turns white and names itself
@@ -1522,7 +1527,11 @@ sub restyleButtons()
             b.bg.blendColor = "#FFFFFFFF"
             b.icon.blendColor = "#141414FF"
             m.osdBtnName.text = b.label
-            m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - 120, OSD_BTN_SIZE + 10]
+            ' Centred under its circle, as wide as the drawn name (a longer
+            ' translation than 240 px still centres; past 480 it ellipsizes).
+            nameW = Measure.clamp(Measure.width(b.label, m.osdBtnName.font), 0, 240, 480)
+            m.osdBtnName.width = nameW
+            m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - Int(nameW / 2), OSD_BTN_SIZE + 10]
             named = true
         else
             b.bg.width = OSD_BTN_SIZE
@@ -1541,10 +1550,10 @@ sub updatePlayPauseUi()
     for each b in m.buttons
         if b.kind = "playpause"
             if m.isPaused
-                b.label = "Play"
+                b.label = tr("Play")
                 b.icon.uri = "pkg:/images/osd_ic_play.png"
             else
-                b.label = "Pause"
+                b.label = tr("Pause")
                 b.icon.uri = "pkg:/images/osd_ic_pause.png"
             end if
         end if
@@ -1583,14 +1592,14 @@ sub openMenu(kind as string)
     current = 0
 
     if kind = "subs"
-        m.osdMenuTitle.text = "Subtitles"
-        m.menuItems.push({ label: "Off", value: -1 })
+        m.osdMenuTitle.text = tr("Subtitles")
+        m.menuItems.push({ label: tr("Off"), value: -1 })
         for i = 0 to m.subTracks.count() - 1
             m.menuItems.push({ label: m.subTracks[i].title, value: m.subTracks[i].index })
             if m.subTracks[i].index = m.curSubIdx then current = m.menuItems.count() - 1
         end for
     else if kind = "audio"
-        m.osdMenuTitle.text = "Audio"
+        m.osdMenuTitle.text = tr("Audio")
         for i = 0 to m.audTracks.count() - 1
             m.menuItems.push({ label: m.audTracks[i].title, value: m.audTracks[i].index })
             if m.audTracks[i].index = m.curAudIdx then current = m.menuItems.count() - 1
@@ -1598,31 +1607,31 @@ sub openMenu(kind as string)
         if m.curAudIdx = -1 then current = 0
     else if kind = "channelOptions"
         ' A channel's held-OK menu: the choices the OSD would offer.
-        m.osdMenuTitle.text = "Options"
+        m.osdMenuTitle.text = tr("Options")
         ' Integer values like every other menu (isCurrentValue is typed): 1
         ' subtitles, 2 audio, 3 view mode. A string here crashed the menu on open.
-        m.menuItems.push({ label: "Subtitles", value: 1 })
-        if m.audTracks.count() > 1 then m.menuItems.push({ label: "Audio", value: 2 })
-        m.menuItems.push({ label: "View Mode", value: 3 })
+        m.menuItems.push({ label: tr("Subtitles"), value: 1 })
+        if m.audTracks.count() > 1 then m.menuItems.push({ label: tr("Audio"), value: 2 })
+        m.menuItems.push({ label: tr("View Mode"), value: 3 })
     else if kind = "viewMode"
-        m.osdMenuTitle.text = "View Mode"
+        m.osdMenuTitle.text = tr("View Mode")
         active = currentViewMode()
         for each mode in ViewMode.all()
             m.menuItems.push({ label: ViewMode.label(mode), value: mode })
             if mode = active then current = m.menuItems.count() - 1
         end for
-        m.menuItems.push({ label: "Use for All Videos", value: VIEW_MODE_USE_FOR_ALL })
+        m.menuItems.push({ label: tr("Use for All Videos"), value: VIEW_MODE_USE_FOR_ALL })
     else if kind = "chapters"
-        m.osdMenuTitle.text = "Chapters"
+        m.osdMenuTitle.text = tr("Chapters")
         for i = 0 to m.chapters.count() - 1
             ch = m.chapters[i]
             m.menuItems.push({ label: ch.name + "  " + Chr(8226) + "  " + formatTime(ch.startSec), value: ch.startSec })
             if m.video.position >= ch.startSec then current = i
         end for
     else if kind = "quality"
-        m.osdMenuTitle.text = "Quality"
+        m.osdMenuTitle.text = tr("Quality")
         ' Auto names the cap it resolved to while it is the one in force.
-        autoLabel = "Auto"
+        autoLabel = tr("Auto")
         if qualityInForceBps() = 0 and m.activeCapBps > 0 then autoLabel = qualityInForceLabel()
         m.menuItems.push({ label: autoLabel, value: 0 })
         for each t in StreamQuality.tiers()
@@ -1783,9 +1792,9 @@ sub applyMenuSelection()
             m.pendingNotice = ""
             m.rebufferTimes = []
             if value = 0
-                restartStream("Switching to Auto...")
+                restartStream(tr("Switching to Auto..."))
             else
-                restartStream("Switching to " + StreamQuality.label(value) + "...")
+                restartStream(tr("Switching to %1...").Replace("%1", StreamQuality.label(value)))
             end if
         end if
     end if
@@ -1811,8 +1820,8 @@ end function
 function qualityInForceLabel() as string
     bps = qualityInForceBps()
     if bps > 0 then return StreamQuality.label(bps)
-    if m.activeCapBps > 0 then return "Auto " + Chr(183) + " " + StreamQuality.bitrateLabel(m.activeCapBps)
-    return "Auto"
+    if m.activeCapBps > 0 then return tr("Auto") + " " + Chr(183) + " " + StreamQuality.bitrateLabel(m.activeCapBps)
+    return tr("Auto")
 end function
 
 ' ---------- View modes (#135, #136) ----------
@@ -2259,7 +2268,7 @@ sub updateClock()
             totalMin = dt.GetHours() * 60 + dt.GetMinutes() + Int(remaining / 60)
             fh = (totalMin \ 60) mod 24
             fm = totalMin mod 60
-            finishes = "Finishes at " + formatClock(fh, fm)
+            finishes = tr("Finishes at %1").Replace("%1", formatClock(fh, fm))
         end if
     end if
     if finishes <> m.infoFinishes
@@ -2351,7 +2360,7 @@ sub onPlaybackEnded()
     ' player and without marking anything played.
     if isChannelMode()
         m.statusLabel.visible = true
-        m.statusLabel.text = "Up next..."
+        m.statusLabel.text = tr("Up next...")
         enqueue({ action: "getChannelNowPlaying", channelId: m.top.channelContext.channelId })
         return
     end if
@@ -2366,7 +2375,7 @@ sub onPlaybackEnded()
     #end if
     if NextEpisode.offersNext(m.item, false)
         m.statusLabel.visible = true
-        m.statusLabel.text = "Up next..."
+        m.statusLabel.text = tr("Up next...")
         m.siblingsRetried = false
         m.nextUpPending = true
         requestFollowingEpisodes()
@@ -2450,7 +2459,7 @@ sub playEpisode(nextEp as object)
     m.subPrefApplied = false
     populateInfoBar()
     m.statusLabel.visible = true
-    m.statusLabel.text = "Loading..."
+    m.statusLabel.text = tr("Loading...")
     requestStream(nextEp)
 end sub
 
@@ -2541,7 +2550,7 @@ sub replayFinished()
     m.top.playAction = "play"
     m.pendingStartSecs = -1
     m.statusLabel.visible = true
-    m.statusLabel.text = "Loading..."
+    m.statusLabel.text = tr("Loading...")
     requestStream(m.item)
 end sub
 
@@ -2812,9 +2821,9 @@ sub showStationBanner(row as object)
     m.top.findNode("bannerClock").text = bannerClock(CreateObject("roDateTime").AsSeconds())
     status = ""
     if m.stationPausedAt >= 0
-        status = "PAUSED"
+        status = tr("PAUSED")
     else if m.behindLiveSecs >= 60
-        status = Int(m.behindLiveSecs / 60).toStr() + " min behind live"
+        status = tr("%1 min behind live").Replace("%1", Int(m.behindLiveSecs / 60).toStr())
     end if
     m.top.findNode("bannerStatus").text = status
 
@@ -2837,9 +2846,9 @@ sub showStationBanner(row as object)
     timesText = ""
     fraction = 0.0
     if current <> invalid
-        nowText = "NOW   " + current.title
+        nowText = tr("NOW") + "   " + current.title
         if current.subtitle <> "" then nowText += "  ·  " + current.subtitle
-        if current.isNew = true then nowText += "  ·  NEW"
+        if current.isNew = true then nowText += "  ·  " + tr("NEW")
         ' The guide clips the airing programme to the moment it was asked for;
         ' its join offset says how long it had already been on.
         began = current.startEpoch
@@ -2849,7 +2858,7 @@ sub showStationBanner(row as object)
         if span > 0 then fraction = (now - began) / span
         if fraction < 0 then fraction = 0.0
     else
-        nowText = "Tuning in..."
+        nowText = tr("Tuning in...")
     end if
     m.top.findNode("bannerNow").text = nowText
     m.top.findNode("bannerTimes").text = timesText
@@ -2858,7 +2867,7 @@ sub showStationBanner(row as object)
     m.top.findNode("bannerFill").visible = (current <> invalid)
 
     nextText = ""
-    if upNext <> invalid then nextText = "NEXT   " + bannerClock(upNext.startEpoch) + "   " + upNext.title
+    if upNext <> invalid then nextText = tr("NEXT") + "   " + bannerClock(upNext.startEpoch) + "   " + upNext.title
     m.top.findNode("bannerNext").text = nextText
 
     ' The controls own the bottom of the screen while they are up.
@@ -3002,7 +3011,7 @@ sub onFlipResolved(r as object)
     ' stop report — just stop the picture.
     m.video.control = "stop"
     m.statusLabel.visible = true
-    m.statusLabel.text = "Tuning " + UCase(row.name) + "..."
+    m.statusLabel.text = tr("Tuning %1...").Replace("%1", UCase(row.name))
     m.top.channelContext = {
         channelId: row.id,
         channelName: row.name,
@@ -3077,7 +3086,7 @@ sub onGuidePick()
     if pick = invalid or pick.item = invalid or pick.channelContext = invalid then return
     m.video.control = "stop"
     m.statusLabel.visible = true
-    m.statusLabel.text = "Tuning..."
+    m.statusLabel.text = tr("Tuning...")
     m.top.channelContext = pick.channelContext
     m.startedReported = false
     m.stoppedReported = false
@@ -3101,7 +3110,7 @@ sub showUpNext(item as object, ctx as object)
         if YT.hasDatedEpisodeNumbers(item)
             if item.Name <> invalid then detail = item.Name
         else if item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid
-            detail = "S" + item.ParentIndexNumber.toStr() + "E" + item.IndexNumber.toStr()
+            detail = I18n.fmt(tr("S%1E%2"), [item.ParentIndexNumber, item.IndexNumber])
             if item.Name <> invalid then detail += "  ·  " + item.Name
         end if
     else if item.ProductionYear <> invalid
@@ -3109,7 +3118,7 @@ sub showUpNext(item as object, ctx as object)
     end if
     m.top.findNode("upNextTitle").text = title
     m.top.findNode("upNextDetail").text = detail
-    m.top.findNode("upNextWhen").text = "UP NEXT  ·  " + bannerClock(m.upNextUntil)
+    m.top.findNode("upNextWhen").text = tr("UP NEXT") + "  ·  " + bannerClock(m.upNextUntil)
     fillUpNextStation(ctx.channelId)
     m.upNextCard.visible = true
     tickUpNext()
@@ -3143,14 +3152,14 @@ sub tickUpNext()
         ctx.startPositionSeconds = 0
         m.top.channelContext = ctx
         m.statusLabel.visible = true
-        m.statusLabel.text = "Loading..."
+        m.statusLabel.text = tr("Loading...")
         requestStream(m.item)
         return
     end if
     secs = left MOD 60
     pad = ""
     if secs < 10 then pad = "0"
-    m.top.findNode("upNextCountdown").text = "starts in " + Int(left / 60).toStr() + ":" + pad + secs.toStr()
+    m.top.findNode("upNextCountdown").text = tr("starts in %1").Replace("%1", Int(left / 60).toStr() + ":" + pad + secs.toStr())
 end sub
 
 sub hideUpNext()

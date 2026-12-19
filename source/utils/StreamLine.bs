@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' The player's top info lines, the same strings Apple TV's PlayerInfoBar draws
 ' (sashimi-apple PlayerInfoText / PlayerViewModel.StreamInfo):
 '   S1:E1 · Happiness
@@ -22,8 +24,8 @@ namespace StreamLine
     ' Viewer-facing wording: direct play and a remux deliver the identical
     ' video bits, so both read "Original"; only a re-encode is "Converted".
     function label(how as string) as string
-        if how = "transcode" then return "Converted"
-        return "Original"
+        if how = "transcode" then return tr("Converted")
+        return tr("Original")
     end function
 
     ' #RRGGBBAA (alpha last).
@@ -58,15 +60,15 @@ namespace StreamLine
     function reasonWord(reason as dynamic) as string
         r = str(reason)
         words = {
-            ContainerNotSupported: "container"
-            ContainerBitrateExceedsLimit: "bitrate limit"
-            VideoCodecNotSupported: "video codec"
-            AudioCodecNotSupported: "audio codec"
-            SubtitleCodecNotSupported: "subtitles"
-            VideoResolutionNotSupported: "resolution"
-            AudioChannelsNotSupported: "audio channels"
-            UnknownVideoStreamInfo: "stream info"
-            UnknownAudioStreamInfo: "stream info"
+            ContainerNotSupported: tr("container")
+            ContainerBitrateExceedsLimit: tr("bitrate limit")
+            VideoCodecNotSupported: tr("video codec")
+            AudioCodecNotSupported: tr("audio codec")
+            SubtitleCodecNotSupported: tr("subtitles")
+            VideoResolutionNotSupported: tr("resolution")
+            AudioChannelsNotSupported: tr("audio channels")
+            UnknownVideoStreamInfo: tr("stream info")
+            UnknownAudioStreamInfo: tr("stream info")
         }
         if r <> "" and words.DoesExist(r) then return words[r]
         return r
@@ -125,7 +127,7 @@ namespace StreamLine
     function title(itemType as dynamic, name as dynamic, season as dynamic, episode as dynamic, isYouTube as boolean) as string
         n = str(name)
         if str(itemType) = "Episode" and not isYouTube and isNum(season) and isNum(episode)
-            return "S" + num(season).ToStr() + ":E" + num(episode).ToStr() + " · " + n
+            return I18n.fmt(tr("S%1:E%2"), [num(season), num(episode)]) + " · " + n
         end if
         return n
     end function
@@ -134,11 +136,8 @@ namespace StreamLine
     function releaseDate(premiereDate as dynamic, year as dynamic) as string
         p = str(premiereDate)
         if Len(p) >= 10
-            months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-            mNum = Val(Mid(p, 6, 2))
-            if mNum >= 1 and mNum <= 12
-                return months[mNum] + " " + Int(Val(Mid(p, 9, 2))).ToStr() + ", " + Mid(p, 1, 4)
-            end if
+            d = I18n.longDate(Int(Val(Mid(p, 1, 4))), Int(Val(Mid(p, 6, 2))), Int(Val(Mid(p, 9, 2))))
+            if d <> "" then return d
         end if
         if isNum(year) and num(year) > 0 then return num(year).ToStr()
         return ""

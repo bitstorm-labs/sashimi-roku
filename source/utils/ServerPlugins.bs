@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' Settings > Server Plugins (Apple's ServerPluginCatalog, #269): which of the
 ' Jellyfin plugins Sashimi uses the connected server has; for admins their
 ' version and Jellyfin status from GET /Plugins, for everyone else whether
@@ -17,33 +19,33 @@ namespace ServerPlugins
             {
                 id: "lists"
                 title: "Sashimi Lists"
-                purpose: "Shared lists, list owners, the Watchlist and Wrapped"
-                loss: "Shared lists won't show who owns them, and there's no Watchlist or Wrapped"
+                purpose: tr("Shared lists, list owners, the Watchlist and Wrapped")
+                loss: tr("Shared lists won't show who owns them, and there's no Watchlist or Wrapped")
                 providers: [{ name: "Sashimi Lists", guid: "d95b448462cb487392c566a65b86b420" }]
                 probe: "/SashimiLists/Owners"
             }
             {
                 id: "channels"
-                title: "Channels"
-                purpose: "SashimiTV channels and the guide"
-                loss: "SashimiTV channels won't appear"
+                title: tr("Channels")
+                purpose: tr("SashimiTV channels and the guide")
+                loss: tr("SashimiTV channels won't appear")
                 providers: [{ name: "Channels", guid: "7a3f1c925d644b089f216c8e5b0a4d73" }]
                 probe: "/VirtualChannels"
             }
             {
                 id: "continueWatching"
-                title: "Continue Watching"
-                purpose: "Server-ranked Continue Watching, Remove from row"
-                loss: "Continue Watching falls back to the app's own order"
+                title: tr("Continue Watching")
+                purpose: tr("Server-ranked Continue Watching, Remove from row")
+                loss: tr("Continue Watching falls back to the app's own order")
                 providers: [{ name: "Continue Watching", guid: "a286cbd2ce2246adad0fd49491cce52a" }]
                 ' No userId: the caller's own row.
                 probe: "/ContinueWatching?limit=1"
             }
             {
                 id: "themeSongs"
-                title: "Theme Songs"
-                purpose: "Theme music on show and movie pages"
-                loss: "Show and movie pages stay silent"
+                title: tr("Theme Songs")
+                purpose: tr("Theme music on show and movie pages")
+                loss: tr("Show and movie pages stay silent")
                 providers: [{ name: "Theme Songs", guid: "d8d1d1a14d9e4d559a2e0a0a1f5b7c31" }]
                 probe: ""
             }
@@ -51,9 +53,9 @@ namespace ServerPlugins
                 ' Jellyfin's native /MediaSegments, which any of three
                 ' providers can fill.
                 id: "skipSegments"
-                title: "Skip segments"
-                purpose: "Skip Intro / Skip Credits buttons"
-                loss: "Skip Intro and Skip Credits won't appear"
+                title: tr("Skip segments")
+                purpose: tr("Skip Intro / Skip Credits buttons")
+                loss: tr("Skip Intro and Skip Credits won't appear")
                 providers: [
                     { name: "Intro Skipper", guid: "c83d86bba1e04c35a113e2101cf4ee6b" }
                     { name: "TheIntroDB", guid: "c9e41b9563e445e29db6b83df21ae5e7" }
@@ -165,25 +167,25 @@ namespace ServerPlugins
     function badgeLabel(badge as object) as string
         if badge.kind = "status"
             s = badge.status
-            if s = "active" then return "Active"
-            if s = "restart" then return "Restart needed"
-            if s = "deleted" then return "Removed on restart"
-            if s = "disabled" then return "Disabled"
-            if s = "notSupported" then return "Not supported"
-            if s = "malfunctioned" then return "Failed to load"
-            if s = "superseded" then return "Superseded"
+            if s = "active" then return tr("Active")
+            if s = "restart" then return tr("Restart needed")
+            if s = "deleted" then return tr("Removed on restart")
+            if s = "disabled" then return tr("Disabled")
+            if s = "notSupported" then return tr("Not supported")
+            if s = "malfunctioned" then return tr("Failed to load")
+            if s = "superseded" then return tr("Superseded")
             raw = Mid(s, Len("unknown:") + 1)
-            if raw = "" then return "Unknown"
+            if raw = "" then return tr("Unknown")
             return raw
         end if
         if badge.kind = "providers"
-            if badge.count = 1 then return "1 provider"
-            return badge.count.ToStr() + " providers"
+            if badge.count = 1 then return tr("1 provider")
+            return tr("%1 providers").Replace("%1", badge.count.ToStr())
         end if
-        if badge.kind = "notInstalled" then return "Not installed"
-        if badge.kind = "detected" then return "Detected"
-        if badge.kind = "notDetected" then return "Not detected"
-        return "Only an admin can check this"
+        if badge.kind = "notInstalled" then return tr("Not installed")
+        if badge.kind = "detected" then return tr("Detected")
+        if badge.kind = "notDetected" then return tr("Not detected")
+        return tr("Only an admin can check this")
     end function
 
     ' "ok", "warning", "failure" or "neutral" (the Dashboard's tones).
@@ -234,14 +236,14 @@ namespace ServerPlugins
     ' app loses and what it is waiting on.
     function rowDetail(plugin as object, badge as object) as string
         loss = plugin.loss
-        if badge.kind = "notInstalled" or badge.kind = "notDetected" then return loss + " until this is installed"
+        if badge.kind = "notInstalled" or badge.kind = "notDetected" then return tr("%1 until this is installed").Replace("%1", loss)
         if badge.kind = "status"
             s = badge.status
-            if s = "restart" then return loss + " until Jellyfin restarts"
-            if s = "malfunctioned" then return loss + ": Jellyfin couldn't load it"
-            if s = "notSupported" then return loss + ": it doesn't support this Jellyfin version"
-            if s = "disabled" then return loss + " while it's disabled"
-            if s = "deleted" then return loss + " after the next restart"
+            if s = "restart" then return tr("%1 until Jellyfin restarts").Replace("%1", loss)
+            if s = "malfunctioned" then return tr("%1: Jellyfin couldn't load it").Replace("%1", loss)
+            if s = "notSupported" then return tr("%1: it doesn't support this Jellyfin version").Replace("%1", loss)
+            if s = "disabled" then return tr("%1 while it's disabled").Replace("%1", loss)
+            if s = "deleted" then return tr("%1 after the next restart").Replace("%1", loss)
         end if
         return plugin.purpose
     end function
@@ -347,13 +349,15 @@ namespace ServerPlugins
             checkable++
             if isPresent(r.badge) then found++
         end for
-        verb = " detected on "
-        if isAdmin then verb = " found on "
-        text = found.ToStr() + " of " + checkable.ToStr() + verb + nameText
+        if isAdmin
+            text = I18n.fmt(tr("%1 of %2 found on %3"), [found, checkable, nameText])
+        else
+            text = I18n.fmt(tr("%1 of %2 detected on %3"), [found, checkable, nameText])
+        end if
         if attention = 1
-            text += " " + Chr(183) + " 1 needs attention"
+            text += " " + Chr(183) + " " + tr("1 needs attention")
         else if attention > 1
-            text += " " + Chr(183) + " " + attention.ToStr() + " need attention"
+            text += " " + Chr(183) + " " + tr("%1 need attention").Replace("%1", attention.ToStr())
         end if
         return text
     end function
@@ -361,8 +365,8 @@ namespace ServerPlugins
     ' The Settings row's value for a state: invalid (not asked yet) or
     ' { loading }, { failed }, or a report { isAdmin, serverName, rows }.
     function subtitle(state as dynamic, fallbackName as string) as string
-        if type(state) <> "roAssociativeArray" or state.loading = true then return "Checking " + fallbackName + Chr(8230)
-        if state.failed = true then return "Couldn't check " + fallbackName
+        if type(state) <> "roAssociativeArray" or state.loading = true then return tr("Checking %1").Replace("%1", fallbackName) + Chr(8230)
+        if state.failed = true then return tr("Couldn't check %1").Replace("%1", fallbackName)
         return summaryText(state.isAdmin = true, state.serverName, state.rows)
     end function
 
@@ -386,15 +390,15 @@ namespace ServerPlugins
     end function
 
     function errorTitle(name as string) as string
-        return "Couldn't reach " + name
+        return tr("Couldn't reach %1").Replace("%1", name)
     end function
 
     function errorDetail() as string
-        return "Plugin status is unknown until it answers. Select to try again."
+        return tr("Plugin status is unknown until it answers. Select to try again.")
     end function
 
     function nonAdminFootnote() as string
-        return "Versions are visible to server admins."
+        return tr("Versions are visible to server admins.")
     end function
 
     ' ---------- helpers ----------

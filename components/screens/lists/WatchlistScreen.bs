@@ -5,6 +5,7 @@ import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/ListLayout.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 
 '' The Watchlist page ("Spotlight": ListSpotlight on top, the posters in one
 ' row along the bottom, the buttons between). One "watchlist" request draws
@@ -27,6 +28,7 @@ sub init()
     m.grid = m.top.findNode("grid")
     m.keySink = m.top.findNode("keySink")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.statusLabel.text = tr("Loading...")
     m.apiTask = m.top.findNode("apiTask")
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
@@ -150,10 +152,10 @@ sub onApiResponse()
             if r.success = true
                 m.view.cardDismissed = true
             else
-                toast("Couldn't save that. Check your connection.")
+                toast(tr("Couldn't save that. Check your connection."))
             end if
         else if r.op = "watchlistRemove" or r.op = "watchlistUnlink"
-            if r.success = true then changed() else toast("Couldn't update. Check your connection.")
+            if r.success = true then changed() else toast(tr("Couldn't update. Check your connection."))
             load()
         else if r.op = "watchlistDetails" and r.key <> invalid
             ' Kept even when it failed, so a broken title isn't asked again
@@ -166,9 +168,9 @@ sub onApiResponse()
         if r.success and r.items <> invalid and r.items.count() > 0
             m.top.playItem = { item: r.items[0], action: ListLayout.titleAction({ item: r.items[0] }).kind }
         else if r.success <> true
-            toast("Couldn't load this show. Check your connection.")
+            toast(tr("Couldn't load this show. Check your connection."))
         else
-            toast("This show has no episodes to play yet.")
+            toast(tr("This show has no episodes to play yet."))
         end if
     end if
     pump()
@@ -178,20 +180,20 @@ sub onWatchlist(r as object)
     if r.available <> true and r.failed <> true
         if inMenu()
             ' Nothing to close back to: say so where the titles would be.
-            m.statusLabel.text = "This server doesn't have the Watchlist."
+            m.statusLabel.text = tr("This server doesn't have the Watchlist.")
             m.statusLabel.visible = true
             return
         end if
-        toast("This server doesn't have the Watchlist.")
+        toast(tr("This server doesn't have the Watchlist."))
         m.top.closed = true
         return
     end if
     if r.failed = true
         if m.view = invalid
-            m.statusLabel.text = "Couldn't load your Watchlist. Check your connection."
+            m.statusLabel.text = tr("Couldn't load your Watchlist. Check your connection.")
             m.statusLabel.visible = true
         else
-            toast("Couldn't load your Watchlist. Check your connection.")
+            toast(tr("Couldn't load your Watchlist. Check your connection."))
         end if
         return
     end if
@@ -260,8 +262,8 @@ sub drawGrid()
         c.shortDescriptionLine1 = t.title
         c.HDPosterUrl = posterFor(e)
         pillColor = ""
-        if t.pill = "Requested" then pillColor = Seerr.toneColor("pending")
-        if t.pill = "Not on server" then pillColor = "#5A5A66FF"
+        if t.tone = "requested" then pillColor = Seerr.toneColor("pending")
+        if t.tone = "missing" then pillColor = "#5A5A66FF"
         c.addFields({ dimmed: t.dimmed, pillText: t.pill, pillColor: pillColor })
     end for
     m.grid.content = content
@@ -318,8 +320,8 @@ sub showSpotlight()
             if b <> invalid then info.backdropUri = ImageUrl.backdrop(b.id, 1280, b.tag)
         else
             info.meta = ListLayout.missingMeta(e)
-            info.note = "Not on your server"
-            if m.requested.DoesExist(Watchlist.seerrKey(e)) then info.note = "Requested"
+            info.note = tr("Not on your server")
+            if m.requested.DoesExist(Watchlist.seerrKey(e)) then info.note = tr("Requested")
             ' Plugin 0.3+ knows the rest (backdrop, line, overview): asked
             ' once per title, drawn when it answers.
             d = m.details[e.id]
@@ -426,8 +428,13 @@ sub drawCardButtons()
     x = 0
     for i = 0 to 1
         isOn = m.zone = "card" and m.cardIdx = i and m.top.isInFocusChain()
-        w = 190
-        if i = 1 then w = 150
+        ' The English widths are the floor; a longer word grows the button.
+        minW = 190
+        if i = 1 then minW = 150
+        btnFont = CreateObject("roSGNode", "Font")
+        btnFont.uri = "pkg:/fonts/Inter-Bold.ttf"
+        btnFont.size = 24
+        w = Measure.clamp(Measure.width(labels[i], btnFont), 48, minW, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.translation = [x, 0]
         bg.width = w
@@ -497,7 +504,7 @@ sub showOptions()
     for each it in m.menu
         labels.push(it.label)
     end for
-    labels.push("Cancel")
+    labels.push(tr("Cancel"))
     dialog.buttons = labels
     dialog.observeFieldScoped("buttonSelected", "onOptionsButton")
     m.top.getScene().dialog = dialog
@@ -521,18 +528,18 @@ sub onOptionsButton()
         dialog = CreateObject("roSGNode", "StandardMessageDialog")
         ' The title goes in the message: a dialog title is one line and cut a
         ' long name off mid-word on device.
-        dialog.title = "Remove from Watchlist?"
+        dialog.title = tr("Remove from Watchlist?")
         dialog.message = [Chr(8220) + m.pending.title + Chr(8221)]
-        dialog.buttons = Confirm.buttons("Remove")
+        dialog.buttons = Confirm.buttons(tr("Remove"))
         dialog.observeFieldScoped("buttonSelected", "onRemoveButton")
         m.top.getScene().dialog = dialog
     else if kind = "connect" or kind = "reconnect"
         m.top.connectPlex = true
     else if kind = "disconnect"
         dialog = CreateObject("roSGNode", "StandardMessageDialog")
-        dialog.title = "Disconnect Plex?"
-        dialog.message = ["Your Watchlist stays as it is and stops syncing with Plex."]
-        dialog.buttons = Confirm.buttons("Disconnect")
+        dialog.title = tr("Disconnect Plex?")
+        dialog.message = [tr("Your Watchlist stays as it is and stops syncing with Plex.")]
+        dialog.buttons = Confirm.buttons(tr("Disconnect"))
         dialog.observeFieldScoped("buttonSelected", "onDisconnectButton")
         m.top.getScene().dialog = dialog
     end if

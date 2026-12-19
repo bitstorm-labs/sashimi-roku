@@ -50,7 +50,7 @@ sub onOpen()
         labels.push(r.label)
     end for
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Switch Server"
+    dialog.title = tr("Switch Server")
     dialog.buttons = labels
     dialog.observeFieldScoped("buttonSelected", "onButton")
     m.top.getScene().dialog = dialog

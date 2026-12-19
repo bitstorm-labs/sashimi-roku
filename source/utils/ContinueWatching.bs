@@ -278,16 +278,16 @@ namespace ContinueWatching
     ' Home's options (*) menu. On a Continue Watching card it leads with the
     ' remove action; anywhere else it is Refresh alone, as before.
     function optionsButtons(onContinueWatchingCard as boolean) as object
-        if onContinueWatchingCard then return [REMOVE_LABEL(), "Refresh", "Cancel"]
-        return ["Refresh", "Cancel"]
+        if onContinueWatchingCard then return [REMOVE_LABEL(), tr("Refresh"), tr("Cancel")]
+        return [tr("Refresh"), tr("Cancel")]
     end function
 
     function REMOVE_LABEL() as string
-        return "Remove from Continue Watching"
+        return tr("Remove from Continue Watching")
     end function
 
     function REMOVED_TOAST() as string
-        return "Removed from Continue Watching"
+        return tr("Removed from Continue Watching")
     end function
 
 end namespace

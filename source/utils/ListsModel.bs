@@ -1,4 +1,5 @@
 import "pkg:/source/utils/SharedLists.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' Shared lists, between the server and the screens: what the API task and the
 ' Lists / list / Home screens make of Jellyfin's answers. SharedLists.bs holds
@@ -196,9 +197,9 @@ namespace ListsModel
     end function
 
     function publicMessage(isPublic as boolean, outcome as string) as string
-        if outcome = "reverted" then return "Couldn't change it. Try again."
-        if isPublic then return "It's public now"
-        return "It's private now"
+        if outcome = "reverted" then return tr("Couldn't change it. Try again.")
+        if isPublic then return tr("It's public now")
+        return tr("It's private now")
     end function
 
     ' ---------- Who made it ----------
@@ -307,28 +308,28 @@ namespace ListsModel
 
     ' "From Marge: Christmas Movies", or "Your list: ..." for your own.
     function rowTitle(listName as string, ownerName as string, isMine as boolean) as string
-        if isMine then return "Your list: " + listName
+        if isMine then return tr("Your list: %1").Replace("%1", listName)
         if ownerName = "" then return listName
-        return "From " + ownerName + ": " + listName
+        return I18n.fmt(tr("From %1: %2"), [ownerName, listName])
     end function
 
     function rowTitleWithNew(title as string, newCount as integer) as string
         if newCount < 1 then return title
-        return title + "  " + Chr(8226) + "  " + newCount.ToStr() + " new"
+        return title + "  " + Chr(8226) + "  " + tr("%1 new").Replace("%1", newCount.ToStr())
     end function
 
     function titles(n as integer) as string
-        if n = 1 then return "1 title"
-        return n.ToStr() + " titles"
+        if n = 1 then return tr("1 title")
+        return tr("%1 titles").Replace("%1", n.ToStr())
     end function
 
     function cardMeta(isMine as boolean, isPublic as boolean, ownerName as string, n as integer) as string
         if isMine
-            lead = "Private"
-            if isPublic then lead = "Public"
+            lead = tr("Private")
+            if isPublic then lead = tr("Public")
         else
             lead = ownerName
-            if lead = "" then lead = "Shared list"
+            if lead = "" then lead = tr("Shared list")
         end if
         return lead + " " + Chr(183) + " " + titles(n)
     end function
@@ -337,11 +338,11 @@ namespace ListsModel
         line = titles(n)
         if isMine
             if isPublic
-                return line + " " + Chr(183) + " Public: everyone on the server can see and subscribe"
+                return line + " " + Chr(183) + " " + tr("Public: everyone on the server can see and subscribe")
             end if
-            return line + " " + Chr(183) + " Private: only you can see it"
+            return line + " " + Chr(183) + " " + tr("Private: only you can see it")
         end if
-        if subscribed and newCount > 0 then return line + " " + Chr(183) + " " + newCount.ToStr() + " new since you last looked"
+        if subscribed and newCount > 0 then return line + " " + Chr(183) + " " + tr("%1 new since you last looked").Replace("%1", newCount.ToStr())
         return line
     end function
 
@@ -352,7 +353,7 @@ namespace ListsModel
     end function
 
     function pickerTitle(name as string) as string
-        return "Add " + Chr(8220) + name + Chr(8221) + " to" + Chr(8230)
+        return tr("Add “%1” to…").Replace("%1", name)
     end function
 
     ' One button per own list, then New List. lists: [{ name, isPublic, count, already }];
@@ -363,12 +364,12 @@ namespace ListsModel
         out = []
         for each l in lists
             if l.already = true
-                detail = "Already on this list"
+                detail = tr("Already on this list")
             else if l.DoesExist("isWatchlist") and l.isWatchlist = true
                 detail = l.count.ToStr()
             else
-                detail = "Private"
-                if l.isPublic = true then detail = "Public"
+                detail = tr("Private")
+                if l.isPublic = true then detail = tr("Public")
                 detail = detail + " " + Chr(183) + " " + l.count.ToStr()
             end if
             out.push(l.name + "  " + Chr(183) + "  " + detail)
@@ -378,17 +379,17 @@ namespace ListsModel
     end function
 
     function NEW_LIST_LABEL() as string
-        return "+ New List" + Chr(8230)
+        return tr("+ New List…")
     end function
 
     function publicLabel(isPublic as boolean) as string
-        if isPublic then return "Public: On"
-        return "Public: Off"
+        if isPublic then return tr("Public: On")
+        return tr("Public: Off")
     end function
 
     function addedMessage(listName as string, already as boolean) as string
-        if already then return "Already on " + listName
-        return "Added to " + listName
+        if already then return tr("Already on %1").Replace("%1", listName)
+        return tr("Added to %1").Replace("%1", listName)
     end function
 
     ' ---------- Home rows ----------
@@ -463,32 +464,32 @@ namespace ListsModel
 
     ' Edit List, in the mockup's order. Delete goes through Confirm.
     function editMenu(isPublic as boolean, hasItems as boolean) as object
-        items = [{ kind: "rename", label: "Rename" }]
+        items = [{ kind: "rename", label: tr("Rename") }]
         if isPublic
-            items.push({ kind: "private", label: "Make Private" })
+            items.push({ kind: "private", label: tr("Make Private") })
         else
-            items.push({ kind: "public", label: "Make Public" })
+            items.push({ kind: "public", label: tr("Make Public") })
         end if
         if hasItems
-            items.push({ kind: "reorder", label: "Reorder Titles" })
-            items.push({ kind: "remove", label: "Remove a Title" })
+            items.push({ kind: "reorder", label: tr("Reorder Titles") })
+            items.push({ kind: "remove", label: tr("Remove a Title") })
         end if
-        items.push({ kind: "delete", label: "Delete List" })
+        items.push({ kind: "delete", label: tr("Delete List") })
         return items
     end function
 
     function moveMenu() as object
         return [
-            { kind: "first", label: "Move to Start" },
-            { kind: "earlier", label: "Move Earlier" },
-            { kind: "later", label: "Move Later" },
-            { kind: "last", label: "Move to End" }
+            { kind: "first", label: tr("Move to Start") },
+            { kind: "earlier", label: tr("Move Earlier") },
+            { kind: "later", label: tr("Move Later") },
+            { kind: "last", label: tr("Move to End") }
         ]
     end function
 
     function modeHint(mode as string) as string
-        if mode = "remove" then return "Choose a title to remove  " + Chr(8226) + "  Back when done"
-        if mode = "reorder" then return "Choose a title to move  " + Chr(8226) + "  Back when done"
+        if mode = "remove" then return tr("Choose a title to remove") + "  " + Chr(8226) + "  " + tr("Back when done")
+        if mode = "reorder" then return tr("Choose a title to move") + "  " + Chr(8226) + "  " + tr("Back when done")
         return ""
     end function
 

@@ -17,6 +17,9 @@ sub init()
     m.alphaBar = m.top.findNode("alphaBar")
     m.shuffleBtn = m.top.findNode("shuffleBtn")
     m.shuffleBg = m.top.findNode("shuffleBg")
+    m.top.findNode("shuffleLabel").text = tr("Shuffle")
+    m.top.findNode("retryLabel").text = tr("Retry")
+    m.loadingLabel.text = tr("Loading...")
     m.shuffleLabel = m.top.findNode("shuffleLabel")
     m.top.findNode("retryBg").color = Theme.accent(m.global.serverKind)
     m.top.findNode("retryLabel").color = Theme.onAccent(m.global.serverKind)
@@ -298,9 +301,9 @@ sub onShuffleResult(response as object)
     end if
     ' Without this the button is simply dead on a bad connection.
     if response.success
-        m.global.toastMessage = { message: "Nothing to shuffle in this library" }
+        m.global.toastMessage = { message: tr("Nothing to shuffle in this library") }
     else
-        m.global.toastMessage = { message: "Shuffle failed. Check your connection." }
+        m.global.toastMessage = { message: tr("Shuffle failed. Check your connection.") }
     end if
 end sub
 
@@ -373,7 +376,7 @@ sub onItemsLoaded(response as object)
         end if
         m.refreshFocusIndex = -1
         ' An empty grid made visible with no explanation just reads as broken.
-        if not hasItems() then showStatus("No items here.", false)
+        if not hasItems() then showStatus(tr("No items here."), false)
         ' focusContent only takes focus if this screen is actually focused — when
         ' it loads as a sidebar preview (rail focused), it must NOT steal focus.
         focusContent()
@@ -390,10 +393,10 @@ sub onLoadFailed(isRefresh as boolean)
         ' A background refresh failing changed nothing the user asked for; a
         ' letter jump, filter change or page-in failing did.
         if not isRefresh
-            m.global.toastMessage = { message: "Couldn't reach the server. Try again." }
+            m.global.toastMessage = { message: tr("Couldn't reach the server. Try again.") }
         end if
     else
-        showStatus("Couldn't load this library.", true)
+        showStatus(tr("Couldn't load this library."), true)
     end if
     focusContent()
 end sub
@@ -500,7 +503,7 @@ end sub
 
 sub showViewDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "View"
+    dialog.title = tr("View")
     dialog.buttons = LibraryView.menuButtons(m.viewMode)
     dialog.observeFieldScoped("buttonSelected", "onViewButton")
     m.top.getScene().dialog = dialog
@@ -586,32 +589,32 @@ sub onAlphaSelected()
 end sub
 
 sub updateFilterLabel()
-    sortLabel = "Name"
+    sortLabel = tr("Name")
     if m.sortBy = "DateCreated"
-        sortLabel = "Date Added"
+        sortLabel = tr("Date Added")
     else if m.sortBy = "PremiereDate"
-        sortLabel = "Release Date"
+        sortLabel = tr("Release Date")
     else if m.sortBy = "CommunityRating"
-        sortLabel = "Rating"
+        sortLabel = tr("Rating")
     else if m.sortBy = "Runtime"
-        sortLabel = "Runtime"
+        sortLabel = tr("Runtime")
     end if
 
-    if m.sortOrder = "Descending" then sortLabel += " (descending)"
+    if m.sortOrder = "Descending" then sortLabel = tr("%1 (descending)").Replace("%1", sortLabel)
 
     ' Pipe-delimited "Sort: X (Asc) | Unwatched | Press * for options" read as
     ' debug output. Same information, written as a sentence, with the bullet
     ' separator used everywhere else in the app.
     sep = "   " + Chr(8226) + "   "
-    text = "Sorted by " + sortLabel
+    text = tr("Sorted by %1").Replace("%1", sortLabel)
     if m.filterPlayed = true
-        text += sep + "Watched"
+        text += sep + tr("Watched")
     else if m.filterPlayed = false
-        text += sep + "Unwatched"
+        text += sep + tr("Unwatched")
     end if
-    if m.filterFavorite = true then text += sep + "Favorites"
+    if m.filterFavorite = true then text += sep + tr("Favorites")
 
-    m.filterLabel.text = text + sep + "Press * for options"
+    m.filterLabel.text = text + sep + tr("Press * for options")
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -690,9 +693,9 @@ end sub
 ' StandardMessageDialog style as before).
 sub showSortFilterDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "View, Sort & Filter"
+    dialog.title = tr("View, Sort & Filter")
     ' View first, like the View pill that leads Apple's library header.
-    dialog.buttons = [LibraryView.menuButton(m.viewMode), "Sort...", "Filter...", "Cancel"]
+    dialog.buttons = [LibraryView.menuButton(m.viewMode), tr("Sort..."), tr("Filter..."), tr("Cancel")]
     dialog.observeFieldScoped("buttonSelected", "onSortFilterButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -715,17 +718,17 @@ end sub
 
 sub showSortDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Sort"
-    orderBtn = "Order: Ascending"
-    if m.sortOrder = "Descending" then orderBtn = "Order: Descending"
+    dialog.title = tr("Sort")
+    orderBtn = tr("Order: Ascending")
+    if m.sortOrder = "Descending" then orderBtn = tr("Order: Descending")
     dialog.buttons = [
-        "Name",
-        "Date Added",
-        "Release Date",
-        "Rating",
-        "Runtime",
+        tr("Name"),
+        tr("Date Added"),
+        tr("Release Date"),
+        tr("Rating"),
+        tr("Runtime"),
         orderBtn,
-        "Cancel"
+        tr("Cancel")
     ]
     dialog.observeFieldScoped("buttonSelected", "onSortButton")
     m.top.getScene().dialog = dialog
@@ -774,13 +777,18 @@ end sub
 
 sub showFilterDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Filter"
-    ' Plex has no favourites to filter by.
-    if Caps.forKind(m.global.serverKind).favorites
-        dialog.buttons = ["All", "Unwatched", "Watched", "Favorites", "Cancel"]
-    else
-        dialog.buttons = ["All", "Unwatched", "Watched", "Cancel"]
-    end if
+    dialog.title = tr("Filter")
+    ' Plex has no favourites to filter by. The ids pick the choice, since the
+    ' labels are translated and Favorites is not always there.
+    m.filterChoices = ["all", "unwatched", "watched"]
+    if Caps.forKind(m.global.serverKind).favorites then m.filterChoices.push("favorites")
+    m.filterChoices.push("cancel")
+    labels = { all: tr("All"), unwatched: tr("Unwatched"), watched: tr("Watched"), favorites: tr("Favorites"), cancel: tr("Cancel") }
+    buttons = []
+    for each id in m.filterChoices
+        buttons.push(labels[id])
+    end for
+    dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onFilterButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -789,21 +797,20 @@ sub onFilterButton()
     dialog = m.top.getScene().dialog
     if dialog = invalid then return
     index = dialog.buttonSelected
-    ' By label: the Favorites button is not always there.
     choice = ""
-    if index >= 0 and index < dialog.buttons.count() then choice = dialog.buttons[index]
+    if m.filterChoices <> invalid and index >= 0 and index < m.filterChoices.count() then choice = m.filterChoices[index]
     dialog.close = true
     handled = true
-    if choice = "All"
+    if choice = "all"
         m.filterPlayed = invalid
         m.filterFavorite = invalid
-    else if choice = "Unwatched"
+    else if choice = "unwatched"
         m.filterPlayed = false
         m.filterFavorite = invalid
-    else if choice = "Watched"
+    else if choice = "watched"
         m.filterPlayed = true
         m.filterFavorite = invalid
-    else if choice = "Favorites"
+    else if choice = "favorites"
         m.filterFavorite = true
         m.filterPlayed = invalid
     else

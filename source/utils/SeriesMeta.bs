@@ -10,8 +10,8 @@ namespace SeriesMeta
         t = type(count)
         if t <> "Integer" and t <> "roInt" and t <> "roInteger" and t <> "LongInteger" and t <> "roLongInteger" then return ""
         if count <= 0 then return ""
-        if count = 1 then return "1 Season"
-        return count.ToStr() + " Seasons"
+        if count = 1 then return tr("1 Season")
+        return tr("%1 Seasons").Replace("%1", count.ToStr())
     end function
 
     ' Year and season count joined the way the rest of the meta line is.
