@@ -48,7 +48,8 @@ const suites = {
     'PlayerSessionTests.brs': ['out/source/utils/PlayerSession.brs'],
     'WatchlistTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/Watchlist.brs'],
     'SettingsSyncTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/SettingsSync.brs'],
-    'WrappedTests.brs': ['out/source/utils/Wrapped.brs']
+    'WrappedTests.brs': ['out/source/utils/Wrapped.brs'],
+    'TrackMemoryTests.brs': ['out/source/utils/LanguagePrefs.brs', 'out/source/utils/TrackMemory.brs']
 };
 
 // SASHIMI_TEST_MODULE swaps in another build of the module under test, to

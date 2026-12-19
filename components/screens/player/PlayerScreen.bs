@@ -14,6 +14,8 @@ import "pkg:/source/utils/HiddenStore.bs"
 import "pkg:/source/utils/PlayerSession.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/TrackMemory.bs"
+import "pkg:/source/utils/Servers.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -194,6 +196,13 @@ sub init()
     m.curSubIdx = -1          ' -1 = off
     m.subPrefApplied = false  ' once-per-file guard for subtitle re-match
     m.curAudIdx = -1          ' -1 = server default
+    ' The viewer's picks in this player, by content (Apple's session
+    ' preferences): they carry to the next episode, and are kept per item and
+    ' series when the player closes (TrackMemory) so a later play -- after a
+    ' relaunch too -- starts from them. Seeded once, from that memory, for
+    ' the item the player opened on.
+    m.trackIntent = { sub: invalid, subOff: false, aud: invalid }
+    m.tracksRestored = false
     m.qualityBps = 0          ' 0 = auto (settings)
     ' Adaptive step-down: when a stream stalls or errors (weak remote
     ' downstream), retry from the same spot at a lower cap before giving up.
@@ -267,6 +276,7 @@ sub onItemDataChanged()
     if data = invalid then return
     if m.closed then return
     m.item = data
+    restoreRememberedTracks()
     hideNextUp()
     m.statusLabel.visible = true
     m.statusLabel.text = "Loading..."
@@ -626,6 +636,7 @@ end sub
 sub closePlayback()
     if m.closed then return
     m.closed = true
+    rememberTracks()
     m.bufferTimer.control = "stop"
     m.progressTimer.control = "stop"
     m.rollRetryTimer.control = "stop"
@@ -811,11 +822,11 @@ sub onStreamReady(r as object)
                 renegotiate = true
             end if
         end if
-        ' Preferred audio language (Apple/Android parity). No preference or no
-        ' match leaves the file's default. Only renegotiate when the match is
-        ' not what the server already chose.
+        ' The viewer's remembered audio pick, else the preferred audio language
+        ' (Apple/Android parity). Neither matching leaves the file's default.
+        ' Only renegotiate when the match is not what the server already chose.
         if m.curAudIdx = -1
-            aPick = LanguagePrefs.preferredAudioIndex(m.audTracks, AppSettings.preferredAudioLanguage())
+            aPick = TrackMemory.audioIndex(m.audTracks, m.trackIntent.aud, AppSettings.preferredAudioLanguage())
             if aPick >= 0
                 m.curAudIdx = aPick
                 defAud = -1
@@ -914,6 +925,11 @@ end sub
 ' title because indexes are per-file), then Subtitles-On-By-Default. The
 ' session choice beats the Settings language, as on Apple.
 function initialSubtitleIndex() as integer
+    ' This player's pick (made here, or remembered for this item or series)
+    ' first: a track the viewer chose for the show is the one, Captions On
+    ' or not.
+    picked = TrackMemory.subtitleIndex(m.subTracks, m.trackIntent.sub)
+    if picked >= 0 then return picked
     want = m.global.sessionSubtitleTitle
     remembered = -1
     if want <> invalid and want <> "" and want <> "OFF"
@@ -927,8 +943,64 @@ function initialSubtitleIndex() as integer
     end if
     if m.subTracks.count() = 0 then return -1
     if captionsMode() = "On" then return preferredSubtitleIndex()
+    ' Off, remembered for this show, beats Subtitles-On-By-Default.
+    if m.trackIntent.subOff then return -1
     if (want = invalid or want = "") and AppSettings.subtitlesDefaultOn() then return preferredSubtitleIndex()
     return -1
+end function
+
+' ---------- Remembered tracks (TrackMemory) ----------
+
+' Once per player, for the item it opened on: the picks remembered for it or
+' its series. After that this player's own picks carry from episode to
+' episode, so one undone here is not brought back by the next episode.
+' Channels keep nothing: a station's programmes are not the viewer's picks.
+sub restoreRememberedTracks()
+    if m.tracksRestored or isChannelMode() then return
+    m.tracksRestored = true
+    remembered = TrackMemory.recall(TrackMemory.load(), trackKey(), trackSeriesKey(), trackClockSecs())
+    if remembered = invalid then return
+    m.trackIntent = { sub: remembered.s, subOff: remembered.off = true, aud: remembered.a }
+end sub
+
+' The subtitle track now in force (-1 = off) as this player's pick.
+sub noteSubtitlePick(index as integer)
+    if index = -1
+        m.trackIntent.sub = invalid
+        m.trackIntent.subOff = true
+        return
+    end if
+    for each t in m.subTracks
+        if t.index = index
+            m.trackIntent.sub = TrackMemory.pickOf(t)
+            m.trackIntent.subOff = false
+        end if
+    end for
+end sub
+
+' Written at each pick as well as when the player closes: the Home key ends
+' the channel without closePlayback ever running.
+sub rememberTracks()
+    if isChannelMode() or m.item = invalid then return
+    i = m.trackIntent
+    e = TrackMemory.entry(i.sub, i.subOff, i.aud, trackClockSecs())
+    if not TrackMemory.hasPick(e) then return
+    TrackMemory.save(TrackMemory.remember(TrackMemory.load(), trackKey(), trackSeriesKey(), e))
+end sub
+
+function trackKey() as string
+    if m.item = invalid then return ""
+    return TrackMemory.key(m.item.Id, Servers.getActiveId(), m.global.serverKind)
+end function
+
+' Movies and anything else without a series are remembered by item only.
+function trackSeriesKey() as string
+    if m.item = invalid or TrackMemory.text(m.item.Type) <> "Episode" then return ""
+    return TrackMemory.seriesKey(m.item.SeriesId, Servers.getActiveId(), m.global.serverKind)
+end function
+
+function trackClockSecs() as integer
+    return CreateObject("roDateTime").AsSeconds()
 end function
 
 ' Preferred subtitle language, then the file's default-flagged track, then the
@@ -1688,11 +1760,17 @@ sub applyMenuSelection()
                     if t.index = value then m.global.sessionSubtitleTitle = t.title
                 end for
             end if
+            noteSubtitlePick(value)
+            rememberTracks()
             restartStream()
         end if
     else if m.menuKind = "audio"
         if value <> m.curAudIdx
             m.curAudIdx = value
+            for each t in m.audTracks
+                if t.index = value then m.trackIntent.aud = TrackMemory.pickOf(t)
+            end for
+            rememberTracks()
             restartStream()
         end if
     else if m.menuKind = "quality"
@@ -1802,11 +1880,13 @@ sub applyCaptionsMode(mode as string)
         for each t in m.subTracks
             if t.index = m.curSubIdx then m.global.sessionSubtitleTitle = t.title
         end for
+        noteSubtitlePick(m.curSubIdx)
         restartStream()
     else
         if m.curSubIdx = -1 then return
         m.curSubIdx = -1
         m.global.sessionSubtitleTitle = "OFF"
+        noteSubtitlePick(-1)
         restartStream()
     end if
 end sub
