@@ -8,27 +8,41 @@ import "pkg:/source/utils/PlexMap.bs"
 namespace PlexPlayback
 
     ' What this Roku plays, added to the server's own Roku profile (we send
-    ' X-Plex-Platform: Roku) with X-Plex-Client-Profile-Extra:
+    ' X-Plex-Platform: Roku) with X-Plex-Client-Profile-Extra. device: the
+    ' Dolby half of rokuCapabilities ({ ac3, eac3 }); invalid = neither.
+    '   append-transcode-target-codec: the Dolby codecs this Roku decodes,
+    '     added to the profile's own HLS target (aac,mp3, held to two
+    '     channels). Plex refuses add-transcode-target for a context the
+    '     profile already has ("video transcode target already exists for
+    '     streaming hls"), so a replacement target was dropped and every 5.1
+    '     source came out as two-channel MP3, far quieter than the original.
+    '     With ac3 listed, a 5.1 track is copied (or made AC3) whole.
     '   add-direct-play-profile: mp4/mkv/mov files with h264/hevc video and
-    '     aac/ac3/eac3/mp3 audio play untouched (Roku's own container and
-    '     codec list; the built-in profile leaves out mkv and hevc on some
-    '     server versions).
-    '   add-transcode-target: anything else becomes HLS in mpegts with h264
-    '     video (hevc allowed, so an hevc source can be copied) and aac/ac3
-    '     audio, the formats every Roku decodes in HLS.
+    '     aac/mp3 (plus the decodable Dolby) audio play untouched (the
+    '     built-in profile leaves out mkv and hevc on some server versions).
+    ' Dolby only when the device decodes it: a stick on a TV without Dolby
+    ' can neither play nor pass it through, as on Jellyfin.
     ' Subtitles are not in the profile: a chosen one is burned in
     ' (subtitles=burn in the query), as on Jellyfin, because Roku's own
     ' sidecar rendering is unreliable.
-    function profileExtra() as string
-        transcode = "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264,hevc&audioCodec=aac,ac3)"
-        direct = "add-direct-play-profile(type=videoProfile&container=mp4,mkv,mov&videoCodec=h264,hevc&audioCodec=aac,ac3,eac3,mp3)"
+    function profileExtra(device as dynamic) as string
+        dolby = []
+        if type(device) = "roAssociativeArray"
+            if device.ac3 = true then dolby.push("ac3")
+            if device.eac3 = true then dolby.push("eac3")
+        end if
+        audio = "aac,mp3"
+        if dolby.Count() > 0 then audio += "," + dolby.Join(",")
+        direct = "add-direct-play-profile(type=videoProfile&container=mp4,mkv,mov&videoCodec=h264,hevc&audioCodec=" + audio + ")"
+        if dolby.Count() = 0 then return direct
+        transcode = "append-transcode-target-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=" + dolby.Join(",") + ")"
         return transcode + "+" + direct
     end function
 
     ' The query of /video/:/transcode/universal/decision, and of start.m3u8
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, forceDirectPlay,
-    ' subtitleStreamId?, audioStreamId?, offsetMs, clientId? }.
+    ' subtitleStreamId?, audioStreamId?, offsetMs, clientId?, audioCaps? }.
     ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
     ' subtitles=none: with "burn" Plex burned the part's stored subtitle
     ' (the one this Roku had just picked, or another client's) whatever the
@@ -64,7 +78,7 @@ namespace PlexPlayback
             mediaIndex: PlexMap.txt(intOf(o.mediaIndex))
             partIndex: "0"
             offset: offsetSec.ToStr()
-            "X-Plex-Client-Profile-Extra": profileExtra()
+            "X-Plex-Client-Profile-Extra": profileExtra(o.audioCaps)
             "X-Plex-Product": "Sashimi"
             "X-Plex-Platform": "Roku"
         }

@@ -123,7 +123,10 @@ sub testDecisionQuery(t as object)
     eq(t, "mediaIndex", q.mediaIndex, "0")
     eq(t, "partIndex", q.partIndex, "0")
     eq(t, "offset", q.offset, "0")
-    eq(t, "profile extra", q["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra())
+    eq(t, "profile extra", q["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra(invalid))
+    o = opts()
+    o.audioCaps = { ac3: true, eac3: false }
+    eq(t, "profile extra follows the device", PlexPlayback_decisionQuery(o)["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra({ ac3: true, eac3: false }))
     eq(t, "no sub id unless chosen", q.subtitleStreamID, invalid)
 
     o = opts()
@@ -305,10 +308,26 @@ sub testSegmentsWhole(t as object)
 end sub
 
 sub testProfileExtra(t as object)
-    p = PlexPlayback_profileExtra()
-    eq(t, "hls target", p.Instr("add-transcode-target(type=videoProfile&context=streaming&protocol=hls") >= 0, true)
-    eq(t, "direct play mkv", p.Instr("container=mp4,mkv,mov") > 0, true)
-    eq(t, "eac3", p.Instr("audioCodec=aac,ac3,eac3,mp3") > 0, true)
+    ' Plex refuses add-transcode-target for a context its Roku profile
+    ' already has ("video transcode target already exists for streaming
+    ' hls"), so the stock target (aac,mp3, two channels) stayed and every
+    ' 5.1 source came out as quiet stereo MP3. Codecs are appended instead.
+    both = PlexPlayback_profileExtra({ ac3: true, eac3: true })
+    eq(t, "no add-transcode-target", both.Instr("add-transcode-target"), -1)
+    eq(t, "dolby appended to hls", both.Instr("append-transcode-target-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=ac3,eac3)") >= 0, true)
+    eq(t, "direct play mkv", both.Instr("container=mp4,mkv,mov") > 0, true)
+    eq(t, "direct play dolby", both.Instr("audioCodec=aac,mp3,ac3,eac3)") > 0, true)
+
+    ' A Roku that decodes neither (a stick on a TV without Dolby) is never
+    ' handed Dolby: it can neither play nor pass it through.
+    none = PlexPlayback_profileExtra({ ac3: false, eac3: false })
+    eq(t, "no dolby target", none.Instr("transcode-target"), -1)
+    eq(t, "direct play stereo codecs", none.Instr("audioCodec=aac,mp3)") > 0, true)
+    eq(t, "unknown caps = none", PlexPlayback_profileExtra(invalid), none)
+
+    ac3 = PlexPlayback_profileExtra({ ac3: true, eac3: false })
+    eq(t, "ac3 only target", ac3.Instr("audioCodec=ac3)") > 0, true)
+    eq(t, "ac3 only direct", ac3.Instr("audioCodec=aac,mp3,ac3)") > 0, true)
 end sub
 
 ' A Roku keeps an associative array's unquoted keys in lower case (literal

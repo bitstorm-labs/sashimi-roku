@@ -796,6 +796,7 @@ namespace PlexApi
             forceDirectPlay: request.forceDirectPlay = true
             offsetMs: 0
             clientId: SeerrStore.plexClientId()
+            audioCaps: rokuCapabilities()
         }
         if request.subtitleStreamIndex <> invalid then o.subtitleStreamId = request.subtitleStreamIndex
         if request.audioStreamIndex <> invalid then o.audioStreamId = request.audioStreamIndex
