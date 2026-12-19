@@ -237,7 +237,7 @@ namespace PlexPlayback
                 out.subtitleTracks.Push({ index: s.Index, title: title, isForced: s.IsForced = true, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Audio"
                 if title = "" then title = tr("Audio %1").Replace("%1", PlexMap.txt(s.Index))
-                out.audioTracks.Push({ index: s.Index, title: title, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
+                out.audioTracks.Push({ index: s.Index, title: title, name: PlexMap.txt(s.Title), isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Video" and out.videoResolution = ""
                 out.videoResolution = resolutionLabel(intOf(s.Width), intOf(s.Height))
                 out.videoCodec = UCase(PlexMap.txt(s.Codec))

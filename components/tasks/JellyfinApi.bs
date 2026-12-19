@@ -1955,7 +1955,9 @@ sub doGetPlaybackStream(request as object)
                 subTracks.push({ index: s.Index, title: t, isForced: forced, isDefault: isDef, language: lang })
             else if s.Type = "Audio"
                 if t = "" then t = tr("Audio %1").Replace("%1", str(s.Index).Trim())
-                audTracks.push({ index: s.Index, title: t, isDefault: isDef, language: lang })
+                ' name: the stream's own title ("Commentary"), which tells a
+                ' commentary apart (LanguagePrefs.isCommentary).
+                audTracks.push({ index: s.Index, title: t, name: s.Title, isDefault: isDef, language: lang })
             else if s.Type = "Video" and videoRes = ""
                 w = 0
                 h = 0
