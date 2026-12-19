@@ -1,0 +1,147 @@
+import "pkg:/source/utils/ServerKind.bs"
+
+' Search across every added server (Jellyfin and Plex). Which servers a
+' search asks, the request each one gets, and the per-server groups the
+' screen draws: the active server's group first, then the others in saved
+' order; a server that did not answer, failed, or found nothing has no
+' group. Pure over saved-server entries (Servers.getAll()) so
+' tests/SearchServersTests.brs can run it off-device.
+namespace SearchServers
+
+    ' Another server gets this long to answer before its group is left out.
+    ' The active server keeps the task's usual budget, as before.
+    function otherServerTimeoutMs() as integer
+        return 8000
+    end function
+
+    ' [{ id, kind, label, active, server }] in search order. The active
+    ' server is always asked, through the active session (server invalid),
+    ' exactly as a single-server search was. Another saved server is asked
+    ' only while it has a usable login: an expired one (token dropped) or a
+    ' Plex server with no known address is skipped, not counted as failed.
+    function targets(list as dynamic, activeId as string) as object
+        active = invalid
+        if type(list) = "roArray"
+            for each s in list
+                if type(s) = "roAssociativeArray" and s.id = activeId then active = s
+            end for
+        end if
+        out = [{ id: activeId, kind: ServerKind.kindOf(active), label: label(active), active: true, server: invalid }]
+        if type(list) <> "roArray" then return out
+        for each s in list
+            if type(s) = "roAssociativeArray" and ServerKind.text(s.id) <> "" and s.id <> activeId
+                srv = requestServer(s)
+                if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), active: false, server: srv })
+            end if
+        end for
+        return out
+    end function
+
+    ' The per-request server a JellyfinApi request carries (Http.baseUrl /
+    ' PlexHttp read it): a Plex server's chosen connection and its own access
+    ' token, a Jellyfin server's address, token and user. invalid when the
+    ' entry can't be asked.
+    function requestServer(s as dynamic) as dynamic
+        if type(s) <> "roAssociativeArray" then return invalid
+        ' Servers.expire drops `token` for either kind.
+        if ServerKind.text(s.token) = "" then return invalid
+        if ServerKind.kindOf(s) = "plex"
+            if ServerKind.text(s.uri) = "" or ServerKind.text(s.accessToken) = "" then return invalid
+            return { url: s.uri, token: s.accessToken, userId: ServerKind.text(s.userId), kind: "plex" }
+        end if
+        if ServerKind.text(s.url) = "" or ServerKind.text(s.userId) = "" then return invalid
+        return { url: s.url, token: s.token, userId: s.userId, kind: "jellyfin" }
+    end function
+
+    ' The search request for one target.
+    function request(target as object, query as string) as object
+        req = { action: "search", query: query, serverId: target.id }
+        if target.server <> invalid
+            req.server = target.server
+            req.timeoutMs = otherServerTimeoutMs()
+        end if
+        return req
+    end function
+
+    ' A short name for a server: a Plex server's own name, a Jellyfin one's
+    ' address without its scheme or trailing slash.
+    function label(entry as dynamic) as string
+        name = ServerKind.displayName(entry)
+        lower = LCase(name)
+        if Left(lower, 8) = "https://"
+            name = Mid(name, 9)
+        else if Left(lower, 7) = "http://"
+            name = Mid(name, 8)
+        end if
+        if Right(name, 1) = "/" then name = Left(name, Len(name) - 1)
+        if name = "" then return "Server"
+        return name
+    end function
+
+    ' answers: { <serverId>: { success, items } } for the query on screen.
+    ' Returns [{ id, label, active, items }] in target order.
+    function groups(targetList as object, answers as object) as object
+        out = []
+        for each tg in targetList
+            a = answers[tg.id]
+            if type(a) = "roAssociativeArray" and a.success = true and type(a.items) = "roArray" and a.items.Count() > 0
+                out.Push({ id: tg.id, label: tg.label, active: tg.active, items: a.items })
+            end if
+        end for
+        return out
+    end function
+
+    function answeredCount(targetList as object, answers as object) as integer
+        n = 0
+        for each tg in targetList
+            if answers.DoesExist(tg.id) then n = n + 1
+        end for
+        return n
+    end function
+
+    ' Every server answered and none of them could search: the screen's
+    ' "Couldn't search right now", never "No results".
+    function allFailed(targetList as object, answers as object) as boolean
+        for each tg in targetList
+            a = answers[tg.id]
+            if type(a) <> "roAssociativeArray" or a.success = true then return false
+        end for
+        return true
+    end function
+
+    ' Every library item shown, for Seerr's "Not in your library" merge.
+    function allItems(groupList as object) as object
+        out = []
+        for each g in groupList
+            out.Append(g.items)
+        end for
+        return out
+    end function
+
+    function totalCount(groupList as object) as integer
+        n = 0
+        for each g in groupList
+            n = n + g.items.Count()
+        end for
+        return n
+    end function
+
+    ' `12 results for "dune"`, and with more than one server's group
+    ' `12 results for "dune" · 8 on Server A · 4 on Server B`.
+    function statusLine(groupList as object, query as string) as string
+        line = totalCount(groupList).ToStr() + " results for " + Chr(34) + query + Chr(34)
+        if groupList.Count() < 2 then return line
+        for each g in groupList
+            line = line + " " + Chr(183) + " " + g.items.Count().ToStr() + " on " + g.label
+        end for
+        return line
+    end function
+
+    ' What a card from a group says about its server: nothing while only one
+    ' server's group shows, the server's name once there are several.
+    function cardPills(groupList as object, g as object) as object
+        if groupList.Count() < 2 then return []
+        return [g.label]
+    end function
+
+end namespace

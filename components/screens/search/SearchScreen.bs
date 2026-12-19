@@ -3,10 +3,19 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Seerr.bs"
+import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/SearchServers.bs"
 
 ' tvOS-parity search, Roku-native input: persistent MiniKeyboard with LIVE
 ' debounced results (300ms, like tvOS) — no modal dialog. Query empty shows
 ' Recent Searches (max 10, newest first).
+'
+' With more than one server added, a query goes to every one of them,
+' Jellyfin and Plex (SearchServers): the active server's results first, then
+' each other server's, a group per server, its name on the cards. A server
+' that doesn't answer, fails or finds nothing just has no group. Picking a
+' title from another server switches to it (MainScene's switch path) and
+' opens the title there.
 
 sub init()
     m.keyboard = m.top.findNode("keyboard")
@@ -20,6 +29,14 @@ sub init()
 
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
+    ' One task per other server, made on first use: each asks its own
+    ' server, so a slow one never holds up the rest (and two requests never
+    ' land on one task's field in the same tick).
+    m.serverTasks = {}
+    m.targets = []
+    m.targetById = {}
+    m.answers = {}
+    m.seerrAsked = false
     ' "Not in your library": Seerr's results for the same query, below the
     ' library's. Silent without a Seerr account (no row, no request).
     m.seerrTask = m.top.findNode("seerrTask")
@@ -130,7 +147,43 @@ sub doSearch(query as string)
     m.recentList.visible = false
     m.statusLabel.text = "Searching..."
     m.seerrItems = []
-    m.apiTask.request = { action: "search", query: query }
+    m.libraryItems = []
+    m.answers = {}
+    m.seerrAsked = false
+    m.targets = SearchServers.targets(Servers.getAll(), Servers.getActiveId())
+    m.targetById = {}
+    for each tg in m.targets
+        m.targetById[tg.id] = tg
+        req = SearchServers.request(tg, query)
+        if tg.active
+            m.apiTask.request = req
+        else
+            serverTask(tg.id).request = req
+        end if
+    end for
+end sub
+
+function serverTask(serverId as string) as object
+    task = m.serverTasks[serverId]
+    if task <> invalid then return task
+    task = CreateObject("roSGNode", "JellyfinApi")
+    ' The id says whose answer it is (onServerTaskResponse).
+    task.id = serverId
+    task.observeFieldScoped("response", "onServerTaskResponse")
+    ' A child of the screen, like apiTask, so it lives and goes with it.
+    m.top.appendChild(task)
+    task.control = "RUN"
+    m.serverTasks[serverId] = task
+    return task
+end function
+
+sub onServerTaskResponse(event as object)
+    task = m.serverTasks[event.getNode()]
+    if task = invalid then return
+    response = task.response
+    if response = invalid or response.action <> "search" then return
+    if response.query <> invalid and response.query <> m.currentQuery then return
+    onServerAnswer(event.getNode(), response)
 end sub
 
 sub onRecentSelected()
@@ -154,18 +207,30 @@ sub onApiResponse()
     if response.action = "search"
         ' ignore stale responses from earlier keystrokes
         if response.query <> invalid and response.query <> m.currentQuery then return
-        onSearchResults(response)
+        if m.targets.count() > 0 then onServerAnswer(m.targets[0].id, response)
     end if
 end sub
 
-sub onSearchResults(response as object)
-    m.libraryItems = []
-    if response.success and response.items <> invalid then m.libraryItems = response.items
-    ' Seerr's half waits for the library's, so nothing shows in both.
-    if Seerr.isActive(m.global.seerrState)
+' One server's answer for the query on screen. Results show as soon as any
+' server has some; the empty and failed states wait for every server.
+sub onServerAnswer(serverId as string, response as object)
+    items = []
+    if response.success = true and response.items <> invalid then items = response.items
+    m.answers[serverId] = { success: response.success = true, items: items }
+    groups = SearchServers.groups(m.targets, m.answers)
+    m.libraryItems = SearchServers.allItems(groups)
+    allIn = SearchServers.answeredCount(m.targets, m.answers) >= m.targets.count()
+    ' Seerr's half waits for every library's, so nothing shows in both.
+    if allIn and not m.seerrAsked and Seerr.isActive(m.global.seerrState)
+        m.seerrAsked = true
         m.seerrTask.request = { action: "search", query: m.currentQuery, library: m.libraryItems }
     end if
-    if not response.success
+    if groups.count() > 0
+        renderResults()
+        return
+    end if
+    if not allIn then return
+    if SearchServers.allFailed(m.targets, m.answers)
         ' Silently returning left the "Searching..." label up indefinitely, so a
         ' failed request was indistinguishable from a slow one.
         m.statusLabel.text = "Couldn't search right now. Check your connection and try again."
@@ -173,9 +238,7 @@ sub onSearchResults(response as object)
         m.resultsGrid.visible = false
         return
     end if
-
-    items = response.items
-    if items.count() = 0 and m.seerrItems.count() = 0
+    if m.seerrItems.count() = 0
         m.statusLabel.text = "No results found for " + chr(34) + m.currentQuery + chr(34)
         ' Hand focus back before hiding: an invisible grid that still holds
         ' focus swallows every keypress and the screen looks frozen.
@@ -183,7 +246,6 @@ sub onSearchResults(response as object)
         m.resultsGrid.visible = false
         return
     end if
-
     renderResults()
 end sub
 
@@ -195,56 +257,63 @@ sub onSeerrResponse()
     if m.seerrItems.count() > 0 or m.libraryItems.count() > 0 then renderResults()
 end sub
 
-' The library's results, then Seerr's for titles the library doesn't have,
-' each with its status pill. One grid: MarkupGrid draws section nodes as
-' blank cards on device, so the heading line says where the second group
-' starts instead of a divider.
+' The library's results, a group per server (the active one first), then
+' Seerr's for titles no library has, each with its status pill. One grid:
+' MarkupGrid draws section nodes as blank cards on device, so the heading
+' line names the groups and each card from a group carries its server's
+' name once there is more than one.
 sub renderResults()
-    items = m.libraryItems
-    m.statusLabel.text = str(items.count()).Trim() + " results for " + chr(34) + m.currentQuery + chr(34)
+    groups = SearchServers.groups(m.targets, m.answers)
+    total = SearchServers.totalCount(groups)
+    m.statusLabel.text = SearchServers.statusLine(groups, m.currentQuery)
+    ' A server answering late rebuilds the grid; keep the viewer's place.
+    refocus = -1
+    if m.resultsGrid.isInFocusChain() then refocus = m.resultsGrid.itemFocused
     m.flat = []
     m.gridContent = CreateObject("roSGNode", "ContentNode")
     target = m.gridContent
 
-    for each item in items
-        child = target.createChild("ContentNode")
+    for each g in groups
+        tg = m.targetById[g.id]
+        pills = SearchServers.cardPills(groups, g)
+        for each item in g.items
+            child = target.createChild("ContentNode")
 
-        ' YouTube channels render as circles with cleaned names (tvOS parity)
-        isYT = YT.isItem(item)
+            ' YouTube channels render as circles with cleaned names (tvOS parity)
+            isYT = YT.isItem(item)
 
-        title = ""
-        if item.Name <> invalid then title = item.Name
-        if isYT then title = YT.cleanTitle(title)
-        child.shortDescriptionLine1 = title
+            title = ""
+            if item.Name <> invalid then title = item.Name
+            if isYT then title = YT.cleanTitle(title)
+            child.shortDescriptionLine1 = title
 
-        subtitle = ""
-        if not isYT
-            if item.ProductionYear <> invalid
-                subtitle = str(item.ProductionYear).Trim()
+            subtitle = ""
+            if not isYT
+                if item.ProductionYear <> invalid
+                    subtitle = str(item.ProductionYear).Trim()
+                end if
+                if item.Type <> invalid
+                    if subtitle <> "" then subtitle += " - "
+                    subtitle += item.Type
+                end if
             end if
-            if item.Type <> invalid
-                if subtitle <> "" then subtitle += " - "
-                subtitle += item.Type
-            end if
-        end if
-        child.shortDescriptionLine2 = subtitle
+            child.shortDescriptionLine2 = subtitle
 
-        itemId = ""
-        if item.Id <> invalid then itemId = item.Id
-        if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-            if isYT
-                child.HDPosterUrl = ImageUrl.primary(itemId, 400, ImageUrl.primaryTag(item))
-            else
-                child.HDPosterUrl = ImageUrl.primary(itemId, 210, ImageUrl.primaryTag(item))
+            itemId = ""
+            if item.Id <> invalid then itemId = item.Id
+            if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
+                width = 210
+                if isYT then width = 400
+                child.HDPosterUrl = posterUrl(tg, itemId, width, ImageUrl.primaryTag(item))
             end if
-        end if
 
-        child.addFields({ itemJson: "", isCircular: false })
-        child.isCircular = isYT
-        if isYT then item._forceYouTube = true
-        child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item) })
-        child.itemJson = FormatJSON(item)
-        m.flat.push({ item: item })
+            child.addFields({ itemJson: "", isCircular: false })
+            child.isCircular = isYT
+            if isYT then item._forceYouTube = true
+            child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item), sourcePills: pills })
+            child.itemJson = FormatJSON(item)
+            m.flat.push({ item: item, serverId: g.id, active: g.active })
+        end for
     end for
 
     if m.seerrItems.count() > 0
@@ -259,7 +328,7 @@ sub renderResults()
             m.flat.push({ seerr: { kind: it.kind, tmdbId: it.tmdbId, title: it.title, posterPath: it.posterPath } })
         end for
         notHere = Str(m.seerrItems.count()).Trim() + " not in your library " + Chr(183) + " from " + m.global.seerrTitle
-        if items.count() = 0
+        if total = 0
             m.statusLabel.text = notHere
         else
             m.statusLabel.text = m.statusLabel.text + ", then " + notHere
@@ -268,9 +337,18 @@ sub renderResults()
 
     m.resultsGrid.content = m.gridContent
     m.resultsGrid.visible = true
+    if refocus > 0 and refocus < m.flat.count() then m.resultsGrid.jumpToItem = refocus
     ' No setFocus here: live search runs on every keystroke and stealing
     ' focus from the keyboard mid-typing would be maddening.
 end sub
+
+' Artwork from the server the title lives on: ids are server-scoped, so the
+' active server's url would 404 for another server's title.
+function posterUrl(tg as dynamic, itemId as string, width as integer, tag as dynamic) as string
+    if tg = invalid or tg.server = invalid then return ImageUrl.primary(itemId, width, tag)
+    if tg.server.kind = "plex" then return ImageUrl.plexImageAt(tg.server.url, tg.server.token, itemId, "Primary", width, tag)
+    return ImageUrl.primaryAt(tg.server.url, itemId, width, tag)
+end function
 
 sub onResultSelected()
     index = m.resultsGrid.itemSelected
@@ -284,6 +362,10 @@ sub onResultSelected()
     picked = m.flat[index]
     if picked.seerr <> invalid
         m.top.selectedItem = { _seerr: picked.seerr }
+    else if picked.item <> invalid and picked.active = false
+        ' Another server's title: switch to that server first (the same path
+        ' as a detail screen's "Switch to"), then it opens there.
+        m.top.switchServer = { serverId: picked.serverId, item: picked.item }
     else if picked.item <> invalid
         m.top.selectedItem = picked.item
     end if

@@ -1119,6 +1119,7 @@ function getOrCreateRootScreen(choice as object) as object
     else if kind = "search"
         screen = createObject("roSGNode", "SearchScreen")
         screen.observeFieldScoped("selectedItem", "onItemSelected")
+        screen.observeFieldScoped("switchServer", "onDetailSwitchServer")
     else if kind = "settings"
         screen = createObject("roSGNode", "SettingsScreen")
         screen.observeFieldScoped("signOut", "onSignOut")

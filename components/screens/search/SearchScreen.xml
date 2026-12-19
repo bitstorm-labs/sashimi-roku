@@ -2,6 +2,9 @@
 <component name="SearchScreen" extends="Group">
     <interface>
         <field id="selectedItem" type="assocarray" alwaysNotify="true" />
+        <!-- { serverId, item }: a title from another added server; MainScene
+             switches to that server, then opens it. -->
+        <field id="switchServer" type="assocarray" alwaysNotify="true" />
     </interface>
     <children>
         <!-- Content sits to the right of the rail (screen shifted +136); all
