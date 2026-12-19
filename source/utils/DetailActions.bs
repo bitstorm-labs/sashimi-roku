@@ -21,6 +21,9 @@
 '   isFavorite      the item's favourite flag
 '   canAddToList    a movie, series or episode on the active server (shared lists)
 '   canFavorite     false where the server has no favourites (Plex)
+'   hasOverview     the item has an overview to read in full
+'   canRefresh      canRefreshMetadata(): Refresh Metadata is offered
+'   canDelete       canDeleteItem(): Delete is offered
 namespace DetailActions
 
     ' Play, Start Over (with progress), Shuffle (series), Trailer (a local
@@ -84,7 +87,61 @@ namespace DetailActions
         else
             items.push({ kind: "favorite", label: "Add to Favorites" })
         end if
+        ' Then Apple's tail, in its order: Full Overview (only with an
+        ' overview), File Info (always: "Path not available" when there is
+        ' no file, as on a series), Refresh Metadata, Delete.
+        if ctx.hasOverview = true then items.push({ kind: "fullOverview", label: "Full Overview" })
+        items.push({ kind: "fileInfo", label: "File Info" })
+        if ctx.canRefresh = true then items.push({ kind: "refreshMetadata", label: "Refresh Metadata" })
+        if ctx.canDelete = true then items.push({ kind: "deleteItem", label: "Delete" })
         return items
+    end function
+
+    ' Refresh Metadata. Apple offers it on every Jellyfin server and lets the
+    ' server refuse; Jellyfin's /Items/{id}/Refresh requires an administrator
+    ' (RequiresElevation), so here only administrators see it. serverSupports
+    ' is Caps.refreshMetadata: Plex refreshes through another API
+    ' (PUT /library/metadata/{id}/refresh), which Apple does not offer either.
+    function canRefreshMetadata(serverSupports as boolean, isAdministrator as dynamic) as boolean
+        return serverSupports and isAdministrator = true
+    end function
+
+    ' Delete. Jellyfin answers DELETE /Items/{id} for a user whose policy
+    ' has EnableContentDeletion, or the item's library in
+    ' EnableContentDeletionFromFolders -- being an administrator is not
+    ' enough on its own. The item's CanDelete field is the server's own
+    ' answer to exactly that for the signed-in user, so it decides. Apple
+    ' shows Delete to everyone on Jellyfin and lets the server refuse; Plex
+    ' (DELETE /library/metadata/{id}, behind a server-wide setting) is hidden
+    ' there and here (Caps.deleteItem).
+    function canDeleteItem(serverSupports as boolean, item as dynamic) as boolean
+        if not serverSupports or type(item) <> "roAssociativeArray" then return false
+        return item.CanDelete = true
+    end function
+
+    ' Apple's JellyfinClient.refreshMetadata: recursive, full metadata and
+    ' images, ReplaceAllImages left at its default (false).
+    function refreshMetadataPath(itemId as string) as string
+        return "/Items/" + itemId + "/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh"
+    end function
+
+    function deleteItemPath(itemId as string) as string
+        return "/Items/" + itemId
+    end function
+
+    ' What a toast says once the server answers. A refusal (401/403) is
+    ' named as one: it must never read as a dropped connection, and it never
+    ' signs anyone out.
+    function manageResultMessage(op as string, code as integer) as string
+        ok = (code >= 200 and code < 300)
+        if op = "deleteItem"
+            if ok then return "Item deleted"
+            if code = 401 or code = 403 then return "This server doesn't allow you to delete this."
+            return "Failed to delete"
+        end if
+        if ok then return "Metadata refresh started"
+        if code = 401 or code = 403 then return "Only an administrator can refresh metadata."
+        return "Failed to refresh metadata"
     end function
 
     ' Options (*) on a series' season chip, or in the episode row that belongs

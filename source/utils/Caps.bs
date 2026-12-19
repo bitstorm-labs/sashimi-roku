@@ -17,6 +17,10 @@ namespace Caps
             settingsSync: not plex
             remoteControl: not plex
             trickplay: not plex
+            ' The detail page's More > Refresh Metadata and Delete (Apple's
+            ' ServerCapabilities.refreshMetadata / deleteItem).
+            refreshMetadata: not plex
+            deleteItem: not plex
         }
     end function
 

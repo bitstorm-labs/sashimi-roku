@@ -12,6 +12,7 @@ import "pkg:/source/utils/ListsApi.bs"
 import "pkg:/source/utils/WrappedApi.bs"
 import "pkg:/components/tasks/PlexApi.bs"
 import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/DetailActions.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -191,6 +192,8 @@ sub processRequest()
         doMarkFavorite(request)
     else if action = "removeFavorite"
         doRemoveFavorite(request)
+    else if action = "refreshMetadata" or action = "deleteItem"
+        doManageItem(request)
     else if action = "lists"
         doLists(request)
     else if action = "wrapped"
@@ -1479,7 +1482,9 @@ sub doGetItem(request as object)
     ' A Series' Status (the detail screen's status pill) is not an ItemFields
     ' value: the server always sends it, so it has no place in Fields.
     ' ProviderIds: a series' TMDB id, for Request Missing Seasons (Seerr).
-    url += "?Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,Taglines,People,UserData,Chapters,ParentBackdropImageTags,Path,LocalTrailerCount,ProviderIds"
+    ' CanDelete: the server's answer to whether this user may delete the item
+    ' (More > Delete, DetailActions.canDeleteItem).
+    url += "?Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,Taglines,People,UserData,Chapters,ParentBackdropImageTags,Path,LocalTrailerCount,ProviderIds,CanDelete"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     result = Http.getJson(url)
     if result <> invalid and result.Id <> invalid
@@ -2271,6 +2276,20 @@ sub doRemoveFavorite(request as object)
     url = Http.apiUrl("/Users/" + requestUserId() + "/FavoriteItems/" + itemId)
     ok = isOkStatus(Http.deleteRequest(url))
     m.top.response = { success: ok, action: "removeFavorite", itemId: itemId }
+end sub
+
+' More > Refresh Metadata / Delete on a detail page. The status code goes back
+' as is so the screen can tell a refusal from a dropped connection
+' (DetailActions.manageResultMessage); a 401/403 here is a permission answer
+' about this item, never an expired session.
+sub doManageItem(request as object)
+    itemId = request.itemId
+    if request.action = "deleteItem"
+        res = Http.send("DELETE", DetailActions.deleteItemPath(itemId))
+    else
+        res = Http.send("POST", DetailActions.refreshMetadataPath(itemId))
+    end if
+    m.top.response = { success: res.ok, action: request.action, itemId: itemId, code: res.code }
 end sub
 
 ' Shared lists (ListsApi.handle picks the op). The request's own fields that a

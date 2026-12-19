@@ -34,8 +34,12 @@ and `source/utils/ShowStatus.bs` (the show-status badge on series, season
 and episode screens: the series' `Status` to Continuing / Ended / Upcoming,
 nothing otherwise, drawn as the media chips' rounded rectangle) and
 `source/utils/DetailActions.bs` (the detail action row, the More menu with
-Go to Series / Go to Season N / admin-only Add to Channel, the season chip's
-`*` menu) and `source/utils/SeasonPage.bs` (the Season page: next unwatched
+Go to Series / Go to Season N / admin-only Add to Channel, then Apple's
+Full Overview / File Info / Refresh Metadata (administrators) / Delete (the
+item's server-side `CanDelete`), their routes and result toasts, the season
+chip's `*` menu) and `source/utils/FileInfo.bs` (More > File Info's lines:
+path or "Path not available", container / size / bitrate, one line per
+video, audio and subtitle stream) and `source/utils/SeasonPage.bs` (the Season page: next unwatched
 episode to play or resume, E1 once all are watched, Mark Season Watched vs
 Unwatched, the "Season N • X episodes • Y of X watched" line) and
 `source/utils/DetailNav.bs` (a detail screen's Series button pops back to

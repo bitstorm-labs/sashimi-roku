@@ -9,6 +9,7 @@ sub main()
     testButtonOrder(t)
     testConfirmIndex(t)
     testRemoveServerCopy(t)
+    testDeleteItem(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -56,4 +57,28 @@ sub testRemoveServerCopy(t as object)
     eq(t, "only server warns of sign-out", Instr(1, Confirm_removeServerMessage(true, true), "signed out") > 0, true)
     eq(t, "active server warns of switch", Instr(1, Confirm_removeServerMessage(false, true), "switch") > 0, true)
     eq(t, "inactive server mentions neither", Instr(1, Confirm_removeServerMessage(false, false), "signed out") = 0 and Instr(1, Confirm_removeServerMessage(false, false), "switch") = 0, true)
+end sub
+
+' More > Delete: the title names what goes (a season or episode with its
+' show), the message says the files go too, and everything under a series
+' or season. Cancel first, then Delete.
+sub testDeleteItem(t as object)
+    q = Chr(34)
+    eq(t, "movie title", Confirm_deleteItemTitle({ Name: "Example Movie", Type: "Movie" }), "Delete " + q + "Example Movie" + q + "?")
+    eq(t, "series title", Confirm_deleteItemTitle({ Name: "Example Show", Type: "Series" }), "Delete " + q + "Example Show" + q + "?")
+    eq(t, "season names its show", Confirm_deleteItemTitle({ Name: "Season 1", SeriesName: "Example Show", Type: "Season" }), "Delete " + q + "Example Show: Season 1" + q + "?")
+    eq(t, "episode names its show", Confirm_deleteItemTitle({ Name: "Pilot", SeriesName: "Example Show", Type: "Episode" }), "Delete " + q + "Example Show: Pilot" + q + "?")
+    eq(t, "episode without a show", Confirm_deleteItemTitle({ Name: " Pilot ", Type: "Episode" }), "Delete " + q + "Pilot" + q + "?")
+    eq(t, "no name", Confirm_deleteItemTitle({ Type: "Movie" }), "Delete this item?")
+    eq(t, "no item", Confirm_deleteItemTitle(invalid), "Delete this item?")
+
+    eq(t, "movie message", Confirm_deleteItemMessage("Movie"), "This removes its files from the server and cannot be undone.")
+    eq(t, "episode message", Confirm_deleteItemMessage("Episode"), "This removes its files from the server and cannot be undone.")
+    eq(t, "series message", Confirm_deleteItemMessage("Series"), "This removes every season and episode of this show, and all their files, from the server. It cannot be undone.")
+    eq(t, "season message", Confirm_deleteItemMessage("Season"), "This removes every episode in this season, and all their files, from the server. It cannot be undone.")
+    eq(t, "unknown type", Confirm_deleteItemMessage(invalid), "This removes its files from the server and cannot be undone.")
+
+    b = Confirm_buttons("Delete")
+    eq(t, "delete: Cancel first", b[0], "Cancel")
+    eq(t, "delete: Delete confirms", b[1], "Delete")
 end sub

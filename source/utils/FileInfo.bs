@@ -1,0 +1,185 @@
+import "pkg:/source/utils/LanguagePrefs.bs"
+
+' The detail screen's More > File Info: what the file is, as text lines for a
+' StandardMessageDialog. Apple's tvOS alert shows the media source's path
+' alone (or "Path not available", which is also its Plex answer: Plex items
+' carry no path there); this panel keeps that first line and adds the rest of
+' the source -- container, size, bitrate -- and one line per video, audio and
+' subtitle stream. Pure functions, so tests/FileInfoTests.brs can run them
+' off-device; MediaDetailScreen keeps the source getPlaybackInfo returned
+' (Jellyfin's PlaybackInfo MediaSource, or PlexMap.mediaSources' shape).
+'
+' The path is shown to anyone the server sends it to, as Apple does:
+' Jellyfin's PlaybackInfo includes it for every user.
+namespace FileInfo
+
+    const NO_PATH = "Path not available"
+
+    function lines(src as dynamic) as object
+        out = []
+        if type(src) <> "roAssociativeArray"
+            out.push(NO_PATH)
+            return out
+        end if
+        path = str_(src.Path)
+        if path = "" then path = NO_PATH
+        out.push(path)
+
+        parts = []
+        c = str_(src.Container)
+        if c <> "" then parts.push(UCase(c))
+        size = sizeText(src.Size)
+        if size <> "" then parts.push(size)
+        rate = bitrateText(src.Bitrate)
+        if rate <> "" then parts.push(rate)
+        if parts.count() > 0 then out.push("File: " + join(parts))
+
+        streams = []
+        if type(src.MediaStreams) = "roArray" then streams = src.MediaStreams
+        for each kind in ["Video", "Audio", "Subtitle"]
+            ofKind = []
+            for each st in streams
+                if type(st) = "roAssociativeArray" and str_(st.Type) = kind then ofKind.push(st)
+            end for
+            for i = 0 to ofKind.count() - 1
+                label = kind
+                if ofKind.count() > 1 then label = kind + " " + (i + 1).ToStr()
+                out.push(label + ": " + streamText(ofKind[i]))
+            end for
+        end for
+        return out
+    end function
+
+    ' "English · Dolby TrueHD · 7.1 · 4.1 Mbps · Default". Each field only
+    ' when the server sent it, so a Plex stream (no per-stream bitrate) just
+    ' has fewer.
+    function streamText(st as object) as string
+        kind = str_(st.Type)
+        parts = []
+        if kind = "Video"
+            c = codecName(str_(st.Codec))
+            if c <> "" then parts.push(c)
+            w = num(st.Width)
+            h = num(st.Height)
+            if w > 0 and h > 0 then parts.push(w.ToStr() + "x" + h.ToStr())
+            r = rangeName(st)
+            if r <> "" then parts.push(r)
+            b = bitrateText(st.BitRate)
+            if b <> "" then parts.push(b)
+        else
+            lang = LanguagePrefs.languageName(st.Language)
+            if lang <> "" then parts.push(lang)
+            c = codecName(str_(st.Codec))
+            if c <> "" then parts.push(c)
+            if kind = "Audio"
+                ch = channelsName(st.Channels)
+                if ch <> "" then parts.push(ch)
+                b = bitrateText(st.BitRate)
+                if b <> "" then parts.push(b)
+            end if
+            if st.IsDefault = true then parts.push("Default")
+            if st.IsForced = true then parts.push("Forced")
+            if st.IsExternal = true then parts.push("External")
+        end if
+        if parts.count() = 0 then return "Unknown"
+        return join(parts)
+    end function
+
+    ' The codec as people know it. The detail page's chips use it too.
+    function codecName(codec as string) as string
+        c = UCase(codec)
+        if c = "HEVC" or c = "H265" then return "HEVC"
+        if c = "H264" or c = "AVC" then return "H.264"
+        if c = "AV1" then return "AV1"
+        if c = "AC3" then return "Dolby Digital"
+        if c = "EAC3" then return "Dolby Digital+"
+        if c = "TRUEHD" then return "Dolby TrueHD"
+        if c = "DTS" or c = "DCA" then return "DTS"
+        if c = "AAC" then return "AAC"
+        if c = "FLAC" then return "FLAC"
+        if c = "SUBRIP" or c = "SRT" then return "SRT"
+        if c = "PGSSUB" or c = "HDMV_PGS_SUBTITLE" or c = "PGS" then return "PGS"
+        if c = "DVDSUB" or c = "DVD_SUBTITLE" or c = "VOBSUB" then return "VobSub"
+        if c = "WEBVTT" or c = "VTT" then return "WebVTT"
+        if c = "MOV_TEXT" then return "TX3G"
+        return c
+    end function
+
+    ' "" for anything that is not a positive count.
+    function channelsName(channels as dynamic) as string
+        n = num(channels)
+        if n <= 0 then return ""
+        if n = 1 then return "Mono"
+        if n = 2 then return "Stereo"
+        if n = 6 then return "5.1"
+        if n = 8 then return "7.1"
+        return n.ToStr() + "ch"
+    end function
+
+    ' Jellyfin's VideoRangeType ("HDR10", "DOVIWithHDR10", ...) when it sent
+    ' one, else VideoRange (Plex's mapped "DOVI" / "HDR" / "SDR").
+    function rangeName(st as object) as string
+        r = str_(st.VideoRangeType)
+        if r = "" or r = "Unknown" then r = str_(st.VideoRange)
+        if r = "" or r = "Unknown" then return ""
+        if r = "DOVI" then return "Dolby Vision"
+        if Left(r, 8) = "DOVIWith" then return "Dolby Vision / " + Mid(r, 9)
+        return r
+    end function
+
+    ' Decimal units, as Apple's file-size formatter counts: "4.2 GB".
+    function sizeText(bytes as dynamic) as string
+        ' Divided as it came (a size over 2 GB is a LongInteger): Cdbl of a
+        ' LongInteger wraps at 32 bits in the off-device interpreter.
+        if not isNumber(bytes) then return ""
+        v = bytes
+        if v <= 0 then return ""
+        units = ["B", "KB", "MB", "GB", "TB"]
+        u = 0
+        while v >= 1000 and u < units.count() - 1
+            v = v / 1000.0
+            u = u + 1
+        end while
+        if u = 0 then return Int(v).ToStr() + " B"
+        return oneDecimal(v) + " " + units[u]
+    end function
+
+    ' bits per second: "640 kbps", "12.3 Mbps".
+    function bitrateText(bps as dynamic) as string
+        if not isNumber(bps) then return ""
+        if bps <= 0 then return ""
+        if bps < 1000000 then return Int(bps / 1000.0 + 0.5).ToStr() + " kbps"
+        return oneDecimal(bps / 1000000.0) + " Mbps"
+    end function
+
+    function oneDecimal(v as dynamic) as string
+        tenths = Int(v * 10 + 0.5)
+        return (tenths \ 10).ToStr() + "." + (tenths mod 10).ToStr()
+    end function
+
+    function join(parts as object) as string
+        out = ""
+        for each p in parts
+            if out <> "" then out = out + " " + Chr(183) + " "
+            out = out + p
+        end for
+        return out
+    end function
+
+    function isNumber(v as dynamic) as boolean
+        t = type(v)
+        return t = "Integer" or t = "roInt" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble"
+    end function
+
+    ' 0 for anything that is not a number.
+    function num(v as dynamic) as integer
+        if not isNumber(v) then return 0
+        return Int(v)
+    end function
+
+    function str_(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v
+        return ""
+    end function
+
+end namespace
