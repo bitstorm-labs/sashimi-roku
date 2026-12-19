@@ -41,7 +41,9 @@ namespace PlexTv
                 accessToken: strOf(r.accessToken)
                 owned: (r.owned = true)
                 ownerName: strOf(r.sourceTitle)
-                online: (r.presence = true)
+                ' Only an explicit false is offline: a resource listed without
+                ' presence is not shown as offline (as on Apple).
+                online: (r.presence <> false)
                 connections: conns
             })
         end for
