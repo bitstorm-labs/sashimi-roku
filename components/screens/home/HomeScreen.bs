@@ -1838,7 +1838,7 @@ end sub
 sub collapseHero()
     if m.heroCollapsed or not m.heroBanner.visible then return
     m.heroCollapsed = true
-    m.rowsInterp.keyValue = [[40.0, 552.0], [40.0, 150.0]]
+    m.rowsInterp.keyValue = [[64.0, 485.0], [64.0, 150.0]]
     m.heroFadeInterp.keyValue = [0.0, 1.0]
     m.heroSlideAnim.control = "start"
 end sub
@@ -1846,7 +1846,7 @@ end sub
 sub expandHero()
     if not m.heroCollapsed then return
     m.heroCollapsed = false
-    m.rowsInterp.keyValue = [[40.0, 150.0], [40.0, 552.0]]
+    m.rowsInterp.keyValue = [[64.0, 150.0], [64.0, 485.0]]
     m.heroFadeInterp.keyValue = [1.0, 0.0]
     m.heroSlideAnim.control = "start"
 end sub
@@ -1932,7 +1932,7 @@ sub buildHeroContent()
     ' Hidden via Settings > Home Screen Rows
     if not m.heroEnabled
         m.heroBanner.visible = false
-        m.rowList.translation = [40, 150]
+        m.rowList.translation = [64, 150]
         return
     end if
     if m.heroPool.count() = 0 and m.heroChannels.count() = 0 then return

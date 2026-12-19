@@ -211,25 +211,31 @@ end sub
 ' block reads bottom-heavy and uncentered. Stack only the rows actually present
 ' and center the group.
 sub reflowHeroText()
-    bannerH = 512
-    leftX = 40
+    ' Centre in the solid band only, as tvOS does: the bottom 10% fades into
+    ' the page and the first row's heading tucks into it, so centring on the
+    ' full 512 put the block visibly low next to the Apple TV.
+    bannerH = Int(512 * 0.9)
+    ' 65 * 0.98 scale + the 136px rail = 200px on screen, tvOS's text margin.
+    leftX = 65
 
     h1 = Int(m.heroTitle.boundingRect().height)
-    if h1 <= 0 then h1 = 76
+    if h1 <= 0 then h1 = 90
 
     hasSub = (m.heroSubtitle.text <> "")
     hasOverview = (m.heroOverview.text <> "")
 
     subGap = 0 : subH = 0
     if hasSub
-        subGap = 10
+        subGap = 20
         subH = Int(m.heroSubtitle.boundingRect().height)
         if subH <= 0 then subH = 34
     end if
-    metaGap = 16 : metaH = 24
+    ' tvOS stacks title, episode line, meta and overview 20pt apart, the
+    ' overview 4pt further (VStack spacing 20 + padding 4).
+    metaGap = 20 : metaH = 28
     ovGap = 0 : ovH = 0
     if hasOverview
-        ovGap = 44
+        ovGap = 24
         ovH = Int(m.heroOverview.boundingRect().height)
         if ovH <= 0 then ovH = 58
     end if
@@ -324,9 +330,10 @@ end function
 ' runs after this and moves the whole row onto the centered text block.
 sub layoutMetaRow(isYouTube as boolean, hasCommunity as boolean, hasCritic as boolean)
     metaY = 338
-    leftX = 40
-    ' Icon column is 34 wide (TMDB logo, YouTube glyph) with a 12px gap.
-    iconRun = 46
+    leftX = 65
+    ' Icon column is 41 wide (TMDB logo at tvOS's 24px height; YouTube glyph)
+    ' with a 12px gap.
+    iconRun = 53
     ' The tomato is narrower: 24 wide, same 8px optical gap as the detail screen.
     tomatoRun = 32
     ' Gap between one icon/value pair and whatever follows it, matching the
