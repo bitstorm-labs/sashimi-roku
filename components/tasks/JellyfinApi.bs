@@ -2115,10 +2115,14 @@ end function
 ' re-encode alike, since the audio was copied each time).
 function rokuCapabilities() as object
     di = CreateObject("roDeviceInfo")
-    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, surround: false, uhd: false, dolbyVision: false }
+    deviceCaps = { ac3: false, eac3: false, dts: false, truehd: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
     if di = invalid then return deviceCaps
     deviceCaps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
     deviceCaps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
+    deviceCaps.dts = canDecode(di.CanDecodeAudio({ Codec: "dts" }))
+    deviceCaps.truehd = canDecode(di.CanDecodeAudio({ Codec: "truehd" }))
+    ' Every Roku decodes H.264 High to level 4.1; 4K models go to 5.1.
+    if canDecode(di.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "5.1" })) then deviceCaps.h264Level = 51
     deviceCaps.aac6 = canDecode(di.CanDecodeAudio({ Codec: "aac", ChCnt: 6 }))
     deviceCaps.hevc = canDecode(di.CanDecodeVideo({ Codec: "hevc" }))
     channels = LCase(di.GetAudioOutputChannel())
@@ -2152,11 +2156,12 @@ function rokuDeviceProfile(streamingBitrate as integer, deviceCaps = invalid as 
     ' bitrate cap alone leaves the server encoding at the source resolution).
     codecProfiles = sound.profiles
     conditions = StreamQuality.videoConditions(deviceCaps.uhd, maxWidth)
-    if conditions.count() > 0
-        for each codec in ["h264", "hevc"]
-            codecProfiles.push({ Type: "Video", Codec: codec, Conditions: conditions })
-        end for
-    end if
+    ' H.264 always carries the decoder's own limits (bit depth, profile,
+    ' level) on top of the size limits.
+    h264 = StreamQuality.h264Conditions(deviceCaps.h264Level)
+    h264.append(conditions)
+    codecProfiles.push({ Type: "Video", Codec: "h264", Conditions: h264 })
+    if conditions.count() > 0 then codecProfiles.push({ Type: "Video", Codec: "hevc", Conditions: conditions })
     ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
     if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
 

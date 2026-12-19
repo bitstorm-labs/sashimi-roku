@@ -288,6 +288,26 @@ sub testAudioProfile(t as object)
     eq(t, "stereo channels", tv.channels, "2")
     eq(t, "stereo stream", tv.stream, "aac,ac3")
     eq(t, "stereo aac profile", tv.profiles.Count(), 1)
+    ' DTS / TrueHD direct-play only where the device says it plays them;
+    ' the HLS transcode's audio is unchanged.
+    dts = audioCaps(true, false, false, true)
+    dts.dts = true
+    dts.truehd = true
+    d = StreamQuality_audioProfile(dts)
+    eq(t, "dts and truehd direct", d.direct, "aac,mp3,ac3,dts,dca,truehd")
+    eq(t, "dts never in the transcode", d.stream, "ac3,aac")
+    eq(t, "no dts unless offered", StreamQuality_audioProfile(audioCaps(true, false, false, true)).direct, "aac,mp3,ac3")
+
+    ' H.264: 8-bit, the usual profiles, the device's level (Jellyfin's 41).
+    h = StreamQuality_h264Conditions(41)
+    eq(t, "h264 conditions", h.Count(), 3)
+    if h.Count() = 3
+        eq(t, "h264 bit depth", h[0].Property + " " + h[0].Condition + " " + h[0].Value, "VideoBitDepth LessThanEqual 8")
+        eq(t, "h264 profiles", h[1].Property + " " + h[1].Condition + " " + h[1].Value, "VideoProfile EqualsAny high|main|baseline|constrained baseline")
+        eq(t, "h264 level", h[2].Property + " " + h[2].Condition + " " + h[2].Value, "VideoLevel LessThanEqual 41")
+        eq(t, "unknown values still play", h[0].IsRequired or h[1].IsRequired or h[2].IsRequired, false)
+    end if
+    eq(t, "4K device level", StreamQuality_h264Conditions(51)[2].Value, "51")
 end sub
 
 ' Dolby Vision with a base layer must be listed, or Jellyfin re-encodes 54

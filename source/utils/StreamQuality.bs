@@ -471,6 +471,20 @@ namespace StreamQuality
         return "h264"
     end function
 
+    ' H.264 conditions the hardware decoder has: 8-bit only (no Hi10P), the
+    ' usual profiles, and the device's highest level (Jellyfin writes 4.1 as
+    ' 41). Without them a 10-bit or level 5.x file direct-played, failed,
+    ' and only then came back through the forced-transcode retry. IsRequired
+    ' false: a stream the server could not read these off still plays as
+    ' it did before.
+    function h264Conditions(maxLevel as integer) as object
+        return [
+            { Condition: "LessThanEqual", Property: "VideoBitDepth", Value: "8", IsRequired: false }
+            { Condition: "EqualsAny", Property: "VideoProfile", Value: "high|main|baseline|constrained baseline", IsRequired: false }
+            { Condition: "LessThanEqual", Property: "VideoLevel", Value: maxLevel.ToStr(), IsRequired: false }
+        ]
+    end function
+
     ' Video CodecProfile conditions: the HD-output limit, tightened by a
     ' tier's width cap. [] = unconstrained.
     function videoConditions(uhd as boolean, maxWidth as integer) as object
@@ -509,6 +523,12 @@ namespace StreamQuality
         end if
         direct = "aac,mp3"
         if dolby.Count() > 0 then direct += "," + dolby.Join(",")
+        ' DTS and TrueHD only where the device says it can play them (a
+        ' passthrough to a receiver that takes them); otherwise a file that
+        ' carries them costs a server transcode of its audio. In a direct
+        ' play only: the HLS transcode's audio stays the codecs above.
+        if deviceCaps.dts = true then direct += ",dts,dca"
+        if deviceCaps.truehd = true then direct += ",truehd"
         profiles = []
         if not surroundAac
             profiles.push({ Type: "VideoAudio", Codec: "aac", Conditions: [{ Condition: "LessThanEqual", Property: "AudioChannels", Value: "2", IsRequired: true }] })
