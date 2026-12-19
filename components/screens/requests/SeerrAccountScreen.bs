@@ -3,6 +3,7 @@ import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/TaskGuard.bs"
 
 ' The Seerr account (Apple's RequestsSettingsView). Each person signs in as
 ' themselves, with Plex (a PIN shown here, linked at plex.tv/link) or a Seerr
@@ -399,6 +400,8 @@ sub onResponse()
         if forWatchlist() and r.watchlistError = invalid then m.top.closed = true
     else if r.action = "signInLocal"
         m.busy = false
+        ' The task's field still holds the request, password and all.
+        if TaskGuard.holdsPassword(m.task.request) then m.task.request = invalid
         if r.success <> true then showError(Seerr.failureText(r))
         m.btnIdx = 0
         render()

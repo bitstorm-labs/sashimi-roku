@@ -20,12 +20,12 @@ const suites = {
     'HeroTrailerTests.brs': ['out/source/utils/HeroTrailer.brs'],
     'ShowStatusTests.brs': ['out/source/utils/ShowStatus.brs'],
     'SeriesMetaTests.brs': ['out/source/utils/SeriesMeta.brs'],
-    'ImageUrlTests.brs': ['out/source/utils/ImageUrl.brs'],
+    'ImageUrlTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/ImageUrl.brs'],
     'RowWindowTests.brs': ['out/source/utils/RowWindow.brs'],
     'PlexTvTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/PlexTv.brs'],
     'CapsTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
     'PlexMapTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/ContinueWatching.brs'],
-    'PlexImagesTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/ImageUrl.brs'],
+    'PlexImagesTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/ImageUrl.brs'],
     'PlexApiTests.brs': ['out/components/tasks/PlexApi.brs'],
     'PlexPlaybackTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/PlexPlayback.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
@@ -63,7 +63,8 @@ const suites = {
     'I18nTests.brs': ['out/source/utils/I18n.brs'],
     'MeasureTests.brs': ['out/source/utils/Measure.brs'],
     'TaskGuardTests.brs': ['out/source/utils/TaskGuard.brs'],
-    'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs']
+    'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs'],
+    'RedactTests.brs': ['out/source/utils/Redact.brs']
 };
 
 // Every module may format its text with I18n (templates, dates), so every

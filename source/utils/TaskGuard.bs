@@ -39,4 +39,15 @@ namespace TaskGuard
         return msg.getData()
     end function
 
+    ' True when a request still sitting in a task's `request` field carries a
+    ' password. A task field keeps its last value until the next write, so a
+    ' screen clears one of these once it has its answer, rather than leaving
+    ' the password readable for as long as the task node lives.
+    function holdsPassword(request as dynamic) as boolean
+        if type(request) <> "roAssociativeArray" then return false
+        p = request.password
+        if type(p) <> "String" and type(p) <> "roString" then return false
+        return p <> ""
+    end function
+
 end namespace

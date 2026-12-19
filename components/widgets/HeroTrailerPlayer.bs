@@ -1,4 +1,5 @@
 import "pkg:/source/utils/HeroTrailer.bs"
+import "pkg:/source/utils/Redact.bs"
 
 ' The detail-screen hero trailer (Apple parity, sashimi #658): the backdrop
 ' shows first, then after 2 s cross-fades to the title's LOCAL trailer playing
@@ -359,9 +360,10 @@ sub onVideoState()
         print "[HeroTrailer] state "; state
         if state = "error"
             print "[HeroTrailer] error "; m.video.errorCode
-            ' errorMsg/errorInfo can carry the stream url; a Plex trailer's
-            ' carries X-Plex-Token (the account's), so not on Plex at all.
-            if m.global.serverKind <> "plex" then print "[HeroTrailer] "; m.video.errorMsg; " "; FormatJson(m.video.errorInfo)
+            ' errorMsg/errorInfo can carry the stream url and its api_key
+            ' (Redact); a Plex trailer's carries X-Plex-Token (the account's),
+            ' so not on Plex at all.
+            if m.global.serverKind <> "plex" then print "[HeroTrailer] "; Redact.secrets(m.video.errorMsg); " "; Redact.secrets(FormatJson(m.video.errorInfo))
         end if
     #end if
     ' The natural end of the stream, or a failure, ends the clip early. A

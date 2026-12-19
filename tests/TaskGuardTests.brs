@@ -8,6 +8,7 @@ sub main()
     testFinishedHandlerAnswersForItself(t)
     testThrowingHandlerStillAnswers(t)
     testOddRequests(t)
+    testHoldsPassword(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -50,4 +51,12 @@ sub testOddRequests(t as object)
     eq(t, "not an AA", TaskGuard_call(throws, invalid, "oops").action, "")
     eq(t, "no context", TaskGuard_call(throws, { action: "x" }, "oops").context, invalid)
     eq(t, "no event, no request", TaskGuard_requestOf(invalid), invalid)
+end sub
+
+sub testHoldsPassword(t as object)
+    eq(t, "sign-in request", TaskGuard_holdsPassword({ action: "authenticate", password: "pw" }), true)
+    eq(t, "seerr sign-in", TaskGuard_holdsPassword({ action: "signInLocal", email: "a", password: "pw" }), true)
+    eq(t, "empty password", TaskGuard_holdsPassword({ action: "authenticate", password: "" }), false)
+    eq(t, "no password", TaskGuard_holdsPassword({ action: "getItem" }), false)
+    eq(t, "cleared field", TaskGuard_holdsPassword(invalid), false)
 end sub

@@ -63,4 +63,9 @@ sub testCopy(t as object)
     b = Confirm_buttons(PlainHttp_confirmLabel())
     eq(t, "cancel first", b[0], "Cancel")
     eq(t, "confirm second", b[1], "Sign In Anyway")
+    ' Quick Connect sends no password, but the session it grants comes back
+    ' over the same connection: its own copy, naming the address too.
+    qc = PlainHttp_quickConnectMessage("http://jellyfin.example.com")
+    eq(t, "quick connect names the address", qc.Instr("http://jellyfin.example.com") = 0, true)
+    eq(t, "quick connect copy", qc, "http://jellyfin.example.com is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?")
 end sub

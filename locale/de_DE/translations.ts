@@ -92,6 +92,10 @@
         <translation>%1 ist nicht in deinem Heimnetzwerk und verwendet kein https, daher würde dein Passwort unverschlüsselt übertragen. Trotzdem anmelden?</translation>
     </message>
     <message>
+        <source>%1 is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?</source>
+        <translation>%1 ist nicht in deinem Heimnetzwerk und verwendet kein https, daher würde deine Anmeldung unverschlüsselt übertragen. Trotzdem anmelden?</translation>
+    </message>
+    <message>
         <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
         <translation>%1 ist der letzte Titel auf %2 und wird sonst von nichts gespeist, deshalb geht der Sender vom Netz.</translation>
     </message>

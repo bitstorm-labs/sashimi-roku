@@ -92,6 +92,10 @@
         <translation>%1 no está en tu red doméstica y no usa https, así que tu contraseña viajaría sin cifrar. ¿Iniciar sesión de todos modos?</translation>
     </message>
     <message>
+        <source>%1 is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?</source>
+        <translation>%1 no está en tu red doméstica y no usa https, así que tu inicio de sesión viajaría sin cifrar. ¿Iniciar sesión de todos modos?</translation>
+    </message>
+    <message>
         <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
         <translation>%1 es el último título de %2 y nada más lo alimenta, así que el canal dejará de emitir.</translation>
     </message>

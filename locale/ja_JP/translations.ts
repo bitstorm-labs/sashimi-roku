@@ -92,6 +92,10 @@
         <translation>%1はホームネットワーク上になく、httpsも使用していないため、パスワードが暗号化されずに送信されます。それでもサインインしますか？</translation>
     </message>
     <message>
+        <source>%1 is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?</source>
+        <translation>%1はホームネットワーク上になく、httpsも使用していないため、サインイン情報が暗号化されずに送信されます。それでもサインインしますか？</translation>
+    </message>
+    <message>
         <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
         <translation>%1は%2の最後の作品で、他に配信元がないため、チャンネルは放送終了になります。</translation>
     </message>
