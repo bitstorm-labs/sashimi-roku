@@ -52,6 +52,9 @@ sub init()
     ' applyViewLayout.
     m.viewMode = "poster"
     m.gridComponent = "GridItem"
+    ' One grid per item component, kept in the tree once built (see
+    ' applyViewLayout); only m.posterGrid is visible and observed.
+    m.grids = { GridItem: m.posterGrid }
 
     observeGrid(m.posterGrid)
 
@@ -119,6 +122,13 @@ sub restoreArtwork() as void
 end sub
 
 sub onFocusDelegate()
+    ' A retired grid can be handed focus back after a view switch: the View
+    ' dialog restores focus to the node that had it when it opened, which is
+    ' the grid the switch just retired. Send it on to the live grid.
+    if retiredGridHasFocus()
+        focusContent(true)
+        return
+    end if
     if not m.top.hasFocus() then return
     focusContent()
 
@@ -140,8 +150,10 @@ end function
 ' dead. An empty MarkupGrid can't hold focus either, so the jump bar doubles as
 ' the fallback — it is also the obvious next action when a letter came back
 ' empty.
-sub focusContent()
-    if not m.top.isInFocusChain() then return
+' force: the screen knows it is in front (a view switch it just made) even
+' though focus is not inside it at this instant.
+sub focusContent(force = false as boolean)
+    if not force and not m.top.isInFocusChain() then return
     if m.retryBtn.visible
         m.alphaGroup.visible = false
         m.retryBtn.setFocus(true)
@@ -430,28 +442,39 @@ end function
 
 ' Sizes the grid for the current mode. A MarkupGrid's itemComponentName is
 ' only read when it builds its cells, so a mode that draws a different
-' component gets a new grid node in the old one's place (same z-order,
-' under the jump bar) rather than a renamed one.
+' component gets its own grid node, placed right above the old one (same
+' z-order, under the jump bar).
+'
+' The old grid is hidden and emptied, never removed. It had focus when the
+' View dialog opened, and the dialog hands focus back to that node when it
+' closes; removed from the tree it took the remote with it (nothing focused,
+' no key reached this screen, so even * was dead). Kept in the tree, focus
+' handed to it shows up in onFocusDelegate, which passes it to the live grid.
 sub applyViewLayout()
     g = LibraryView.layout(m.viewMode, m.isYouTube)
     if g.component <> m.gridComponent
         old = m.posterGrid
         old.unobserveFieldScoped("itemSelected")
         old.unobserveFieldScoped("itemFocused")
-        grid = CreateObject("roSGNode", "MarkupGrid")
-        grid.id = "posterGrid"
-        grid.translation = old.translation
-        grid.vertFocusAnimationStyle = "fixedFocus"
-        grid.drawFocusFeedback = false
-        grid.itemComponentName = g.component
+        grid = m.grids[g.component]
+        if grid = invalid
+            grid = CreateObject("roSGNode", "MarkupGrid")
+            grid.translation = old.translation
+            grid.vertFocusAnimationStyle = "fixedFocus"
+            grid.drawFocusFeedback = false
+            grid.itemComponentName = g.component
+            m.grids[g.component] = grid
+            parent = old.getParent()
+            for i = 0 to parent.getChildCount() - 1
+                if parent.getChild(i).isSameNode(old)
+                    parent.insertChild(grid, i + 1)
+                    exit for
+                end if
+            end for
+        end if
         grid.visible = old.visible
-        parent = old.getParent()
-        for i = 0 to parent.getChildCount() - 1
-            if parent.getChild(i).isSameNode(old)
-                parent.replaceChild(grid, i)
-                exit for
-            end if
-        end for
+        old.visible = false
+        old.content = invalid
         m.posterGrid = grid
         m.gridComponent = g.component
         observeGrid(grid)
@@ -461,6 +484,14 @@ sub applyViewLayout()
     m.posterGrid.numColumns = g.numColumns
     m.posterGrid.numRows = g.numRows
 end sub
+
+function retiredGridHasFocus() as boolean
+    for each name in m.grids
+        grid = m.grids[name]
+        if not grid.isSameNode(m.posterGrid) and grid.hasFocus() then return true
+    end for
+    return false
+end function
 
 sub observeGrid(grid as object)
     grid.observeFieldScoped("itemSelected", "onItemSelected")
@@ -478,10 +509,18 @@ end sub
 sub onViewButton()
     dialog = m.top.getScene().dialog
     if dialog = invalid then return
-    picked = LibraryView.pick(dialog.buttonSelected)
+    mode = LibraryView.switchTo(m.viewMode, LibraryView.pick(dialog.buttonSelected))
     dialog.close = true
-    if picked <> "" and picked <> m.viewMode then setViewMode(picked)
-    focusContent()
+    if mode = ""
+        focusContent()
+        return
+    end if
+    setViewMode(mode)
+    ' Forced: focus is still on the closing dialog here, so the screen is not
+    ' in the focus chain yet, and the unforced call would leave the new grid
+    ' unfocused. The dialog may still hand focus to the retired grid after
+    ' this; onFocusDelegate catches that.
+    focusContent(true)
 end sub
 
 ' Switches the layout in place: same items, same pages, focus kept on the
@@ -490,8 +529,7 @@ sub setViewMode(mode as string)
     m.viewMode = mode
     storeKey = viewStoreKey()
     if storeKey <> "" then Registry.write(LibraryView.section(), storeKey, mode)
-    focusIndex = m.posterGrid.itemFocused
-    if m.artworkReleased then focusIndex = m.releasedFocusIndex
+    focusIndex = LibraryView.focusAfterSwitch(m.posterGrid.itemFocused, m.artworkReleased, m.releasedFocusIndex, m.loadedItems)
     applyViewLayout()
     if m.gridContent = invalid then return
     for i = 0 to m.gridContent.getChildCount() - 1
@@ -501,7 +539,7 @@ sub setViewMode(mode as string)
     end for
     m.artworkReleased = false
     m.posterGrid.content = m.gridContent
-    if focusIndex > 0 and focusIndex < m.loadedItems then m.posterGrid.jumpToItem = focusIndex
+    if focusIndex > 0 then m.posterGrid.jumpToItem = focusIndex
 end sub
 
 sub onItemFocused()
