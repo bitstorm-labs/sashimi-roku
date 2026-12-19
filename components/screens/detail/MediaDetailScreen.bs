@@ -289,7 +289,10 @@ sub onApiResponse()
             ' the just-toggled show otherwise lingers in Continue Watching.
             m.global.watchStateDirty = true
             noteWatchWrite()
-            enqueue({ action: "getItem", itemId: m.item.Id })
+            ' Re-read in place: the full getItem reload is the "new item" path
+            ' and puts focus back on Play, so a second OK started playback
+            ' instead of undoing the mark.
+            refreshWatchState()
         else if not response.success
             ' These writes used to report success unconditionally, so "Updated"
             ' appeared over a row the server had never changed. Say so instead.
