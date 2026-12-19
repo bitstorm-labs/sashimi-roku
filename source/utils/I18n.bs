@@ -1,0 +1,96 @@
+' The app's languages: English is the source, every other language is a
+' locale/<xx_YY>/translations.ts the device picks from its language setting,
+' looked up by tr("English text"). tests/i18n.js keeps the code and the
+' files in step. A tr() argument is always a string literal (the test reads
+' them out of the source); text with a value in it is a template with %1, %2
+' placeholders so a language can move the value: fmt(tr("Season %1"), [n]).
+' Dates live here so every screen writes them the same way per language.
+namespace I18n
+
+    ' Fills %1..%n in one left-to-right pass: a value is copied in as it is,
+    ' never searched again (a title "%2" stays "%2"), and %10 is not %1 then 0.
+    function fmt(template as string, args as object) as string
+        out = ""
+        i = 1
+        n = Len(template)
+        while i <= n
+            c = Mid(template, i, 1)
+            if c = "%"
+                j = i + 1
+                while j <= n and Instr(1, "0123456789", Mid(template, j, 1)) > 0
+                    j = j + 1
+                end while
+                k = Val(Mid(template, i + 1, j - i - 1))
+                if j > i + 1 and k >= 1 and k <= args.Count()
+                    out = out + text(args[k - 1])
+                    i = j
+                    continue while
+                end if
+            end if
+            out = out + c
+            i = i + 1
+        end while
+        return out
+    end function
+
+    ' 1-12; "" outside it.
+    function monthName(month as integer) as string
+        names = [tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"), tr("July"), tr("August"), tr("September"), tr("October"), tr("November"), tr("December")]
+        if month < 1 or month > 12 then return ""
+        return names[month - 1]
+    end function
+
+    ' "Jun"; 1-12, "" outside it. English has no file of its own (the source
+    ' text is what it shows), so a key can't carry a context: short May is
+    ' "May" like the long one, and a language whose short May differs uses
+    ' its long one.
+    function monthShort(month as integer) as string
+        names = [tr("Jan"), tr("Feb"), tr("Mar"), tr("Apr"), tr("May"), tr("Jun"), tr("Jul"), tr("Aug"), tr("Sep"), tr("Oct"), tr("Nov"), tr("Dec")]
+        if month < 1 or month > 12 then return ""
+        return names[month - 1]
+    end function
+
+    ' "Monday"; 0 = Sunday .. 6 = Saturday (roDateTime.GetDayOfWeek), "" outside it.
+    function weekdayName(day as integer) as string
+        names = [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")]
+        if day < 0 or day > 6 then return ""
+        return names[day]
+    end function
+
+    ' "Mon"; 0 = Sunday .. 6 = Saturday, "" outside it.
+    function weekdayShort(day as integer) as string
+        names = [tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat")]
+        if day < 0 or day > 6 then return ""
+        return names[day]
+    end function
+
+    ' "June 15, 2012" (each language orders its own).
+    function longDate(year as integer, month as integer, day as integer) as string
+        mon = monthName(month)
+        if mon = "" then return ""
+        return fmt(tr("%1 %2, %3"), [mon, day, year])
+    end function
+
+    ' "Jun 15, 2012".
+    function shortDate(year as integer, month as integer, day as integer) as string
+        mon = monthShort(month)
+        if mon = "" then return ""
+        return fmt(tr("%1 %2, %3"), [mon, day, year])
+    end function
+
+    ' "Jun 15".
+    function dayMonth(month as integer, day as integer) as string
+        mon = monthShort(month)
+        if mon = "" then return ""
+        return fmt(tr("%1 %2"), [mon, day])
+    end function
+
+    function text(v as dynamic) as string
+        t = type(v)
+        if t = "roString" or t = "String" then return v
+        if t = "roInt" or t = "Integer" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" then return v.ToStr()
+        if t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then return Str(v).Trim()
+        return ""
+    end function
+
+end namespace

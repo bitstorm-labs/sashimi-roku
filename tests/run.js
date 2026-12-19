@@ -59,11 +59,29 @@ const suites = {
     'LicensesTests.brs': ['out/source/utils/Licenses.brs'],
     'ServerSwitchTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/PlexTv.brs', 'out/source/utils/ServerSwitch.brs'],
     'LibraryViewTests.brs': ['out/source/utils/LibraryView.brs'],
-    'HomeLoadTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/HomeLoad.brs', 'out/source/utils/Quality.brs']
+    'HomeLoadTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/HomeLoad.brs', 'out/source/utils/Quality.brs'],
+    'I18nTests.brs': ['out/source/utils/I18n.brs']
 };
 
-// Suites that ReadAsciiFile a pkg: path.
-const readsPackage = new Set(['LicensesTests.brs']);
+// Every module may format its text with I18n (templates, dates), so every
+// suite loads it.
+const I18N = 'out/source/utils/I18n.brs';
+for (const modules of Object.values(suites)) {
+    if (!modules.includes(I18N)) modules.unshift(I18N);
+}
+
+// Suites that read the package: the staged folders they need under pkg:/.
+const readsPackage = {
+    'LicensesTests.brs': ['licenses'],
+    'I18nTests.brs': ['locale'],
+};
+
+// Suites run once per device locale (brs's tr() reads the staged
+// locale/<LOCALE>/translations.ts; it knows only Roku's documented ids, so
+// es_MX, fr_FR and ja_JP can't be read there).
+const perLocale = {
+    'I18nTests.brs': ['en_US', 'de_DE', 'es_ES', 'fr_CA', 'pt_BR'],
+};
 
 // SASHIMI_TEST_MODULE swaps in another build of the module under test, to
 // check that the tests fail against code they are meant to catch. With more
@@ -97,22 +115,30 @@ for (const [test, modules] of Object.entries(suites)) {
     }
     // A suite that reads a bundled file resolves pkg: inside the staged
     // package (bsc's out/), which also proves the package carries it. The
-    // root holds only out/licenses: given out/ itself, brs would also load
-    // every XML component and warn about each Task.
+    // root holds only the folders it reads: given out/ itself, brs would also
+    // load every XML component and warn about each Task.
     let rootArgs = [];
     let pkgRoot = null;
-    if (readsPackage.has(test)) {
+    if (readsPackage[test]) {
         pkgRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sashimi-pkg-'));
-        fs.symlinkSync(path.join(root, 'out', 'licenses'), path.join(pkgRoot, 'licenses'));
+        for (const d of readsPackage[test]) fs.symlinkSync(path.join(root, 'out', d), path.join(pkgRoot, d));
         rootArgs = ['--root', pkgRoot];
     }
-    const run = spawnSync(brs, [...rootArgs, ...files, path.join(__dirname, test)], { encoding: 'utf8', cwd: __dirname });
+    let output = '';
+    let status = 0;
+    for (const locale of perLocale[test] || ['']) {
+        const env = { ...process.env, LOCALE: locale };
+        const run = spawnSync(brs, [...rootArgs, ...files, path.join(__dirname, test)], { encoding: 'utf8', cwd: __dirname, env });
+        const out = `${run.stdout || ''}${run.stderr || ''}`;
+        // Each run has to finish clean on its own.
+        if (run.status !== 0 || !out.includes('ALL PASSED')) status = 1;
+        output += out;
+    }
     if (pkgRoot) fs.rmSync(pkgRoot, { recursive: true, force: true });
-    const output = `${run.stdout || ''}${run.stderr || ''}`;
     process.stdout.write(output);
     // The interpreter exits 0 even when a script errors, so the suite must
     // say it finished clean.
-    if (run.status !== 0 || !output.includes('ALL PASSED') || output.includes('FAIL ')) {
+    if (status !== 0 || output.includes('FAIL ') || output.includes('Error reading translations')) {
         console.error(`${test}: FAILED`);
         failed = true;
     }
