@@ -13,10 +13,12 @@ VERSION=$(grep -E "^(major|minor|build)_version" manifest | cut -d= -f2 | paste 
 SIGNPW=$(security find-generic-password -s sashimi-roku-signing -w)
 
 # Passwords reach curl on stdin (-K -), never on its command line, where any
-# local process could read them with ps.
+# local process could read them with ps; quoted for the config file by
+# curl_cfg_quote, so any character in them arrives as itself.
+. "$(dirname "$0")/curlcfg.sh"
 rcurl() {
   local extra="$1"; shift
-  { printf 'user = "rokudev:%s"\ndigest\n' "$DEVPW"; printf '%s' "$extra"; } | curl -sf -K - "$@"
+  { printf 'user = %s\ndigest\n' "$(curl_cfg_quote "rokudev:$DEVPW")"; printf '%s' "$extra"; } | curl -sf -K - "$@"
 }
 
 echo "==> build + sideload"
@@ -25,7 +27,7 @@ rcurl "" -F mysubmit=Replace -F archive=@sashimi.zip \
   "http://$DEVICE/plugin_install" | grep -q "Install Success" || { echo "sideload failed"; exit 1; }
 
 echo "==> sign + package v$VERSION"
-RESP=$(rcurl "$(printf 'form-string = "passwd=%s"\n' "$SIGNPW")" \
+RESP=$(rcurl "$(printf 'form-string = %s\n' "$(curl_cfg_quote "passwd=$SIGNPW")")" \
   -F mysubmit=Package -F "app_name=Sashimi/$VERSION" -F "pkg_time=$(date +%s)000" \
   "http://$DEVICE/plugin_package")
 PKGPATH=$(echo "$RESP" | grep -oE '"pkgPath":"[^"]+"' | head -1 | cut -d'"' -f4)

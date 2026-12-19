@@ -196,8 +196,14 @@ stricter: plain http only for a literal private address or a `.local` name
 it the viewer confirms that exact address once (`Seerr.credentialsNeedConfirm`,
 Cancel-first); SeerrTask refuses a sign-in whose address changed since the
 viewer chose it (`Seerr.signInRefusal`). `tests/manifest.js` (part of
-`npm test`; the release job adds `--tag`) fails unless the manifest says
+`npm test`; CI also runs it with `--manifest` on the manifest packed in
+sashimi.zip, and the release job, which ships that exact tested zip rather
+than rebuilding the tag, adds `--tag`) fails unless the manifest says
 `bs_const=DEBUG=false` and its version matches package.json and the tag.
+`npm run deploy` is `scripts/sideload.js` (the dev password stays in the
+environment, off any command line); `scripts/package-signed.sh` quotes its
+passwords for curl's config with `scripts/curlcfg.sh` (`tests/curlcfg.js`
+sends awkward passwords through a real curl).
 `source/utils/HomeLoad.bs` is how Home loads (Continue Watching drawn first,
 the hero and the other rows joining as they land; the 30 s refresh patching
 only Continue Watching in place), what a failed fetch leaves on screen (the
