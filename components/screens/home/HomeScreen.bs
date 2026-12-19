@@ -139,6 +139,9 @@ sub init()
     m.startOnRows = false
     m.chainBusy = false
     m.reloadPending = false
+    ' When the running load (chain or light) started or last heard back:
+    ' unstickLoad's watchdog clock.
+    m.lastAnswerAt = 0
     m.rowLibIndex = 0
     m.heroLibIndex = 0
     m.wideRowIndices = {}  ' track which row indices should use landscape sizing
@@ -251,6 +254,7 @@ end sub
 ' stale (a new order, a fetch that failed last time) reload everything, and
 ' only while the viewer is not browsing them.
 sub onAutoRefresh()
+    unstickLoad()
     if not m.top.isInFocusChain() then return
     needsFull = m.retryFull or m.rowsSeen <> m.global.homeRowsVersion or m.rowContent = invalid or m.rowContent.getChildCount() = 0
     kind = HomeLoad.autoRefreshKind(m.chainBusy or m.lightBusy, needsFull, m.rowList.isInFocusChain())
@@ -268,6 +272,7 @@ sub onFocusDelegate()
         ' row; otherwise a Continue Watching over 20 s old is refreshed in
         ' place. loadHomeData defers itself while a load is in flight: two
         ' interleaved chains shuffle row indices and corrupt every row.
+        unstickLoad()
         now = CreateObject("roDateTime").AsSeconds()
         dirty = (m.global.watchStateDirty = true)
         if dirty then m.global.watchStateDirty = false
@@ -297,6 +302,27 @@ end sub
 
 sub onChannelsRefresh()
     m.channelsDirty = true
+end sub
+
+' A load whose task stopped answering (it died, or was stopped) would leave
+' chainBusy/lightBusy set for the session: every refresh would no-op and
+' Home would sit on "Loading your library..." or stale rows. After
+' HomeLoad.LOAD_WATCHDOG_S without an answer, restart the tasks, clear the
+' flags and mark the rows for a full retry, which the caller's refresh
+' decision then runs.
+sub unstickLoad()
+    if not HomeLoad.stalled(m.chainBusy or m.lightBusy, m.lastAnswerAt, CreateObject("roDateTime").AsSeconds()) then return
+    for each key in ["api", "rows"]
+        q = m.q[key]
+        q.items = []
+        q.busy = false
+        q.task.control = "STOP"
+        q.task.control = "RUN"
+    end for
+    m.chainBusy = false
+    m.lightBusy = false
+    m.build = invalid
+    m.retryFull = true
 end sub
 
 ' ---------- Task queues ----------
@@ -340,6 +366,7 @@ sub loadHomeData(userAsked = false as boolean)
         return
     end if
     m.chainBusy = true
+    m.lastAnswerAt = CreateObject("roDateTime").AsSeconds()
     m.reloadPending = false
     m.userRefresh = userAsked
     m.loadFailures = 0
@@ -389,6 +416,7 @@ sub lightRefresh()
     syncSettingsIfDue()
     if not m.cwEnabled then return
     m.lightBusy = true
+    m.lastAnswerAt = CreateObject("roDateTime").AsSeconds()
     m.cwMode = "light"
     send(m.q.api, { action: "getResumeItems", limit: 20 })
 end sub
@@ -725,6 +753,7 @@ end sub
 
 sub onApiResponse()
     response = m.apiTask.response
+    m.lastAnswerAt = CreateObject("roDateTime").AsSeconds()
     released(m.q.api)
     if response = invalid then return
 
@@ -749,6 +778,7 @@ end sub
 
 sub onRowsResponse()
     response = m.rowsTask.response
+    m.lastAnswerAt = CreateObject("roDateTime").AsSeconds()
     released(m.q.rows)
     if response = invalid then return
     action = response.action

@@ -7,6 +7,7 @@ sub main()
     testDue(t)
     testFirstRender(t)
     testRefreshKinds(t)
+    testStalled(t)
     testKeepLastGood(t)
     testSeriesLookups(t)
     testCwSignature(t)
@@ -64,6 +65,17 @@ sub testRefreshKinds(t as object)
     eq(t, "return dirty", HomeLoad_returnRefreshKind(true, 5), "full")
     eq(t, "return stale", HomeLoad_returnRefreshKind(false, 25), "light")
     eq(t, "return fresh", HomeLoad_returnRefreshKind(false, 5), "none")
+end sub
+
+sub testStalled(t as object)
+    eq(t, "idle never stalls", HomeLoad_stalled(false, 0, 100000), false)
+    ' One handler can wait 30 s per request: a load still hearing back
+    ' within that is alive.
+    eq(t, "slow load alive", HomeLoad_stalled(true, 1000, 1060), false)
+    ' No answer for longer than any handler takes: the busy flag is cleared
+    ' so the refreshes run again.
+    eq(t, "silent load stalled", HomeLoad_stalled(true, 1000, 1090), true)
+    eq(t, "long dead load", HomeLoad_stalled(true, 1000, 5000), true)
 end sub
 
 sub testKeepLastGood(t as object)
