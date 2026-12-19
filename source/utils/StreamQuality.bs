@@ -86,6 +86,16 @@ namespace StreamQuality
         return cap
     end function
 
+    ' Auto's cap from the launch probe, or, when the probe got no reading,
+    ' from what playback has sustained on this link: unmeasured, a remote
+    ' server stayed at 4 Mbps for the whole session, since the step-back-up
+    ' is held to this cap and the probe never runs again. A LAN server's
+    ' unmeasured cap is already the ceiling.
+    function autoCapWithReadings(measuredBps as integer, isLocal as boolean, sustainedRate as integer) as integer
+        if measuredBps <= 0 and not isLocal and sustainedRate > 0 then return autoCapBps(sustainedRate, false)
+        return autoCapBps(measuredBps, isLocal)
+    end function
+
     ' Next cap after a stall at currentBps, or 0 when there is nowhere lower.
     ' Each step roughly halves: the highest tier at or under half the current
     ' rate, then the floor. 20 -> 8 -> 4 -> 2 -> 1 Mbps -> 720 kbps.

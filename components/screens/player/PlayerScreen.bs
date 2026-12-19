@@ -486,16 +486,18 @@ sub considerSustainedUpgrade()
     if m.lastQualityChangeAt >= 0 then sinceChange = now - m.lastQualityChangeAt
     probed = 0
     if m.global.probedBitrate <> invalid then probed = m.global.probedBitrate
+    sustained = sustainedForUpgrade()
     ctx = {
         ' A quality the viewer picked (here or in Settings) is never overridden.
         isAuto: (m.qualityBps = 0 and AppSettings.maxBitrateBps() = 0)
         isWired: m.isWired
         isTranscoding: (m.playMethod = "Transcode")
         isBusy: (m.video.state <> "playing" or m.isPaused or m.errorDialogUp or m.pendingStartSecs >= 0)
-        autoCap: StreamQuality.autoCapBps(probed, StreamQuality.isLocalServer(m.global.serverUrl))
+        ' No probe reading: what this link has sustained stands in for it.
+        autoCap: StreamQuality.autoCapWithReadings(probed, StreamQuality.isLocalServer(m.global.serverUrl), sustained)
         activeCap: m.activeCapBps
         sourceBps: m.sourceBps
-        sustainedBps: sustainedForUpgrade()
+        sustainedBps: sustained
         secondsSinceRecovery: sinceRecovery
         secondsSinceQualityChange: sinceChange
         failedUpgrades: m.failedUpgrades

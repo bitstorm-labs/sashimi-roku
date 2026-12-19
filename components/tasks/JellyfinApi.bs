@@ -1700,11 +1700,12 @@ sub doSearch(request as object)
 end sub
 
 ' The Auto streaming-bitrate cap: measured downstream (m.global.measuredBitrate)
-' with headroom, or a default keyed on where the server is until measured.
-function autoBitrateCapBps(serverUrl as string) as integer
+' with headroom; until measured, the link's sustained readings for a remote
+' server, else a default keyed on where the server is.
+function autoBitrateCapBps(serverUrl as string, sustained as integer) as integer
     measured = 0
     if m.global.measuredBitrate <> invalid then measured = m.global.measuredBitrate
-    return StreamQuality.autoCapBps(measured, StreamQuality.isLocalServer(serverUrl))
+    return StreamQuality.autoCapWithReadings(measured, StreamQuality.isLocalServer(serverUrl), sustained)
 end function
 
 ' Estimate downstream bandwidth (bits/sec) from Playback/BitrateTest. Runs on
@@ -1825,7 +1826,8 @@ sub doGetPlaybackStream(request as object)
     ' Wi-Fi it is also held to what playback has sustained there before
     ' (StreamQuality.linkCapBps): the burst probe reads Wi-Fi's peak.
     wired = Throughput.isWired()
-    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(Http.baseUrl()), wired, Throughput.sustainedBps(Http.baseUrl(), wired))
+    sustained = Throughput.sustainedBps(Http.baseUrl(), wired)
+    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(Http.baseUrl(), sustained), wired, sustained)
     maxWidth = StreamQuality.autoMaxWidth(streamingBitrate)
     if maxBitrate > 0
         streamingBitrate = maxBitrate

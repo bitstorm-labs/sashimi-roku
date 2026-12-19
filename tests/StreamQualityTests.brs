@@ -101,6 +101,18 @@ sub testAutoCap(t as object)
     eq(t, "measured 10M local", StreamQuality_autoCapBps(10000000, true), 8500000)
     ' A slow link is asked for what it can carry, not a 3 Mbps floor.
     eq(t, "measured 2.5M", StreamQuality_autoCapBps(2500000, false), 2125000)
+
+    ' A probe with no reading: a remote server's cap follows what playback
+    ' has sustained instead of staying at 4 Mbps for the session.
+    eq(t, "unprobed remote, sustained 20M", StreamQuality_autoCapWithReadings(0, false, 20000000), 17000000)
+    eq(t, "unprobed remote, nothing sustained", StreamQuality_autoCapWithReadings(0, false, 0), 4000000)
+    eq(t, "unprobed local stays at the ceiling", StreamQuality_autoCapWithReadings(0, true, 3000000), 100000000)
+    eq(t, "a probe reading wins", StreamQuality_autoCapWithReadings(10000000, false, 30000000), 8500000)
+    ' And the step-back-up it bounds can now rise past 4 Mbps (Wi-Fi: half
+    ' the sustained rate).
+    up = { isAuto: true, isWired: false, isTranscoding: true, isBusy: false, autoCap: StreamQuality_autoCapWithReadings(0, false, 20000000), activeCap: 4000000, sourceBps: 15000000, sustainedBps: 20000000, secondsSinceRecovery: -1, secondsSinceQualityChange: -1, failedUpgrades: 0 }
+    eq(t, "unprobed remote can step up", StreamQuality_sustainedUpgrade(up), 0)
+    eq(t, "to half the sustained rate", StreamQuality_upgradeTargetBps(up), 10000000)
     eq(t, "measured 1.2M", StreamQuality_autoCapBps(1200000, false), 1020000)
     eq(t, "floor", StreamQuality_autoCapBps(300000, false), 720000)
     eq(t, "ceiling", StreamQuality_autoCapBps(900000000, true), 100000000)
