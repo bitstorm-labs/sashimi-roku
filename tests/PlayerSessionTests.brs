@@ -12,6 +12,7 @@ sub main()
     testStreamRequestsJumpTheQueue(t)
     testSupersededStreamAnswer(t)
     testTrickplayFitsTexture(t)
+    testErrorRetry(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -136,4 +137,33 @@ sub testTrickplayFitsTexture(t as object)
     eq(t, "no interval", PlayerSession_trickplayPick({ src: { "320": { Width: 320, Height: 180, TileWidth: 6, TileHeight: 6, Interval: 0 } } }) = invalid, true)
     eq(t, "no info", PlayerSession_trickplayPick(invalid) = invalid, true)
     eq(t, "across sources", PlayerSession_trickplayPick({ a: { "160": tp(160, 90, 10) }, b: { "240": tp(240, 135, 8) } }).Width, 240)
+end sub
+
+function failed(playMethod as string, streamFormat as string, forced as boolean, started as boolean) as object
+    return { directPlayOnly: false, forced: forced, playMethod: playMethod, streamFormat: streamFormat, videoCopied: true, started: started, nearEnd: false }
+end function
+
+function retryOf(ctx as object) as string
+    r = PlayerSession_errorRetry(ctx)
+    return r.action + " " + r.forbidCopy.ToStr()
+end function
+
+' A rejected direct play retries once as a forced transcode, which may remux.
+' If that remux fails too, what follows re-encodes (forbidCopy) or ends in
+' the error dialog: never the same remux again.
+sub testErrorRetry(t as object)
+    eq(t, "direct play fails: forced retry", retryOf(failed("DirectPlay", "mp4", false, false)), "transcode false")
+    eq(t, "forced remux fails: step down, re-encoding", retryOf(failed("DirectStream", "hls", true, false)), "stepDown true")
+    eq(t, "Plex remux first, fails: retry re-encodes", retryOf(failed("DirectStream", "hls", false, false)), "transcode true")
+    ctx = failed("Transcode", "hls", true, false)
+    eq(t, "Jellyfin forced remux fails: re-encode", retryOf(ctx), "stepDown true")
+    ctx.videoCopied = false
+    eq(t, "a re-encode that fails: plain step down", retryOf(ctx), "stepDown false")
+    eq(t, "mid-stream stall: step down, copy fine", retryOf(failed("DirectStream", "hls", true, true)), "stepDown false")
+    near = failed("Transcode", "hls", true, true)
+    near.nearEnd = true
+    eq(t, "error at the end: dialog", retryOf(near), "error false")
+    opted = failed("DirectPlay", "mkv", false, false)
+    opted.directPlayOnly = true
+    eq(t, "Always Play Original: dialog", retryOf(opted), "error false")
 end sub

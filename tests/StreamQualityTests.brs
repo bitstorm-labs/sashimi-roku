@@ -288,15 +288,15 @@ sub testAudioProfile(t as object)
     eq(t, "stereo channels", tv.channels, "2")
     eq(t, "stereo stream", tv.stream, "aac,ac3")
     eq(t, "stereo aac profile", tv.profiles.Count(), 1)
-    ' DTS / TrueHD direct-play only where the device says it plays them;
-    ' the HLS transcode's audio is unchanged.
+    ' DTS and TrueHD stay with the server even where the device claims them:
+    ' CanDecodeAudio can say yes with a TV or soundbar that cannot take DTS,
+    ' and the file would play silent.
     dts = audioCaps(true, false, false, true)
     dts.dts = true
     dts.truehd = true
     d = StreamQuality_audioProfile(dts)
-    eq(t, "dts and truehd direct", d.direct, "aac,mp3,ac3,dts,dca,truehd")
-    eq(t, "dts never in the transcode", d.stream, "ac3,aac")
-    eq(t, "no dts unless offered", StreamQuality_audioProfile(audioCaps(true, false, false, true)).direct, "aac,mp3,ac3")
+    eq(t, "no dts or truehd direct", d.direct, "aac,mp3,ac3")
+    eq(t, "no dts in the transcode", d.stream, "ac3,aac")
 
     ' H.264: 8-bit, the usual profiles, the device's level (Jellyfin's 41).
     h = StreamQuality_h264Conditions(41)

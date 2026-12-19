@@ -103,6 +103,38 @@ namespace PlayerSession
         return (playMethod <> invalid and playMethod = "Transcode") or (streamFormat <> invalid and streamFormat = "hls")
     end function
 
+    ' ---- playback errors ----
+
+    ' What the player does when the Video node errors. ctx:
+    '   directPlayOnly  Always Play Original is on and the stream is not
+    '                   already a transcode (the viewer opted out of fallbacks)
+    '   forced          the forced-transcode retry was already made
+    '   playMethod, streamFormat, videoCopied   the stream that failed
+    '   started, nearEnd
+    ' action: "transcode" (the one retry after a direct play or remux the
+    ' device rejected), "stepDown" (a lower cap; the caller shows the error
+    ' when there is no lower rung) or "error". forbidCopy: the failed stream
+    ' copied the source video into HLS and never started, so every later
+    ' request for this item re-encodes. The forced retry allows a remux (a
+    ' cheap fix for a container the device refused), and without this a
+    ' remux the device could not play came straight back on the retry.
+    function errorRetry(ctx as object) as object
+        out = { action: "error", forbidCopy: false }
+        if ctx.directPlayOnly = true then return out
+        out.forbidCopy = ctx.started <> true and isEncode(ctx.playMethod, ctx.streamFormat) and ctx.videoCopied <> false
+        transcoding = ctx.playMethod <> invalid and ctx.playMethod = "Transcode"
+        if ctx.forced <> true and not transcoding
+            out.action = "transcode"
+        else if ctx.started = true and ctx.nearEnd <> true
+            out.action = "stepDown"
+        else if ctx.started <> true and (transcoding or ctx.forced = true)
+            out.action = "stepDown"
+        else
+            out.forbidCopy = false
+        end if
+        return out
+    end function
+
     ' ---- trickplay ----
 
     ' The largest bitmap Roku decodes into a texture: a sheet past it in

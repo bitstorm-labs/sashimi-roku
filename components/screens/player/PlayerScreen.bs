@@ -240,6 +240,10 @@ sub init()
     m.curSegment = invalid
     m.skipVisible = false
     m.forceTranscode = false
+    ' A copied-video stream failed to start: re-encode from now on, so a
+    ' retry never asks for the same remux (PlayerSession.errorRetry).
+    m.noVideoCopy = false
+    m.streamFormat = ""
     ' Auto-skip guard: each segment is auto-skipped at most once per playback
     ' (keyed by segType+startSec) so a user who seeks back into it isn't yanked
     ' forward again — the manual pill still lets them re-skip.
@@ -346,6 +350,7 @@ sub requestStream(item as object)
     if m.closed then return
     req = { action: "getPlaybackStream", itemId: item.Id }
     if m.forceTranscode then req.forceTranscode = true
+    if m.noVideoCopy then req.allowVideoStreamCopy = false
     ' Force Direct Play: ask the server for a direct-play/direct-stream source
     ' and never proactively transcode. The adaptive fallbacks (HLS retry /
     ' bitrate step-down) are also disabled while this is on (see onVideoState).
@@ -821,6 +826,7 @@ sub onStreamReady(r as object)
     end if
     m.playSessionId = r.playSessionId
     m.playMethod = r.playMethod
+    m.streamFormat = r.streamFormat
     m.runTimeTicks = r.runTimeTicks
     if r.runTimeTicks <> invalid and r.runTimeTicks > 0 then m.durationSecs = Int(r.runTimeTicks / 10000000&)
     setTrickplay(r.trickplay, r.itemId)
@@ -1152,10 +1158,20 @@ sub onVideoState()
         ' JellyfinApi), keep the fallbacks — there's no direct-play purity
         ' left to protect.
         directPlayOnly = AppSettings.forceDirectPlay() and m.playMethod <> "Transcode"
+        retry = PlayerSession.errorRetry({
+            directPlayOnly: directPlayOnly
+            forced: m.forceTranscode
+            playMethod: m.playMethod
+            streamFormat: m.streamFormat
+            videoCopied: m.videoCopied
+            started: m.startedReported
+            nearEnd: nearEnd
+        })
+        if retry.forbidCopy then m.noVideoCopy = true
 
         ' Direct-played container the hardware rejected (mkv edge cases):
         ' retry ONCE via forced HLS transcode before surfacing an error.
-        if not directPlayOnly and not m.forceTranscode and m.playMethod <> "Transcode"
+        if retry.action = "transcode"
             m.forceTranscode = true
             m.statusLabel.visible = true
             m.statusLabel.text = tr("Loading...")
@@ -1175,13 +1191,13 @@ sub onVideoState()
         '      Stepping the cap down forces the server to RE-ENCODE the video to
         '      a bitrate the hardware can actually start. (Same file plays on
         '      iPad, which has no trouble with 15Mbps — this is device-specific.)
-        onTranscode = (m.playMethod = "Transcode" or m.forceTranscode)
+        ' A cold fail after the forced retry re-encodes (noVideoCopy), so
+        ' the step-down never asks for the same remux again. Resumes where
+        ' it was on a mid-stream stall; a cold t=0 fail honours the original
+        ' play/resume intent (see retryStartSecs). Only (a) says anything
+        ' about the link.
         stallAfterStart = (m.startedReported and not nearEnd)
-        coldTranscodeFail = (not m.startedReported and onTranscode)
-        ' Resumes where it was on a mid-stream stall; a cold t=0 fail honours
-        ' the original play/resume intent (see retryStartSecs). Only (a) says
-        ' anything about the link.
-        if not directPlayOnly and (stallAfterStart or coldTranscodeFail) and stepDown(stallAfterStart) then return
+        if retry.action = "stepDown" and stepDown(stallAfterStart) then return
 
         #if DEBUG
             if directPlayOnly then print "[Player] Force Direct Play on - skipping HLS/step-down fallback; surfacing playback error"
@@ -2458,6 +2474,7 @@ sub playEpisode(nextEp as object)
     ' leaving the chapters set makes the Chapters menu seek to the previous
     ' episode's timestamps.
     m.forceTranscode = false
+    m.noVideoCopy = false
     m.stepDownBps = 0
     m.pendingNotice = ""
     m.rebufferTimes = []

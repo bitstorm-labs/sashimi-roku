@@ -546,12 +546,10 @@ namespace StreamQuality
         end if
         direct = "aac,mp3"
         if dolby.Count() > 0 then direct += "," + dolby.Join(",")
-        ' DTS and TrueHD only where the device says it can play them (a
-        ' passthrough to a receiver that takes them); otherwise a file that
-        ' carries them costs a server transcode of its audio. In a direct
-        ' play only: the HLS transcode's audio stays the codecs above.
-        if deviceCaps.dts = true then direct += ",dts,dca"
-        if deviceCaps.truehd = true then direct += ",truehd"
+        ' DTS and TrueHD are never offered. CanDecodeAudio can say yes for
+        ' DTS on a device whose TV or soundbar cannot take it, and the file
+        ' would direct-play silent. Until reading the HDMI output's own
+        ' support is proven on hardware, the server converts them.
         profiles = []
         if not surroundAac
             profiles.push({ Type: "VideoAudio", Codec: "aac", Conditions: [{ Condition: "LessThanEqual", Property: "AudioChannels", Value: "2", IsRequired: true }] })

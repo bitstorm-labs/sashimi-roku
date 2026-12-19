@@ -2110,12 +2110,10 @@ end function
 ' re-encode alike, since the audio was copied each time).
 function rokuCapabilities() as object
     di = CreateObject("roDeviceInfo")
-    deviceCaps = { ac3: false, eac3: false, dts: false, truehd: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
+    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
     if di = invalid then return deviceCaps
     deviceCaps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
     deviceCaps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
-    deviceCaps.dts = canDecode(di.CanDecodeAudio({ Codec: "dts" }))
-    deviceCaps.truehd = canDecode(di.CanDecodeAudio({ Codec: "truehd" }))
     ' Every Roku decodes H.264 High to level 4.1; many HD models to 4.2, 4K
     ' models to 5.1. Asked in that order, highest first.
     decodes51 = canDecode(di.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "5.1" }))
