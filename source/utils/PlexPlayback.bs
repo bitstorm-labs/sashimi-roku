@@ -24,7 +24,8 @@ namespace PlexPlayback
     '   add-limitation: what the Jellyfin profile also holds direct play to
     '     (StreamQuality.videoConditions / audioProfile): 1080p video unless
     '     the output is 4K, and two-channel AAC unless the device decodes six
-    '     (5.1 AAC on such a Roku played two seconds of audio, then stalled).
+    '     and its output is 5.1 (5.1 AAC on a Roku without that played two
+    '     seconds of audio, then stalled).
     '     Offered as is, an HEVC or 4K file on an HD-only or non-HEVC Roku
     '     direct-played, failed and only then fell back to a transcode.
     ' Dolby only when the device decodes it: a stick on a TV without Dolby
@@ -42,7 +43,9 @@ namespace PlexPlayback
             if device.eac3 = true then dolby.push("eac3")
             if device.hevc = true then video.push("hevc")
             uhd = device.uhd = true
-            aac6 = device.aac6 = true
+            ' As StreamQuality.audioProfile: six-channel AAC needs a decoder
+            ' AND a 5.1 output; on a stereo output it stays two channels.
+            aac6 = device.aac6 = true and device.surround = true
         end if
         audio = "aac,mp3"
         if dolby.Count() > 0 then audio += "," + dolby.Join(",")
