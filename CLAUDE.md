@@ -211,6 +211,10 @@ password goes out, but the session comes back over that connection).
 sign-in is answered, so a password doesn't stay readable there.
 `source/utils/Redact.bs` masks api_key / X-Plex-Token style parameters: wrap
 any url or player error a DEBUG print shows in `Redact.secrets(...)`.
+`source/utils/Http.bs` sends every Jellyfin and Plex request through one
+`Http.transfer` (a timeout cancels the transfer, whatever the verb); its suite
+covers how a body is read (`jsonBody`: a BOM stripped, a 204 never parsed) and
+`idChunks`, the 50-id groups `getItemsByIds` asks in.
 `ImageUrl.tmdbSized` fetches a Watchlist plugin image only over https from a
 host off the local network (`ImageUrl.isProviderImage`).
 The Requests address a Jellyfin server sets (`/SashimiLists/Config`) is
