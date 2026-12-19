@@ -28,7 +28,10 @@ namespace NextEpisode
         ' A double episode (E1-E2) is followed by E3, not by its own second half.
         curIdx = current.IndexNumber
         if current.IndexNumberEnd <> invalid and current.IndexNumberEnd > curIdx then curIdx = current.IndexNumberEnd
-        curKey = curSeason * 100000 + curIdx
+        ' Ordered by (season, episode) compared as a pair, never one combined
+        ' number: YouTube-style numbering puts six-digit indexes in a season
+        ' (S2025:E102999 is above 100000), so season * 100000 + index ran one
+        ' year's uploads into the next year's.
 
         keyed = []
         for each ep in items
@@ -37,8 +40,7 @@ namespace NextEpisode
                 ' Specials sit outside the run: a viewer binging season 2
                 ' should not be handed a behind-the-scenes extra.
                 if s >= 0 and not (s = 0 and curSeason <> 0)
-                    key = s * 100000 + ep.IndexNumber
-                    if key > curKey then keyed.push({ key: key, ep: ep })
+                    if before(curSeason, curIdx, s, ep.IndexNumber) then keyed.push({ s: s, i: ep.IndexNumber, ep: ep })
                 end if
             end if
         end for
@@ -48,19 +50,25 @@ namespace NextEpisode
         for i = 1 to keyed.count() - 1
             cur = keyed[i]
             j = i - 1
-            while j >= 0 and keyed[j].key > cur.key
+            while j >= 0 and before(cur.s, cur.i, keyed[j].s, keyed[j].i)
                 keyed[j + 1] = keyed[j]
                 j = j - 1
             end while
             keyed[j + 1] = cur
         end for
 
-        lastKey = -1
+        last = invalid
         for each k in keyed
-            if k.key <> lastKey then out.push(k.ep)
-            lastKey = k.key
+            if last = invalid or before(last.s, last.i, k.s, k.i) then out.push(k.ep)
+            last = k
         end for
         return out
+    end function
+
+    ' Whether episode (aSeason, aIndex) comes before (bSeason, bIndex).
+    function before(aSeason as integer, aIndex as integer, bSeason as integer, bIndex as integer) as boolean
+        if aSeason <> bSeason then return aSeason < bSeason
+        return aIndex < bIndex
     end function
 
     ' Season number, or -1 when there is none to order by. An item without a
