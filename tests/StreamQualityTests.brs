@@ -308,6 +308,14 @@ sub testAudioProfile(t as object)
         eq(t, "unknown values still play", h[0].IsRequired or h[1].IsRequired or h[2].IsRequired, false)
     end if
     eq(t, "4K device level", StreamQuality_h264Conditions(51)[2].Value, "51")
+
+    ' The last-resort direct-play url's extension: Jellyfin's Container can be
+    ' ffprobe's comma list, which is no path.
+    eq(t, "comma list: first name", StreamQuality_staticExtension("mov,mp4,m4a,3gp,3g2,mj2"), "mov")
+    eq(t, "single container", StreamQuality_staticExtension("mkv"), "mkv")
+    eq(t, "no container", StreamQuality_staticExtension(invalid), "mp4")
+    eq(t, "empty container", StreamQuality_staticExtension(""), "mp4")
+    eq(t, "spaces and case", StreamQuality_staticExtension(" MP4 , m4v"), "mp4")
 end sub
 
 ' Dolby Vision with a base layer must be listed, or Jellyfin re-encodes 54

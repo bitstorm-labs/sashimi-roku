@@ -86,6 +86,19 @@ namespace StreamQuality
         return cap
     end function
 
+    ' The extension of a direct-play /Videos/<id>/stream.<ext> url. Jellyfin
+    ' often reports a MediaSource's Container as ffprobe's comma list
+    ' ("mov,mp4,m4a,3gp,3g2,mj2"), which is no path: its first name. mp4
+    ' when there is none.
+    function staticExtension(container as dynamic) as string
+        if container = invalid or GetInterface(container, "ifString") = invalid then return "mp4"
+        first = container.Split(",")[0]
+        if first = invalid then return "mp4"
+        first = LCase(first.Trim())
+        if first = "" then return "mp4"
+        return first
+    end function
+
     ' Auto's cap from the launch probe, or, when the probe got no reading,
     ' from what playback has sustained on this link: unmeasured, a remote
     ' server stayed at 4 Mbps for the whole session, since the step-back-up

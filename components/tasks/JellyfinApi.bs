@@ -1355,9 +1355,6 @@ sub doGetItems(request as object)
 
     if parentId <> "" then url += "&ParentId=" + parentId
 
-    if request.includeTypes <> invalid and request.includeTypes <> ""
-        url += "&IncludeItemTypes=" + request.includeTypes
-    end if
     if request.isPlayed <> invalid
         if request.isPlayed
             url += "&IsPlayed=true"
@@ -1909,11 +1906,9 @@ sub doGetPlaybackStream(request as object)
         streamFormat = "mp4"
         playMethod = "DirectStream"
     else
-        container = "mp4"
-        if ms.Container <> invalid and ms.Container <> "" then container = ms.Container
         msId = ""
         if ms.Id <> invalid then msId = ms.Id
-        streamUrl = Http.apiUrl("/Videos/" + itemId + "/stream." + container) + "?Static=true&MediaSourceId=" + msId + "&api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
+        streamUrl = Http.apiUrl("/Videos/" + itemId + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + msId + "&api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
         streamFormat = "mp4"
         ' Static=true = original file untouched -> Direct Play (not a remux)
         playMethod = "DirectPlay"
