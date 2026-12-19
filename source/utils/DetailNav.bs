@@ -49,4 +49,17 @@ namespace DetailNav
         return true
     end function
 
+    ' What a detail screen does when getItem fails. Once an item is on screen
+    ' (a refetch after Mark Watched, Favorite, Refresh Metadata) it keeps it and
+    ' says so, even on a deep-linked screen: the deep-link flag outlived the
+    ' first load, so a blip on any later refetch popped every screen with
+    ' "That content isn't available". Before that, a deep link or Direct to
+    ' Play fails the deep link (cert 5.2: error, then home), and in-app
+    ' navigation offers a retry.
+    function loadFailure(hasItem as boolean, autoPlay as boolean, isDeepLink as boolean) as string
+        if hasItem then return "toast"
+        if autoPlay or isDeepLink then return "deepLink"
+        return "retry"
+    end function
+
 end namespace

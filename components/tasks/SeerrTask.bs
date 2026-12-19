@@ -8,6 +8,7 @@ import "pkg:/source/utils/SeerrSeasons.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/WatchlistApi.bs"
+import "pkg:/source/utils/TaskGuard.bs"
 
 ' Seerr's API as the signed-in person (a Plex or Seerr username sign-in, never
 ' an admin API key), plus plex.tv's PIN sign-in. The rules live in
@@ -31,15 +32,16 @@ end sub
 sub taskLoop()
     port = CreateObject("roMessagePort")
     m.top.observeFieldScoped("request", port)
-    if m.top.request <> invalid then processRequest()
+    if m.top.request <> invalid then processRequest(m.top.request)
     while true
         msg = wait(0, port)
-        if msg <> invalid then processRequest()
+        ' The event's own request (TaskGuard.requestOf), never a re-read.
+        r = TaskGuard.requestOf(msg)
+        if r <> invalid then processRequest(r)
     end while
 end sub
 
-sub processRequest()
-    r = m.top.request
+sub processRequest(r as dynamic)
     if r = invalid or r.action = invalid then return
     a = r.action
     out = invalid

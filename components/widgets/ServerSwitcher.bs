@@ -128,6 +128,10 @@ sub onResponse()
             return
         end if
         id = Servers.addPlex([ServerSwitch.entryFor(pending.choice, uri)], PlexAccount.id(), PlexAccount.username())
-        if id <> "" then m.global.switchServerId = id
+        if id = ""
+            m.global.toastMessage = { message: tr("Couldn't save the server on this Roku. Remove a server you no longer use, then try again.") }
+            return
+        end if
+        m.global.switchServerId = id
     end if
 end sub

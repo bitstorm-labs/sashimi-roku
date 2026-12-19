@@ -9,6 +9,7 @@ import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/Seerr.bs"
+import "pkg:/source/utils/ScreenTasks.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -146,6 +147,15 @@ sub init()
     m.deepLinkTimer.duration = 15
     m.deepLinkTimer.observeFieldScoped("fire", "onDeepLinkTimeout")
     m.top.appendChild(m.deepLinkTimer)
+
+    ' The Plex address probe behind the same cover (openActiveSession) has its
+    ' own 6 s budget; this is for an answer that never comes, which left the
+    ' cover up with nothing focusable and Back leaving the app.
+    m.resolveTimer = CreateObject("roSGNode", "Timer")
+    m.resolveTimer.repeat = false
+    m.resolveTimer.duration = 15
+    m.resolveTimer.observeFieldScoped("fire", "onResolveTimeout")
+    m.top.appendChild(m.resolveTimer)
 
     ' Theme songs. The player and the per-show visit state live here, at the one
     ' place that already knows what is current, so screens only ever report
@@ -438,9 +448,11 @@ sub openActiveSession(deepLink as boolean, detailItem = invalid as dynamic)
     if entry.uri <> invalid then uri = entry.uri
     task.request = { action: "plexResolve", machineId: entry.machineId, connections: entry.connections, preferUri: uri, context: entry.id }
     m.deepLinkCover.visible = true
+    m.resolveTimer.control = "start"
 end sub
 
 sub stopResolve()
+    m.resolveTimer.control = "stop"
     if m.resolveTask = invalid then return
     m.resolveTask.unobserveFieldScoped("response")
     m.resolveTask.control = "stop"
@@ -453,11 +465,31 @@ sub onActiveResolved()
     stopResolve()
     pending = m.pendingOpen
     m.pendingOpen = invalid
-    ' A newer switch replaced this one (its own probe is under way).
-    if pending = invalid or r = invalid or r.context <> pending.id then return
-    if pending.id <> Servers.getActiveId() then return
+    ' A newer switch stops this probe before starting its own, so its answer
+    ' never lands here.
+    if pending = invalid then return
+    ' An answer about another server, or none, counts as no address: the
+    ' cover must still come down (it is the only thing on screen).
     uri = ""
-    if r.uri <> invalid then uri = r.uri
+    if r <> invalid and r.context <> invalid and r.uri <> invalid
+        if r.context = pending.id then uri = r.uri
+    end if
+    resolveDone(pending, uri)
+end sub
+
+' The probe never answered: open with the saved address, as for no answer.
+sub onResolveTimeout()
+    pending = m.pendingOpen
+    m.pendingOpen = invalid
+    stopResolve()
+    if pending = invalid then return
+    resolveDone(pending, "")
+end sub
+
+sub resolveDone(pending as object, uri as string)
+    m.deepLinkCover.visible = false
+    ' Whatever made another server active since owns the screen now.
+    if pending.id <> Servers.getActiveId() then return
     m.global.plexUnreachable = (uri = "")
     entry = Servers.get(pending.id)
     if uri <> "" and entry <> invalid and entry.uri <> uri
@@ -465,7 +497,6 @@ sub onActiveResolved()
         Servers.activate(pending.id)
         restoreSession()
     end if
-    m.deepLinkCover.visible = false
     finishOpen(pending.deepLink, pending.detailItem)
 end sub
 
@@ -845,8 +876,11 @@ end sub
 
 sub onLoginSuccess()
     m.top.signalBeacon("AppDialogComplete")
-    ' Record/refresh this login in the multi-server list
-    Servers.addFromCurrentAuth()
+    ' Record/refresh this login in the multi-server list. The login works for
+    ' now either way; a full registry only costs it the next relaunch.
+    if not Servers.addFromCurrentAuth()
+        m.global.toastMessage = { message: tr("Couldn't save the server on this Roku. Remove a server you no longer use, then try again.") }
+    end if
     m.switchedFromId = ""
     dismissAuthScreen()
     enterMainUI()
@@ -1588,7 +1622,8 @@ sub clearAllScreens()
 end sub
 
 ' ---------- Task reaping ----------
-' Every screen owns a JellyfinApi task whose loop parks in wait(). A parked
+' Every screen owns task nodes (JellyfinApi, SeerrTask, ...) whose loops park
+' in wait(); all of them are stopped (ScreenTasks.tasksIn). A parked
 ' task holds a reference to its own node, so removeChild alone can never free
 ' the screen graph it belongs to — browsing leaked a thread and a full screen
 ' per navigation. Only control="stop" releases it.
@@ -1612,8 +1647,9 @@ sub onReapTick()
         if pending.ticks > 0
             remaining.push(pending)
         else
-            task = pending.screen.findNode("apiTask")
-            if task <> invalid then task.control = "stop"
+            for each task in ScreenTasks.tasksIn(pending.screen)
+                task.control = "stop"
+            end for
         end if
     end for
     m.pendingReap = remaining

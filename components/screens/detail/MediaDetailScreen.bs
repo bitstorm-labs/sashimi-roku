@@ -431,11 +431,12 @@ sub onItemLoaded(response as object)
     if not response.success
         ' Cert 5.2: an invalid/unavailable contentId must pop an error and land
         ' on the home screen. Silently returning left a blank detail screen.
-        if m.top.autoPlay or m.isDeepLink
+        ' A re-fetch failing changes nothing already on screen: keep the
+        ' detail and just say so (DetailNav.loadFailure).
+        failure = DetailNav.loadFailure(m.item <> invalid, m.top.autoPlay = true, m.isDeepLink)
+        if failure = "deepLink"
             m.top.deepLinkFailed = true
-        else if m.item <> invalid
-            ' A re-fetch after a watched-state toggle failing changes nothing
-            ' that is already on screen — keep the detail and just say so.
+        else if failure = "toast"
             m.global.toastMessage = { message: tr("Couldn't reach the server. Try again.") }
         else
             ' In-app navigation has a screen to go back to, so stay put and

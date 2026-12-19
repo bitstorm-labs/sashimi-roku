@@ -123,4 +123,14 @@ namespace ServerKind
         out.push({ serverUrl: u, token: tk })
     end sub
 
+    ' A saved login its server rejected (Servers.expire): every token that
+    ' Servers.activate would write back goes. A Plex entry's active token is
+    ' its server `accessToken`, not `token`; clearing only `token` let a
+    ' later switch restore the rejected login and pass hasAuth().
+    sub expireEntry(entry as dynamic)
+        if type(entry) <> "roAssociativeArray" then return
+        entry.token = ""
+        if kindOf(entry) = "plex" then entry.accessToken = ""
+    end sub
+
 end namespace

@@ -1,0 +1,42 @@
+' Keeps a long-lived API task answering. JellyfinApi serves every screen from
+' one thread; an uncaught runtime error in any handler (one odd value from a
+' server) ended that thread, and every later request on it went unanswered,
+' so screens sat on their spinners until the channel restarted. SeerrTask
+' already caught its errors this way. Pure apart from the call it guards, so
+' tests/TaskGuardTests.brs runs it off-device.
+namespace TaskGuard
+
+    ' Runs `handler(request)`. invalid when it finished (it answers for itself);
+    ' otherwise the answer to send instead: a failure carrying the request's
+    ' action and context, so the screen that asked can drop its spinner.
+    function call(handler as function, request as dynamic, message as string) as dynamic
+        try
+            handler(request)
+            return invalid
+        catch e
+            #if DEBUG
+                print "[TaskGuard] "; actionOf(request); " threw: "; e.message
+            #end if
+            out = { success: false, error: message, action: actionOf(request), kind: "exception" }
+            if type(request) = "roAssociativeArray" and request.context <> invalid then out.context = request.context
+            return out
+        end try
+    end function
+
+    function actionOf(request as dynamic) as string
+        if type(request) <> "roAssociativeArray" then return ""
+        a = request.action
+        if type(a) = "String" or type(a) = "roString" then return a
+        return ""
+    end function
+
+    ' The request a task loop works on: the value carried by the field event
+    ' itself. Re-reading the task's `request` field instead meant two writes
+    ' while the task was busy lost the first and ran the second twice (a
+    ' double Approve, two plex.tv PINs).
+    function requestOf(msg as dynamic) as dynamic
+        if type(msg) <> "roSGNodeEvent" then return invalid
+        return msg.getData()
+    end function
+
+end namespace

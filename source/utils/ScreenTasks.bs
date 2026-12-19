@@ -1,0 +1,34 @@
+' Which task nodes a retired screen owns, for MainScene's reaper. A parked
+' task (wait() in its loop) keeps its node and the screen graph around it
+' alive until it is stopped. The reaper used to stop only the node named
+' `apiTask`, so a detail screen's SeerrTask, Home's rows/side/lists/Seerr
+' tasks, Search's per-server tasks and the rest leaked a thread and a whole
+' screen per visit or server switch. tests/ScreenTasksTests.brs walks plain
+' node trees off-device; tests/tasks.js checks every Task component under
+' components/tasks is listed here.
+namespace ScreenTasks
+
+    function taskTypes() as object
+        return { JellyfinApi: true, SeerrTask: true, ServerDiscoveryTask: true, SettingsSyncTask: true, RemoteControlTask: true }
+    end function
+
+    ' Every node under `root` (root included) whose subtype is in `types`.
+    function collect(root as dynamic, types as object) as object
+        out = []
+        if root = invalid then return out
+        pending = [root]
+        while pending.count() > 0
+            node = pending.pop()
+            if types.DoesExist(node.subtype()) then out.push(node)
+            for each child in node.getChildren(-1, 0)
+                pending.push(child)
+            end for
+        end while
+        return out
+    end function
+
+    function tasksIn(root as dynamic) as object
+        return collect(root, taskTypes())
+    end function
+
+end namespace

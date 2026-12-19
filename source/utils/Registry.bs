@@ -6,12 +6,15 @@ namespace Registry
         return sec.Read(key)
     end function
 
-    sub write(section as string, key as string, value as string)
+    ' False when the value did not stick. The registry holds 32 KB per
+    ' channel; past that Write/Flush fail, and a dropped result made saved
+    ' servers vanish or a login not survive a relaunch with no word said.
+    function write(section as string, key as string, value as string) as boolean
         sec = CreateObject("roRegistrySection", section)
-        if sec = invalid then return
-        sec.Write(key, value)
-        sec.Flush()
-    end sub
+        if sec = invalid then return false
+        if not sec.Write(key, value) then return false
+        return sec.Flush()
+    end function
 
     sub deleteSection(section as string)
         sec = CreateObject("roRegistrySection", section)
@@ -29,10 +32,10 @@ namespace Registry
         return ParseJSON(raw)
     end function
 
-    sub writeJson(section as string, key as string, value as dynamic)
+    function writeJson(section as string, key as string, value as dynamic) as boolean
         raw = FormatJSON(value)
-        write(section, key, raw)
-    end sub
+        return write(section, key, raw)
+    end function
 
     function getAuthToken() as string
         return read("auth", "authToken")

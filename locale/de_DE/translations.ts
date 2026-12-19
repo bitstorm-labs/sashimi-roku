@@ -1056,6 +1056,10 @@
         <translation>Speichern nicht möglich. Prüfe deine Verbindung.</translation>
     </message>
     <message>
+        <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
+        <translation>Der Server konnte auf diesem Roku nicht gespeichert werden. Entferne einen Server, den du nicht mehr nutzt, und versuche es erneut.</translation>
+    </message>
+    <message>
         <source>Couldn't search right now. Check your connection and try again.</source>
         <translation>Suche gerade nicht möglich. Prüfe deine Verbindung und versuche es erneut.</translation>
     </message>

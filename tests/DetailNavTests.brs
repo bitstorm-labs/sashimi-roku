@@ -17,6 +17,14 @@ sub main()
     eq(t, "empty", DetailNav_isContentId(""), false)
     eq(t, "missing", DetailNav_isContentId(invalid), false)
     eq(t, "too long", DetailNav_isContentId(String(65, "a")), false)
+    ' A refetch failing on a deep-linked title already on screen keeps it
+    ' (it used to pop every screen); the first load still fails the link.
+    eq(t, "deep link, item shown", DetailNav_loadFailure(true, false, true), "toast")
+    eq(t, "direct to play, item shown", DetailNav_loadFailure(true, true, false), "toast")
+    eq(t, "deep link, first load", DetailNav_loadFailure(false, false, true), "deepLink")
+    eq(t, "direct to play, first load", DetailNav_loadFailure(false, true, false), "deepLink")
+    eq(t, "in-app, first load", DetailNav_loadFailure(false, false, false), "retry")
+    eq(t, "in-app, refetch", DetailNav_loadFailure(true, false, false), "toast")
     ' Series -> (chip / Open Season) Season page -> Series: back to the series.
     eq(t, "season page over its series", DetailNav_popsTo([s, DetailNav_key("season1", "")], s), 1)
     ' Series -> episode -> Go to Series: the same.
