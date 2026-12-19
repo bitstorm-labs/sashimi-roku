@@ -23,7 +23,7 @@
         </Label>
         <!-- A change is on its way to the server; presses are ignored meanwhile
              so a double press cannot send the same change twice. -->
-        <Label id="workingLabel" text="Saving..." width="300" horizAlign="right"
+        <Label id="workingLabel" text="" width="300" horizAlign="right"
                translation="[1260, 86]" visible="false">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>

@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/I18n.bs"
 ' The admin dashboard's decisions: which play-mode badge a stream gets and why,
 ' who may see the screen, what an activity line says (with addresses
 ' redacted), and which health rows show in which colour. Pure functions only,
@@ -43,9 +44,9 @@ namespace AdminDash
     end function
 
     function badge(mode as string) as object
-        if mode = "audio" then return { label: "Converting audio", fg: BLUE, bg: "#1E2E45FF" }
-        if mode = "video" then return { label: "Converting video", fg: AMBER, bg: "#43341AFF" }
-        return { label: "Direct play", fg: GREEN, bg: "#1F3A2CFF" }
+        if mode = "audio" then return { label: tr("Converting audio"), fg: BLUE, bg: "#1E2E45FF" }
+        if mode = "video" then return { label: tr("Converting video"), fg: AMBER, bg: "#43341AFF" }
+        return { label: tr("Direct play"), fg: GREEN, bg: "#1F3A2CFF" }
     end function
 
     ' TranscodeReasons is an array on current servers; older ones sent a
@@ -70,33 +71,33 @@ namespace AdminDash
     function reasonText(reason as dynamic) as string
         if not isText(reason) or reason = "" then return ""
         words = {
-            ContainerNotSupported: "Container not supported",
-            VideoCodecNotSupported: "Video format not supported",
-            AudioCodecNotSupported: "Audio format not supported",
-            SubtitleCodecNotSupported: "Subtitles burned in",
-            AudioIsExternal: "External audio track",
-            SecondaryAudioNotSupported: "Extra audio track not supported",
-            VideoProfileNotSupported: "Video profile not supported",
-            VideoLevelNotSupported: "Video level not supported",
-            VideoResolutionNotSupported: "Resolution too high",
-            VideoBitDepthNotSupported: "Bit depth not supported",
-            VideoFramerateNotSupported: "Frame rate not supported",
-            RefFramesNotSupported: "Too many reference frames",
-            AnamorphicVideoNotSupported: "Anamorphic video not supported",
-            InterlacedVideoNotSupported: "Interlaced video",
-            AudioChannelsNotSupported: "Too many audio channels",
-            AudioProfileNotSupported: "Audio profile not supported",
-            AudioSampleRateNotSupported: "Sample rate not supported",
-            AudioBitDepthNotSupported: "Audio bit depth not supported",
-            ContainerBitrateExceedsLimit: "Bitrate cap",
-            VideoBitrateNotSupported: "Video bitrate too high",
-            AudioBitrateNotSupported: "Audio bitrate too high",
-            UnknownVideoStreamInfo: "Unknown video stream",
-            UnknownAudioStreamInfo: "Unknown audio stream",
-            DirectPlayError: "Direct play failed",
+            ContainerNotSupported: tr("Container not supported"),
+            VideoCodecNotSupported: tr("Video format not supported"),
+            AudioCodecNotSupported: tr("Audio format not supported"),
+            SubtitleCodecNotSupported: tr("Subtitles burned in"),
+            AudioIsExternal: tr("External audio track"),
+            SecondaryAudioNotSupported: tr("Extra audio track not supported"),
+            VideoProfileNotSupported: tr("Video profile not supported"),
+            VideoLevelNotSupported: tr("Video level not supported"),
+            VideoResolutionNotSupported: tr("Resolution too high"),
+            VideoBitDepthNotSupported: tr("Bit depth not supported"),
+            VideoFramerateNotSupported: tr("Frame rate not supported"),
+            RefFramesNotSupported: tr("Too many reference frames"),
+            AnamorphicVideoNotSupported: tr("Anamorphic video not supported"),
+            InterlacedVideoNotSupported: tr("Interlaced video"),
+            AudioChannelsNotSupported: tr("Too many audio channels"),
+            AudioProfileNotSupported: tr("Audio profile not supported"),
+            AudioSampleRateNotSupported: tr("Sample rate not supported"),
+            AudioBitDepthNotSupported: tr("Audio bit depth not supported"),
+            ContainerBitrateExceedsLimit: tr("Bitrate cap"),
+            VideoBitrateNotSupported: tr("Video bitrate too high"),
+            AudioBitrateNotSupported: tr("Audio bitrate too high"),
+            UnknownVideoStreamInfo: tr("Unknown video stream"),
+            UnknownAudioStreamInfo: tr("Unknown audio stream"),
+            DirectPlayError: tr("Direct play failed"),
             VideoRangeTypeNotSupported: "HDR → SDR",
-            VideoCodecTagNotSupported: "Video codec tag not supported",
-            StreamCountExceedsLimit: "Too many streams"
+            VideoCodecTagNotSupported: tr("Video codec tag not supported"),
+            StreamCountExceedsLimit: tr("Too many streams")
         }
         ' AA keys are case-insensitive, so a lower-cased reason still matches.
         if words.DoesExist(reason) then return words[reason]
@@ -152,7 +153,7 @@ namespace AdminDash
             if isText(item.SeriesName) then c.sub = item.SeriesName
             c.ep = episodeTag(item)
         else if item.Type = "Movie"
-            c.sub = "Movie"
+            c.sub = tr("Movie")
             if year <> "" then c.sub += " · " + year
         else
             c.sub = year
@@ -163,10 +164,12 @@ namespace AdminDash
     ' "S04E03"; "E07" with no season; "" for anything but an episode.
     function episodeTag(item as dynamic) as string
         if type(item) <> "roAssociativeArray" or item.Type <> "Episode" then return ""
-        tag = ""
-        if isNumber(item.ParentIndexNumber) then tag = "S" + pad2(Int(item.ParentIndexNumber))
-        if isNumber(item.IndexNumber) then tag += "E" + pad2(Int(item.IndexNumber))
-        return tag
+        hasSeason = isNumber(item.ParentIndexNumber)
+        hasEpisode = isNumber(item.IndexNumber)
+        if hasSeason and hasEpisode then return I18n.fmt(tr("S%1E%2"), [pad2(Int(item.ParentIndexNumber)), pad2(Int(item.IndexNumber))])
+        if hasSeason then return tr("S%1").Replace("%1", pad2(Int(item.ParentIndexNumber)))
+        if hasEpisode then return tr("E%1").Replace("%1", pad2(Int(item.IndexNumber)))
+        return ""
     end function
 
     ' "Sashimi · Living Room Roku": the app, then the device.
@@ -307,24 +310,24 @@ namespace AdminDash
     ' "Direct Play", "Audio only · 1.0x", "TC 1.8x HW".
     function modeLabel(session as dynamic) as string
         mode = playMode(session)
-        if mode = "direct" then return "Direct Play"
+        if mode = "direct" then return tr("Direct Play")
         sp = speed(session)
-        if mode = "audio" then return joinNonEmpty(["Audio only", sp], " · ")
+        if mode = "audio" then return joinNonEmpty([tr("Audio only"), sp], " · ")
         hw = ""
-        if isHardware(session) then hw = "HW"
-        return joinNonEmpty(["TC", sp, hw], " ")
+        if isHardware(session) then hw = tr("HW")
+        return joinNonEmpty([tr("TC"), sp, hw], " ")
     end function
 
     ' The card's footer: why, in words. The pills already show what changed.
     function footerReason(session as dynamic) as string
-        if type(session) <> "roAssociativeArray" or type(session.TranscodingInfo) <> "roAssociativeArray" then return "Plays as-is"
-        if playMode(session) = "direct" then return "Remux"
+        if type(session) <> "roAssociativeArray" or type(session.TranscodingInfo) <> "roAssociativeArray" then return tr("Plays as-is")
+        if playMode(session) = "direct" then return tr("Remux")
         words = []
         for each r in reasonList(session.TranscodingInfo)
             w = reasonText(r)
             if w <> "" and not contains(words, w) then words.push(w)
         end for
-        if words.count() = 0 then return "Converting"
+        if words.count() = 0 then return tr("Converting")
         return join(words, " · ")
     end function
 
@@ -333,8 +336,8 @@ namespace AdminDash
     function whereLabel(session as dynamic) as string
         if type(session) <> "roAssociativeArray" or not isText(session.RemoteEndPoint) then return ""
         if session.RemoteEndPoint.Trim() = "" then return ""
-        if isLocalAddress(session.RemoteEndPoint) then return "Local"
-        return "Remote"
+        if isLocalAddress(session.RemoteEndPoint) then return tr("Local")
+        return tr("Remote")
     end function
 
     ' This network: RFC 1918, loopback and link-local IPv4; IPv6 loopback,
@@ -607,13 +610,13 @@ namespace AdminDash
             end for
         end if
         for each d in disks
-            label = "Media storage"
-            if disks.count() > 1 then label = "Media storage (" + d.id + ")"
+            label = tr("Media storage")
+            if disks.count() > 1 then label = tr("Media storage (%1)").Replace("%1", d.id)
             rows.push(storageRow(label, d.folder, false))
         end for
 
         if type(storage.TranscodingTempFolder) = "roAssociativeArray"
-            rows.push(storageRow("Transcode cache", storage.TranscodingTempFolder, true))
+            rows.push(storageRow(tr("Transcode cache"), storage.TranscodingTempFolder, true))
         end if
         return rows
     end function
@@ -624,12 +627,12 @@ namespace AdminDash
         if isStorageWarning(pct) then color = AMBER
         value = ""
         if pct < 0
-            value = "Unknown"
+            value = tr("Unknown")
             color = GREY
         else if asPercent
-            value = Int(pct + 0.5).ToStr() + "% full"
+            value = tr("%1% full").Replace("%1", Int(pct + 0.5).ToStr())
         else
-            value = formatBytes(num(folder.FreeSpace)) + " free of " + formatBytes(num(folder.FreeSpace) + num(folder.UsedSpace))
+            value = I18n.fmt(tr("%1 free of %2"), [formatBytes(num(folder.FreeSpace)), formatBytes(num(folder.FreeSpace) + num(folder.UsedSpace))])
         end if
         return { text: label, value: value, color: color }
     end function
@@ -786,10 +789,14 @@ namespace AdminDash
         if isText(item.Name) then name = item.Name
         if item.Type = "Episode" and isText(item.SeriesName) and item.SeriesName <> ""
             ep = ""
-            if item.ParentIndexNumber <> invalid then ep = "S" + Int(num(item.ParentIndexNumber)).ToStr()
-            if item.IndexNumber <> invalid
-                if ep <> "" then ep += " "
-                ep += "E" + Int(num(item.IndexNumber)).ToStr()
+            season = Int(num(item.ParentIndexNumber)).ToStr()
+            episode = Int(num(item.IndexNumber)).ToStr()
+            if item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid
+                ep = I18n.fmt(tr("S%1 E%2"), [season, episode])
+            else if item.ParentIndexNumber <> invalid
+                ep = tr("S%1").Replace("%1", season)
+            else if item.IndexNumber <> invalid
+                ep = tr("E%1").Replace("%1", episode)
             end if
             line = name
             if ep <> "" and name <> "" then line = ep + " · " + name
@@ -816,13 +823,14 @@ namespace AdminDash
     ' The Stop confirmation: who, what, where.
     function stopMessage(session as dynamic) as string
         if type(session) <> "roAssociativeArray" then return ""
-        who = "Someone"
+        who = tr("Someone")
         if isText(session.UserName) and session.UserName <> "" then who = session.UserName
         title = titleLines(session.NowPlayingItem).title
-        if title = "" then title = "something"
-        text = who + " is watching " + title
-        if isText(session.DeviceName) and session.DeviceName <> "" then text += " on " + session.DeviceName
-        return text + ". It stops on their screen right away."
+        if title = "" then title = tr("something")
+        if isText(session.DeviceName) and session.DeviceName <> ""
+            return I18n.fmt(tr("%1 is watching %2 on %3. It stops on their screen right away."), [who, title, session.DeviceName])
+        end if
+        return I18n.fmt(tr("%1 is watching %2. It stops on their screen right away."), [who, title])
     end function
 
     ' The Details dialog: everything about one stream, addresses redacted.
@@ -831,13 +839,13 @@ namespace AdminDash
         lines = []
         item = session.NowPlayingItem
         ti = session.TranscodingInfo
-        lines.push("Viewer: " + whoLine(session))
+        lines.push(tr("Viewer: %1").Replace("%1", whoLine(session)))
         app = ""
         if isText(session.Client) then app = session.Client
         if isText(session.ApplicationVersion) and session.ApplicationVersion <> "" then app += " " + session.ApplicationVersion
-        if app <> "" then lines.push("App: " + app)
-        if isText(session.RemoteEndPoint) and session.RemoteEndPoint <> "" then lines.push("Address: " + redactIp(session.RemoteEndPoint))
-        lines.push("Mode: " + badge(playMode(session)).label)
+        if app <> "" then lines.push(tr("App: %1").Replace("%1", app))
+        if isText(session.RemoteEndPoint) and session.RemoteEndPoint <> "" then lines.push(tr("Address: %1").Replace("%1", redactIp(session.RemoteEndPoint)))
+        lines.push(tr("Mode: %1").Replace("%1", badge(playMode(session)).label))
 
         src = []
         f = sourceFormat(item)
@@ -847,7 +855,7 @@ namespace AdminDash
         if v <> invalid and isText(v.Codec) then src.push(codecName(v.Codec))
         a = sourceAudio(session)
         if a <> invalid and isText(a.Codec) then src.push(codecName(a.Codec))
-        if src.count() > 0 then lines.push("Source: " + join(src, " · "))
+        if src.count() > 0 then lines.push(tr("Source: %1").Replace("%1", join(src, " · ")))
 
         if type(ti) = "roAssociativeArray"
             out = []
@@ -856,19 +864,19 @@ namespace AdminDash
             res = resolutionLabel(ti.Width, ti.Height)
             if res <> "" then out.push(res)
             if isText(ti.AudioCodec) and ti.AudioCodec <> "" then out.push(codecName(ti.AudioCodec))
-            if out.count() > 0 then lines.push("Delivered: " + join(out, " · "))
+            if out.count() > 0 then lines.push(tr("Delivered: %1").Replace("%1", join(out, " · ")))
             hw = hwName(ti.HardwareAccelerationType)
-            if hw <> "" and ti.IsVideoDirect <> true then lines.push("Hardware: " + hw)
+            if hw <> "" and ti.IsVideoDirect <> true then lines.push(tr("Hardware: %1").Replace("%1", hw))
             words = []
             for each r in reasonList(ti)
                 w = reasonText(r)
                 if w <> "" then words.push(w)
             end for
-            if words.count() > 0 then lines.push("Why: " + join(words, ", "))
+            if words.count() > 0 then lines.push(tr("Why: %1").Replace("%1", join(words, ", ")))
         end if
         rate = formatBitrate(sessionBitrate(session))
-        if rate <> "" then lines.push("Bitrate: " + rate)
-        lines.push("Position: " + clockLine(session))
+        if rate <> "" then lines.push(tr("Bitrate: %1").Replace("%1", rate))
+        lines.push(tr("Position: %1").Replace("%1", clockLine(session)))
         return join(lines, Chr(10))
     end function
 
@@ -891,10 +899,11 @@ namespace AdminDash
         if isText(entry.Severity) then sev = entry.Severity
 
         if kind = "AuthenticationFailed"
+            ' The prefix is the server's own (English) wording, matched, not shown.
             prefix = "Failed login attempt from "
-            text = "Failed sign-in"
+            text = tr("Failed sign-in")
             if Left(name, Len(prefix)) = prefix
-                text += " for " + Mid(name, Len(prefix) + 1)
+                text = tr("Failed sign-in for %1").Replace("%1", Mid(name, Len(prefix) + 1))
             else if name <> ""
                 text = name
             end if
@@ -926,16 +935,15 @@ namespace AdminDash
 
     function relativeTime(ageSecs as dynamic) as string
         a = num(ageSecs)
-        if a < 60 then return "now"
-        if a < 3600 then return Int(a / 60).ToStr() + " min"
-        if a < 86400 then return Int(a / 3600).ToStr() + " h"
-        return Int(a / 86400).ToStr() + " d"
+        if a < 60 then return tr("now")
+        if a < 3600 then return tr("%1 min").Replace("%1", Int(a / 60).ToStr())
+        if a < 86400 then return tr("%1 h").Replace("%1", Int(a / 3600).ToStr())
+        return tr("%1 d").Replace("%1", Int(a / 86400).ToStr())
     end function
 
     function agoText(ageSecs as dynamic) as string
-        r = relativeTime(ageSecs)
-        if r = "now" then return "just now"
-        return r + " ago"
+        if num(ageSecs) < 60 then return tr("just now")
+        return tr("%1 ago").Replace("%1", relativeTime(ageSecs))
     end function
 
     ' Jellyfin's "2026-10-18T19:37:48.706744Z" as epoch seconds, 0 if it isn't
@@ -969,45 +977,46 @@ namespace AdminDash
                     if type(r) = "roAssociativeArray" and (r.Status = "Failed" or r.Status = "Aborted")
                         name = ""
                         if isText(task.Name) then name = task.Name
-                        rows.push({ text: name, value: "Failed · " + agoText(nowSecs - isoSeconds(r.EndTimeUtc)), color: RED })
+                        rows.push({ text: name, value: tr("Failed") + " · " + agoText(nowSecs - isoSeconds(r.EndTimeUtc)), color: RED })
                         failed++
                     end if
                 end if
             end for
-            if failed = 0 then rows.push({ text: "Scheduled tasks", value: "All OK", color: GREEN })
+            if failed = 0 then rows.push({ text: tr("Scheduled tasks"), value: tr("All OK"), color: GREEN })
         end if
 
         if type(encoding) = "roAssociativeArray"
             hw = hwName(encoding.HardwareAccelerationType)
             if hw = ""
-                rows.push({ text: "Hardware transcoding", value: "Off", color: GREY })
+                rows.push({ text: tr("Hardware transcoding"), value: tr("Off"), color: GREY })
             else
                 inUse = 0
                 for each s in playing(sessions)
                     ti = s.TranscodingInfo
                     if type(ti) = "roAssociativeArray" and ti.IsVideoDirect <> true and hwName(ti.HardwareAccelerationType) <> "" then inUse++
                 end for
-                value = "Ready"
-                if inUse = 1 then value = "In use · 1 stream"
-                if inUse > 1 then value = "In use · " + inUse.ToStr() + " streams"
-                rows.push({ text: "Hardware transcoding (" + hw + ")", value: value, color: GREEN })
+                value = tr("Ready")
+                if inUse = 1 then value = tr("In use") + " · " + tr("1 stream")
+                if inUse > 1 then value = tr("In use") + " · " + tr("%1 streams").Replace("%1", inUse.ToStr())
+                rows.push({ text: tr("Hardware transcoding (%1)").Replace("%1", hw), value: value, color: GREEN })
             end if
         end if
 
         if type(info) = "roAssociativeArray" and info.HasPendingRestart = true
-            rows.push({ text: "Restart pending", value: "Server update waiting", color: AMBER })
+            rows.push({ text: tr("Restart pending"), value: tr("Server update waiting"), color: AMBER })
         end if
         return rows
     end function
 
     function scanRow(task as object, nowSecs as integer) as object
-        if task.State = "Running" then return { text: "Library scan", value: "Running", color: BLUE }
+        label = tr("Library scan")
+        if task.State = "Running" then return { text: label, value: tr("Running"), color: BLUE }
         r = task.LastExecutionResult
-        if type(r) <> "roAssociativeArray" then return { text: "Library scan", value: "Never run", color: GREY }
+        if type(r) <> "roAssociativeArray" then return { text: label, value: tr("Never run"), color: GREY }
         ago = agoText(nowSecs - isoSeconds(r.EndTimeUtc))
-        if r.Status = "Completed" then return { text: "Library scan", value: "OK · " + ago, color: GREEN }
-        if r.Status = "Cancelled" then return { text: "Library scan", value: "Cancelled · " + ago, color: AMBER }
-        return { text: "Library scan", value: "Failed · " + ago, color: RED }
+        if r.Status = "Completed" then return { text: label, value: tr("OK") + " · " + ago, color: GREEN }
+        if r.Status = "Cancelled" then return { text: label, value: tr("Cancelled") + " · " + ago, color: AMBER }
+        return { text: label, value: tr("Failed") + " · " + ago, color: RED }
     end function
 
     ' ---------- Helpers ----------

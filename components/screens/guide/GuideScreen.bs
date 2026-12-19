@@ -1,4 +1,5 @@
 import "pkg:/source/utils/TimeFormat.bs"
+import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Reminders.bs"
 import "pkg:/source/utils/Theme.bs"
@@ -51,6 +52,7 @@ sub init()
     kind = m.global.serverKind
     m.top.findNode("nowLine").color = Theme.accent(kind)
     m.top.findNode("detailChannel").color = Theme.accent(kind)
+    m.top.findNode("titleLabel").text = tr("Guide")
     m.apiTask = m.top.findNode("apiTask")
     m.grid = m.top.findNode("grid")
     m.viewport = m.top.findNode("viewport")
@@ -112,7 +114,7 @@ end sub
 
 sub load()
     m.statusLabel.visible = true
-    m.statusLabel.text = "Loading guide..."
+    m.statusLabel.text = tr("Loading guide...")
     m.grid.visible = false
     m.apiTask.request = { action: "getGuide", hours: FETCH_HOURS }
 end sub
@@ -134,17 +136,17 @@ sub onGuideLoaded(r as object)
     if m.guideFailed
         ' A guide that could not be read is not "no channels": say so, and
         ' let OK ask again.
-        m.statusLabel.text = "Couldn't load the guide. Press OK to try again."
+        m.statusLabel.text = tr("Couldn't load the guide. Press OK to try again.")
         m.rows = []
         m.cells = []
         m.grid.visible = false
         return
     end if
     if r.rows = invalid or r.rows.count() = 0
-        m.statusLabel.text = "No channels yet. Channels are created in Jellyfin under Dashboard -> Plugins -> Channels."
+        m.statusLabel.text = tr("No channels yet. Channels are created in Jellyfin under Dashboard -> Plugins -> Channels.")
         ' An administrator can make one from here instead.
         if isAdministrator() and not m.top.overlay
-            m.statusLabel.text = "No channels yet. Press OK to open Manage Channels and create one."
+            m.statusLabel.text = tr("No channels yet. Press OK to open Manage Channels and create one.")
         end if
         m.rows = []
         m.cells = []
@@ -339,8 +341,8 @@ end function
 ' device with the options (*) key.
 function metaText(row as object, prog as object, reminded as boolean) as string
     text = startText(prog.startEpoch)
-    if prog.isNew = true then text += "  ·  NEW"
-    if reminded then text += "  ·  REMINDER SET"
+    if prog.isNew = true then text += "  ·  " + tr("NEW")
+    if reminded then text += "  ·  " + tr("REMINDER SET")
     return text
 end function
 
@@ -433,7 +435,9 @@ sub updateClock()
     dt = CreateObject("roDateTime")
     dt.ToLocalTime()
     ' Short form: the long one overran its label and ran off the screen edge.
-    m.clockLabel.text = dt.AsDateStringNoParam() + "  " + clockText(nowEpoch())
+    ' Built from I18n rather than AsDateStringNoParam, which is English only.
+    day = I18n.weekdayName(dt.GetDayOfWeek()) + " " + I18n.longDate(dt.GetYear(), dt.GetMonth(), dt.GetDayOfMonth())
+    m.clockLabel.text = day + "  " + clockText(nowEpoch())
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -548,9 +552,9 @@ end sub
 sub updateDetailHint()
     hint = m.top.findNode("detailHint")
     if Reminders.has(Reminders.keyFor(m.detailRow.id, m.detailProg.startEpoch))
-        hint.text = "Reminder set — you'll get a banner 5 minutes before.   * to clear   Back to close"
+        hint.text = tr("Reminder set — you'll get a banner 5 minutes before.   * to clear   Back to close")
     else
-        hint.text = "Airs later.   * to remind me   Back to close"
+        hint.text = tr("Airs later.   * to remind me   Back to close")
     end if
 end sub
 
@@ -564,9 +568,9 @@ sub buildChips()
     m.chipNodes = []
     now = nowEpoch()
     midnight = localMidnight(now)
-    m.chips.push({ label: "Now", target: now })
+    m.chips.push({ label: tr("Now"), target: now })
     tonight = midnight + 18 * 3600
-    if tonight > now then m.chips.push({ label: "Tonight", target: tonight })
+    if tonight > now then m.chips.push({ label: tr("Tonight"), target: tonight })
     for d = 1 to 6
         t = localDayAt(midnight, d, 18)
         m.chips.push({ label: weekdayShort(t), target: t })
@@ -574,28 +578,32 @@ sub buildChips()
     ' Only there while something is set; it is the way to clear them all.
     reminderCount = Reminders.all().count()
     if reminderCount > 0
-        m.chips.push({ label: "Clear reminders (" + reminderCount.toStr() + ")", clearReminders: true })
+        m.chips.push({ label: tr("Clear reminders (%1)").Replace("%1", reminderCount.toStr()), clearReminders: true })
     end if
     ' Administrators manage SashimiTV channels from here (not from the guide
     ' laid over a playing channel, which is for changing channel).
     if isAdministrator() and not m.top.overlay
-        m.chips.push({ label: "Manage Channels", manageChannels: true })
+        m.chips.push({ label: tr("Manage Channels"), manageChannels: true })
     end if
     if m.chipIndex > m.chips.count() - 1 then m.chipIndex = m.chips.count() - 1
 
     x = 0
     for i = 0 to m.chips.count() - 1
         label = m.chips[i].label
-        w = 34 + Len(label) * 13
         group = m.chipsGroup.createChild("Group")
         group.translation = [x, 0]
         bg = group.createChild("Poster")
         bg.uri = "pkg:/images/pill_selected.9.png"
-        bg.width = w
-        bg.height = 44
         text = group.createChild("Label")
         text.text = label
         text.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 21)
+        ' The character-count width, unless the drawn text needs more (a
+        ' translation with wider glyphs would otherwise be cut off).
+        w = 34 + Len(label) * 13
+        measured = 34 + Int(text.boundingRect().width + 0.5)
+        if measured > w then w = measured
+        bg.width = w
+        bg.height = 44
         text.width = w
         text.height = 44
         text.horizAlign = "center"
@@ -735,7 +743,7 @@ function weekdayShort(epoch as integer) as string
     dt = CreateObject("roDateTime")
     dt.FromSeconds(epoch)
     dt.ToLocalTime()
-    return Left(dt.GetWeekday(), 3)
+    return I18n.weekdayShort(dt.GetDayOfWeek())
 end function
 
 ' Rows have different numbers of programmes; moving between them must not land

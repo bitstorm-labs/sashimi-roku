@@ -40,12 +40,36 @@
         <translation>%1 après le prochain redémarrage</translation>
     </message>
     <message>
+        <source>%1 ago</source>
+        <translation>il y a %1</translation>
+    </message>
+    <message>
         <source>%1 and %2, so this list may be incomplete.</source>
         <translation>%1 et %2, cette liste peut donc être incomplète.</translation>
     </message>
     <message>
+        <source>%1 converting</source>
+        <translation>%1 en conversion</translation>
+    </message>
+    <message>
+        <source>%1 d</source>
+        <translation>%1 d</translation>
+    </message>
+    <message>
+        <source>%1 dayparts</source>
+        <translation>%1 périodes de la journée</translation>
+    </message>
+    <message>
         <source>%1 episodes</source>
         <translation>%1 épisodes</translation>
+    </message>
+    <message>
+        <source>%1 free of %2</source>
+        <translation>%1 libres sur %2</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <translation>%1 h</translation>
     </message>
     <message>
         <source>%1 is no longer shared with you.</source>
@@ -54,6 +78,18 @@
     <message>
         <source>%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?</source>
         <translation>%1 n’est pas sur votre réseau domestique et n’utilise pas https : votre mot de passe circulerait donc sans chiffrement. Se connecter quand même ?</translation>
+    </message>
+    <message>
+        <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
+        <translation>%1 est le dernier titre de %2 et rien d’autre ne l’alimente : la chaîne cessera d’émettre.</translation>
+    </message>
+    <message>
+        <source>%1 is watching %2 on %3. It stops on their screen right away.</source>
+        <translation>%1 regarde %2 sur %3. La lecture s’arrête immédiatement sur son écran.</translation>
+    </message>
+    <message>
+        <source>%1 is watching %2. It stops on their screen right away.</source>
+        <translation>%1 regarde %2. La lecture s’arrête immédiatement sur son écran.</translation>
     </message>
     <message>
         <source>%1 min</source>
@@ -88,6 +124,10 @@
         <translation>%1 sur %2 vus</translation>
     </message>
     <message>
+        <source>%1 out</source>
+        <translation>%1 sortant</translation>
+    </message>
+    <message>
         <source>%1 providers</source>
         <translation>%1 fournisseurs</translation>
     </message>
@@ -108,6 +148,18 @@
         <translation>%1 serveurs nécessitent une nouvelle connexion</translation>
     </message>
     <message>
+        <source>%1 streaming</source>
+        <translation>%1 en lecture</translation>
+    </message>
+    <message>
+        <source>%1 streams</source>
+        <translation>%1 flux</translation>
+    </message>
+    <message>
+        <source>%1 titles added</source>
+        <translation>%1 titres ajoutés</translation>
+    </message>
+    <message>
         <source>%1 until Jellyfin restarts</source>
         <translation>%1 avant le redémarrage de Jellyfin</translation>
     </message>
@@ -118,6 +170,10 @@
     <message>
         <source>%1 while it's disabled</source>
         <translation>%1 tant qu’il est désactivé</translation>
+    </message>
+    <message>
+        <source>%1% full</source>
+        <translation>%1% plein</translation>
     </message>
     <message>
         <source>%1, so this list may be incomplete.</source>
@@ -156,12 +212,24 @@
         <translation>%1s restantes</translation>
     </message>
     <message>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 sur %3</translation>
+    </message>
+    <message>
         <source>(active)</source>
         <translation>(actif)</translation>
     </message>
     <message>
         <source>(error code %1)</source>
         <translation>(code d’erreur %1)</translation>
+    </message>
+    <message>
+        <source>(via %1)</source>
+        <translation>(via %1)</translation>
+    </message>
+    <message>
+        <source>(via a rule)</source>
+        <translation>(via une règle)</translation>
     </message>
     <message>
         <source>* Side menu</source>
@@ -176,8 +244,16 @@
         <translation>+ Ajouter un serveur</translation>
     </message>
     <message>
+        <source>+%1 more</source>
+        <translation>+%1 autres</translation>
+    </message>
+    <message>
         <source>1 Season</source>
         <translation>1 saison</translation>
+    </message>
+    <message>
+        <source>1 daypart</source>
+        <translation>1 période de la journée</translation>
     </message>
     <message>
         <source>1 episode</source>
@@ -204,6 +280,14 @@
         <translation>1 serveur nécessite une nouvelle connexion</translation>
     </message>
     <message>
+        <source>1 stream</source>
+        <translation>1 flux</translation>
+    </message>
+    <message>
+        <source>1 title added</source>
+        <translation>1 titre ajouté</translation>
+    </message>
+    <message>
         <source>10 minutes</source>
         <translation>10 minutes</translation>
     </message>
@@ -226,6 +310,10 @@
     <message>
         <source>5 minutes</source>
         <translation>5 minutes</translation>
+    </message>
+    <message>
+        <source>A channel needs a name.</source>
+        <translation>Une chaîne doit avoir un nom.</translation>
     </message>
     <message>
         <source>A client for your own Jellyfin media server.</source>
@@ -260,8 +348,32 @@
         <translation>Ajout…</translation>
     </message>
     <message>
+        <source>Address: %1</source>
+        <translation>Adresse : %1</translation>
+    </message>
+    <message>
+        <source>Airs later.   * to remind me   Back to close</source>
+        <translation>Diffusé plus tard.   * pour me le rappeler   Retour pour fermer</translation>
+    </message>
+    <message>
+        <source>Airs through a rule</source>
+        <translation>Diffusé via une règle</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Tout</translation>
+    </message>
+    <message>
+        <source>All OK</source>
+        <translation>Tout est OK</translation>
+    </message>
+    <message>
+        <source>All day</source>
+        <translation>Toute la journée</translation>
+    </message>
+    <message>
+        <source>Also airs: %1 — edit rules in the Jellyfin dashboard.</source>
+        <translation>Également diffusé : %1 — modifiez les règles dans le tableau de bord Jellyfin.</translation>
     </message>
     <message>
         <source>Always Play Original</source>
@@ -274,6 +386,14 @@
     <message>
         <source>Always resume</source>
         <translation>Toujours reprendre</translation>
+    </message>
+    <message>
+        <source>Anamorphic video not supported</source>
+        <translation>Vidéo anamorphique non prise en charge</translation>
+    </message>
+    <message>
+        <source>App: %1</source>
+        <translation>App : %1</translation>
     </message>
     <message>
         <source>Approved - signing in...</source>
@@ -324,6 +444,26 @@
         <translation>Langue audio</translation>
     </message>
     <message>
+        <source>Audio bit depth not supported</source>
+        <translation>Profondeur audio non prise en charge</translation>
+    </message>
+    <message>
+        <source>Audio bitrate too high</source>
+        <translation>Débit audio trop élevé</translation>
+    </message>
+    <message>
+        <source>Audio format not supported</source>
+        <translation>Format audio non pris en charge</translation>
+    </message>
+    <message>
+        <source>Audio only</source>
+        <translation>Audio uniquement</translation>
+    </message>
+    <message>
+        <source>Audio profile not supported</source>
+        <translation>Profil audio non pris en charge</translation>
+    </message>
+    <message>
         <source>Audio: %1</source>
         <translation>Audio : %1</translation>
     </message>
@@ -372,6 +512,18 @@
         <translation>Grande liste</translation>
     </message>
     <message>
+        <source>Bit depth not supported</source>
+        <translation>Profondeur de bits non prise en charge</translation>
+    </message>
+    <message>
+        <source>Bitrate cap</source>
+        <translation>Plafond de débit</translation>
+    </message>
+    <message>
+        <source>Bitrate: %1</source>
+        <translation>Débit : %1</translation>
+    </message>
+    <message>
         <source>Buffering...</source>
         <translation>Mise en mémoire tampon...</translation>
     </message>
@@ -384,12 +536,28 @@
         <translation>Impossible de joindre un serveur à cette adresse. Vérifiez l’adresse et que vous êtes sur le même réseau.</translation>
     </message>
     <message>
+        <source>Can't reach the server. Retrying...</source>
+        <translation>Serveur injoignable. Nouvelle tentative...</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
+        <source>Cancelled</source>
+        <translation>Annulée</translation>
+    </message>
+    <message>
         <source>Cast &amp; Crew</source>
         <translation>Distribution et équipe</translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation>Chaîne %1</translation>
+    </message>
+    <message>
+        <source>Channel name</source>
+        <translation>Nom de la chaîne</translation>
     </message>
     <message>
         <source>Channels</source>
@@ -440,6 +608,10 @@
         <translation>Effacer les recherches récentes</translation>
     </message>
     <message>
+        <source>Clear reminders (%1)</source>
+        <translation>Effacer les rappels (%1)</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
@@ -472,6 +644,10 @@
         <translation>Erreur de connexion</translation>
     </message>
     <message>
+        <source>Container not supported</source>
+        <translation>Conteneur non pris en charge</translation>
+    </message>
+    <message>
         <source>Continue Watching</source>
         <translation>Reprendre la lecture</translation>
     </message>
@@ -486,6 +662,18 @@
     <message>
         <source>Converted</source>
         <translation>Converti</translation>
+    </message>
+    <message>
+        <source>Converting</source>
+        <translation>Conversion</translation>
+    </message>
+    <message>
+        <source>Converting audio</source>
+        <translation>Conversion de l’audio</translation>
+    </message>
+    <message>
+        <source>Converting video</source>
+        <translation>Conversion de la vidéo</translation>
     </message>
     <message>
         <source>Could not load item.</source>
@@ -522,6 +710,10 @@
     <message>
         <source>Couldn't load the episodes. Go back and try again.</source>
         <translation>Impossible de charger les épisodes. Revenez en arrière et réessayez.</translation>
+    </message>
+    <message>
+        <source>Couldn't load the guide. Press OK to try again.</source>
+        <translation>Impossible de charger le guide. Appuyez sur OK pour réessayer.</translation>
     </message>
     <message>
         <source>Couldn't load the seasons. Go back and try again.</source>
@@ -580,20 +772,44 @@
         <translation>Impossible de rechercher pour le moment. Vérifiez votre connexion et réessayez.</translation>
     </message>
     <message>
+        <source>Couldn't send the message.</source>
+        <translation>Impossible d’envoyer le message.</translation>
+    </message>
+    <message>
         <source>Couldn't start Plex sign-in. Try again.</source>
         <translation>Impossible de démarrer la connexion à Plex. Réessayez.</translation>
+    </message>
+    <message>
+        <source>Couldn't stop that stream.</source>
+        <translation>Impossible d’arrêter ce flux.</translation>
     </message>
     <message>
         <source>Couldn't tune in. Check your connection.</source>
         <translation>Impossible de lancer la chaîne. Vérifiez votre connexion.</translation>
     </message>
     <message>
+        <source>Couldn't update the channel</source>
+        <translation>Impossible de mettre à jour la chaîne</translation>
+    </message>
+    <message>
         <source>Couldn't update. Check your connection.</source>
         <translation>Impossible de mettre à jour. Vérifiez votre connexion.</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Créer</translation>
+    </message>
+    <message>
         <source>Create and Add</source>
         <translation>Créer et ajouter</translation>
+    </message>
+    <message>
+        <source>Created %1</source>
+        <translation>Créé %1</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Création…</translation>
     </message>
     <message>
         <source>Creator</source>
@@ -614,6 +830,10 @@
     <message>
         <source>Date Added</source>
         <translation>Date d’ajout</translation>
+    </message>
+    <message>
+        <source>Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard.</source>
+        <translation>Les périodes de la journée, les saisons et les règles de genre pourront être ajoutées plus tard dans le tableau de bord Jellyfin.</translation>
     </message>
     <message>
         <source>Dec</source>
@@ -640,12 +860,40 @@
         <translation>Supprimer « %1 » ?</translation>
     </message>
     <message>
+        <source>Delete %1?</source>
+        <translation>Supprimer %1 ?</translation>
+    </message>
+    <message>
+        <source>Delete Channel</source>
+        <translation>Supprimer la chaîne</translation>
+    </message>
+    <message>
         <source>Delete this item?</source>
         <translation>Supprimer cet élément ?</translation>
     </message>
     <message>
+        <source>Delivered: %1</source>
+        <translation>Diffusé : %1</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Détails</translation>
+    </message>
+    <message>
         <source>Detected</source>
         <translation>Détecté</translation>
+    </message>
+    <message>
+        <source>Direct Play</source>
+        <translation>Lecture directe</translation>
+    </message>
+    <message>
+        <source>Direct play</source>
+        <translation>Lecture directe</translation>
+    </message>
+    <message>
+        <source>Direct play failed</source>
+        <translation>Échec de la lecture directe</translation>
     </message>
     <message>
         <source>Director</source>
@@ -670,6 +918,10 @@
     <message>
         <source>Dutch</source>
         <translation>Néerlandais</translation>
+    </message>
+    <message>
+        <source>E%1</source>
+        <translation>É%1</translation>
     </message>
     <message>
         <source>EPISODE COMPLETE</source>
@@ -706,6 +958,26 @@
     <message>
         <source>External</source>
         <translation>Externe</translation>
+    </message>
+    <message>
+        <source>External audio track</source>
+        <translation>Piste audio externe</translation>
+    </message>
+    <message>
+        <source>Extra audio track not supported</source>
+        <translation>Piste audio supplémentaire non prise en charge</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Échec</translation>
+    </message>
+    <message>
+        <source>Failed sign-in</source>
+        <translation>Échec de connexion</translation>
+    </message>
+    <message>
+        <source>Failed sign-in for %1</source>
+        <translation>Échec de connexion pour %1</translation>
     </message>
     <message>
         <source>Failed to delete</source>
@@ -764,6 +1036,10 @@
         <translation>Forcés</translation>
     </message>
     <message>
+        <source>Frame rate not supported</source>
+        <translation>Fréquence d’images non prise en charge</translation>
+    </message>
+    <message>
         <source>French</source>
         <translation>Français</translation>
     </message>
@@ -788,6 +1064,10 @@
         <translation>Obtention d’un code…</translation>
     </message>
     <message>
+        <source>Give the channel a name.</source>
+        <translation>Donnez un nom à la chaîne.</translation>
+    </message>
+    <message>
         <source>Go to Season</source>
         <translation>Aller à la saison</translation>
     </message>
@@ -806,6 +1086,30 @@
     <message>
         <source>Greek</source>
         <translation>Grec</translation>
+    </message>
+    <message>
+        <source>Guide</source>
+        <translation>Guide</translation>
+    </message>
+    <message>
+        <source>HW</source>
+        <translation>HW</translation>
+    </message>
+    <message>
+        <source>Hardware transcoding</source>
+        <translation>Transcodage matériel</translation>
+    </message>
+    <message>
+        <source>Hardware transcoding (%1)</source>
+        <translation>Transcodage matériel (%1)</translation>
+    </message>
+    <message>
+        <source>Hardware: %1</source>
+        <translation>Matériel : %1</translation>
+    </message>
+    <message>
+        <source>Health</source>
+        <translation>État</translation>
     </message>
     <message>
         <source>Hebrew</source>
@@ -836,12 +1140,20 @@
         <translation>Hongrois</translation>
     </message>
     <message>
+        <source>In use</source>
+        <translation>En cours d’utilisation</translation>
+    </message>
+    <message>
         <source>Indonesian</source>
         <translation>Indonésien</translation>
     </message>
     <message>
         <source>Info List</source>
         <translation>Liste détaillée</translation>
+    </message>
+    <message>
+        <source>Interlaced video</source>
+        <translation>Vidéo entrelacée</translation>
     </message>
     <message>
         <source>It's your only server, so you'll be signed out.</source>
@@ -900,6 +1212,10 @@
         <translation>Gauche/Droite déplacer</translation>
     </message>
     <message>
+        <source>Library scan</source>
+        <translation>Analyse de la bibliothèque</translation>
+    </message>
+    <message>
         <source>Licenses</source>
         <translation>Licences</translation>
     </message>
@@ -916,6 +1232,14 @@
         <translation>Les listes sont privées jusqu’à ce que vous les rendiez publiques.</translation>
     </message>
     <message>
+        <source>Loading channels...</source>
+        <translation>Chargement des chaînes...</translation>
+    </message>
+    <message>
+        <source>Loading guide...</source>
+        <translation>Chargement du guide...</translation>
+    </message>
+    <message>
         <source>Loading your library...</source>
         <translation>Chargement de votre bibliothèque...</translation>
     </message>
@@ -928,6 +1252,14 @@
         <translation>Chargement...</translation>
     </message>
     <message>
+        <source>Local</source>
+        <translation>Local</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Logo</translation>
+    </message>
+    <message>
         <source>Lowering quality for your connection...</source>
         <translation>Réduction de la qualité pour votre connexion...</translation>
     </message>
@@ -938,6 +1270,10 @@
     <message>
         <source>Malay</source>
         <translation>Malais</translation>
+    </message>
+    <message>
+        <source>Manage Channels</source>
+        <translation>Gérer les chaînes</translation>
     </message>
     <message>
         <source>Mar</source>
@@ -976,8 +1312,28 @@
         <translation>mai</translation>
     </message>
     <message>
+        <source>Media storage</source>
+        <translation>Stockage des médias</translation>
+    </message>
+    <message>
+        <source>Media storage (%1)</source>
+        <translation>Stockage des médias (%1)</translation>
+    </message>
+    <message>
+        <source>Message sent</source>
+        <translation>Message envoyé</translation>
+    </message>
+    <message>
+        <source>Message to %1</source>
+        <translation>Message à %1</translation>
+    </message>
+    <message>
         <source>Metadata refresh started</source>
         <translation>Actualisation des métadonnées lancée</translation>
+    </message>
+    <message>
+        <source>Mode: %1</source>
+        <translation>Mode : %1</translation>
     </message>
     <message>
         <source>Mon</source>
@@ -1032,6 +1388,22 @@
         <translation>Nom</translation>
     </message>
     <message>
+        <source>Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard.</source>
+        <translation>Nom, logo et titres ajoutés. Les périodes de la journée, les saisons et les règles se trouvent dans le tableau de bord Jellyfin.</translation>
+    </message>
+    <message>
+        <source>Never run</source>
+        <translation>Jamais exécutée</translation>
+    </message>
+    <message>
+        <source>New Channel</source>
+        <translation>Nouvelle chaîne</translation>
+    </message>
+    <message>
+        <source>New Channel…</source>
+        <translation>Nouvelle chaîne…</translation>
+    </message>
+    <message>
         <source>New List</source>
         <translation>Nouvelle liste</translation>
     </message>
@@ -1042,6 +1414,14 @@
     <message>
         <source>No Plex servers on this account.</source>
         <translation>Aucun serveur Plex sur ce compte.</translation>
+    </message>
+    <message>
+        <source>No channels yet. Channels are created in Jellyfin under Dashboard -&gt; Plugins -&gt; Channels.</source>
+        <translation>Aucune chaîne pour le moment. Les chaînes se créent dans Jellyfin sous Tableau de bord -&gt; Plug-ins -&gt; Chaînes.</translation>
+    </message>
+    <message>
+        <source>No channels yet. Press OK to open Manage Channels and create one.</source>
+        <translation>Aucune chaîne pour le moment. Appuyez sur OK pour ouvrir Gérer les chaînes et en créer une.</translation>
     </message>
     <message>
         <source>No content found on this server.</source>
@@ -1056,6 +1436,14 @@
         <translation>Aucun élément ici.</translation>
     </message>
     <message>
+        <source>No logo</source>
+        <translation>Aucun logo</translation>
+    </message>
+    <message>
+        <source>No logos available from the server.</source>
+        <translation>Aucun logo disponible sur le serveur.</translation>
+    </message>
+    <message>
         <source>No other movies or shows found. %1</source>
         <translation>Aucun autre film ou série trouvé. %1</translation>
     </message>
@@ -1068,12 +1456,20 @@
         <translation>Aucun autre film ou série avec cette personne sur vos serveurs.</translation>
     </message>
     <message>
+        <source>No recent activity</source>
+        <translation>Aucune activité récente</translation>
+    </message>
+    <message>
         <source>No results found for "%1"</source>
         <translation>Aucun résultat pour « %1 »</translation>
     </message>
     <message>
         <source>No servers found. Enter your server address manually.</source>
         <translation>Aucun serveur trouvé. Saisissez l’adresse de votre serveur manuellement.</translation>
+    </message>
+    <message>
+        <source>Nobody's watching right now.</source>
+        <translation>Personne ne regarde en ce moment.</translation>
     </message>
     <message>
         <source>Normal</source>
@@ -1100,6 +1496,10 @@
         <translation>Non pris en charge</translation>
     </message>
     <message>
+        <source>Nothing added here yet.</source>
+        <translation>Rien n’a encore été ajouté ici.</translation>
+    </message>
+    <message>
         <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
         <translation>Aucun serveur Jellyfin n’a répondu à cette adresse. Vérifiez l’adresse et le port.</translation>
     </message>
@@ -1116,6 +1516,14 @@
         <translation>novembre</translation>
     </message>
     <message>
+        <source>Now</source>
+        <translation>Maintenant</translation>
+    </message>
+    <message>
+        <source>Now playing</source>
+        <translation>En cours de lecture</translation>
+    </message>
+    <message>
         <source>OK</source>
         <translation>OK</translation>
     </message>
@@ -1126,6 +1534,14 @@
     <message>
         <source>OK switch</source>
         <translation>OK basculer</translation>
+    </message>
+    <message>
+        <source>OK: Details (this app can't be stopped or messaged remotely)</source>
+        <translation>OK : Détails (cette app ne peut pas être arrêtée ni recevoir de message à distance)</translation>
+    </message>
+    <message>
+        <source>OK: Stop it · Send a message · Details</source>
+        <translation>OK : Arrêter · Envoyer un message · Détails</translation>
     </message>
     <message>
         <source>Oct</source>
@@ -1166,6 +1582,10 @@
     <message>
         <source>Only reachable from Search</source>
         <translation>Accessible uniquement depuis la recherche</translation>
+    </message>
+    <message>
+        <source>Only server administrators can manage channels.</source>
+        <translation>Seuls les administrateurs du serveur peuvent gérer les chaînes.</translation>
     </message>
     <message>
         <source>Open List</source>
@@ -1244,8 +1664,16 @@
         <translation>Lecture bloquée</translation>
     </message>
     <message>
+        <source>Playback stopped</source>
+        <translation>Lecture arrêtée</translation>
+    </message>
+    <message>
         <source>Playback, display and Home rows follow you to every Sashimi app signed in as you on this server.</source>
         <translation>La lecture, l’affichage et les rangées d’Accueil vous suivent dans chaque app Sashimi connectée à votre compte sur ce serveur.</translation>
+    </message>
+    <message>
+        <source>Plays as-is</source>
+        <translation>Lu tel quel</translation>
     </message>
     <message>
         <source>Please enter a server address.</source>
@@ -1276,6 +1704,10 @@
         <translation>Portugais</translation>
     </message>
     <message>
+        <source>Position: %1</source>
+        <translation>Position : %1</translation>
+    </message>
+    <message>
         <source>Poster</source>
         <translation>Affiche</translation>
     </message>
@@ -1286,6 +1718,18 @@
     <message>
         <source>Press Back to cancel</source>
         <translation>Appuyez sur Retour pour annuler</translation>
+    </message>
+    <message>
+        <source>Press OK to change</source>
+        <translation>Appuyez sur OK pour modifier</translation>
+    </message>
+    <message>
+        <source>Press OK to rename</source>
+        <translation>Appuyez sur OK pour renommer</translation>
+    </message>
+    <message>
+        <source>Press OK to type a name</source>
+        <translation>Appuyez sur OK pour saisir un nom</translation>
     </message>
     <message>
         <source>Press Play to watch</source>
@@ -1328,6 +1772,10 @@
         <translation>Quick Connect a expiré. Réessayez.</translation>
     </message>
     <message>
+        <source>REMINDER SET</source>
+        <translation>RAPPEL ACTIVÉ</translation>
+    </message>
+    <message>
         <source>Raising quality for your connection...</source>
         <translation>Amélioration de la qualité pour votre connexion...</translation>
     </message>
@@ -1344,8 +1792,16 @@
         <translation>Classification</translation>
     </message>
     <message>
+        <source>Ready</source>
+        <translation>Prête</translation>
+    </message>
+    <message>
         <source>Recent Searches</source>
         <translation>Recherches récentes</translation>
+    </message>
+    <message>
+        <source>Recent activity</source>
+        <translation>Activité récente</translation>
     </message>
     <message>
         <source>Recently Added %1</source>
@@ -1362,6 +1818,14 @@
     <message>
         <source>Release Date</source>
         <translation>Date de sortie</translation>
+    </message>
+    <message>
+        <source>Reminder set — you'll get a banner 5 minutes before.   * to clear   Back to close</source>
+        <translation>Rappel activé : une bannière s’affichera 5 minutes avant.   * pour supprimer   Retour pour fermer</translation>
+    </message>
+    <message>
+        <source>Remote</source>
+        <translation>À distance</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -1396,6 +1860,10 @@
         <translation>Retiré au redémarrage</translation>
     </message>
     <message>
+        <source>Remux</source>
+        <translation>Remux</translation>
+    </message>
+    <message>
         <source>Replay</source>
         <translation>Revoir</translation>
     </message>
@@ -1416,8 +1884,16 @@
         <translation>Connexion aux Demandes</translation>
     </message>
     <message>
+        <source>Resolution too high</source>
+        <translation>Résolution trop élevée</translation>
+    </message>
+    <message>
         <source>Restart needed</source>
         <translation>Redémarrage nécessaire</translation>
+    </message>
+    <message>
+        <source>Restart pending</source>
+        <translation>Redémarrage en attente</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -1440,12 +1916,20 @@
         <translation>Roumain</translation>
     </message>
     <message>
+        <source>Running</source>
+        <translation>En cours d’exécution</translation>
+    </message>
+    <message>
         <source>Runtime</source>
         <translation>Durée</translation>
     </message>
     <message>
         <source>Russian</source>
         <translation>Russe</translation>
+    </message>
+    <message>
+        <source>S%1</source>
+        <translation>S%1</translation>
     </message>
     <message>
         <source>S%1 E%2</source>
@@ -1458,6 +1942,10 @@
     <message>
         <source>S%1E%2</source>
         <translation>S%1É%2</translation>
+    </message>
+    <message>
+        <source>Sample rate not supported</source>
+        <translation>Fréquence d’échantillonnage non prise en charge</translation>
     </message>
     <message>
         <source>Sashimi for Roku %1</source>
@@ -1490,6 +1978,22 @@
     <message>
         <source>Saved</source>
         <translation>Enregistré</translation>
+    </message>
+    <message>
+        <source>Saving...</source>
+        <translation>Enregistrement...</translation>
+    </message>
+    <message>
+        <source>Scheduled</source>
+        <translation>Programmée</translation>
+    </message>
+    <message>
+        <source>Scheduled tasks</source>
+        <translation>Tâches planifiées</translation>
+    </message>
+    <message>
+        <source>Scheduled · pick a daypart</source>
+        <translation>Programmée · choisissez une période de la journée</translation>
     </message>
     <message>
         <source>Search</source>
@@ -1528,6 +2032,10 @@
         <translation>Saison marquée comme vue</translation>
     </message>
     <message>
+        <source>Seasonal</source>
+        <translation>Saisonnier</translation>
+    </message>
+    <message>
         <source>Seasons</source>
         <translation>Saisons</translation>
     </message>
@@ -1538,6 +2046,14 @@
     <message>
         <source>Select to tick, then Add</source>
         <translation>Sélectionnez pour cocher, puis Ajouter</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Envoyer</translation>
+    </message>
+    <message>
+        <source>Send Message</source>
+        <translation>Envoyer un message</translation>
     </message>
     <message>
         <source>Sep</source>
@@ -1566,6 +2082,10 @@
     <message>
         <source>Server address, then sign in</source>
         <translation>Adresse du serveur, puis connexion</translation>
+    </message>
+    <message>
+        <source>Server update waiting</source>
+        <translation>Mise à jour du serveur en attente</translation>
     </message>
     <message>
         <source>Server-ranked Continue Watching, Remove from row</source>
@@ -1614,6 +2134,14 @@
     <message>
         <source>Show and movie pages stay silent</source>
         <translation>Les pages de séries et de films restent muettes</translation>
+    </message>
+    <message>
+        <source>Shown on their screen for 10 seconds</source>
+        <translation>Affiché sur son écran pendant 10 secondes</translation>
+    </message>
+    <message>
+        <source>Shows added here</source>
+        <translation>Séries ajoutées ici</translation>
     </message>
     <message>
         <source>Shuffle</source>
@@ -1704,6 +2232,10 @@
         <translation>Une partie de l’Accueil n’a pas pu être chargée. Nouvel essai sous peu.</translation>
     </message>
     <message>
+        <source>Someone</source>
+        <translation>Quelqu’un</translation>
+    </message>
+    <message>
         <source>Something went wrong. Try again.</source>
         <translation>Une erreur s’est produite. Réessayez.</translation>
     </message>
@@ -1718,6 +2250,10 @@
     <message>
         <source>Sorted by %1</source>
         <translation>Trié par %1</translation>
+    </message>
+    <message>
+        <source>Source: %1</source>
+        <translation>Source : %1</translation>
     </message>
     <message>
         <source>Spanish</source>
@@ -1736,8 +2272,28 @@
         <translation>Commence dans %1 min sur %2</translation>
     </message>
     <message>
+        <source>Starts with %1</source>
+        <translation>Commence par %1</translation>
+    </message>
+    <message>
+        <source>Starts with:  %1</source>
+        <translation>Commence par :  %1</translation>
+    </message>
+    <message>
         <source>Stereo</source>
         <translation>Stéréo</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Arrêter</translation>
+    </message>
+    <message>
+        <source>Stop Playback</source>
+        <translation>Arrêter la lecture</translation>
+    </message>
+    <message>
+        <source>Stop playback?</source>
+        <translation>Arrêter la lecture ?</translation>
     </message>
     <message>
         <source>Stretch</source>
@@ -1766,6 +2322,10 @@
     <message>
         <source>Subtitles On By Default</source>
         <translation>Sous-titres activés par défaut</translation>
+    </message>
+    <message>
+        <source>Subtitles burned in</source>
+        <translation>Sous-titres incrustés</translation>
     </message>
     <message>
         <source>Sun</source>
@@ -1816,8 +2376,16 @@
         <translation>Synchroniser les réglages entre appareils</translation>
     </message>
     <message>
+        <source>TC</source>
+        <translation>TC</translation>
+    </message>
+    <message>
         <source>TV Shuffle</source>
         <translation>Aléatoire TV</translation>
+    </message>
+    <message>
+        <source>Take %1 off air?</source>
+        <translation>Retirer %1 de l’antenne ?</translation>
     </message>
     <message>
         <source>Thai</source>
@@ -1836,6 +2404,10 @@
         <translation>Cette adresse redirige ailleurs. Saisissez l’adresse à laquelle le serveur répond directement.</translation>
     </message>
     <message>
+        <source>That channel or title no longer exists, or it comes from a rule set in the dashboard.</source>
+        <translation>Cette chaîne ou ce titre n’existe plus, ou provient d’une règle définie dans le tableau de bord.</translation>
+    </message>
+    <message>
         <source>That code expired. Try Quick Connect again for a new one.</source>
         <translation>Ce code a expiré. Relancez Quick Connect pour en obtenir un nouveau.</translation>
     </message>
@@ -1852,8 +2424,16 @@
         <translation>Ce serveur n’a pas accepté la connexion. Vérifiez l’adresse.</translation>
     </message>
     <message>
+        <source>The Channels plugin isn't running on the server.</source>
+        <translation>Le plug-in Chaînes ne s’exécute pas sur le serveur.</translation>
+    </message>
+    <message>
         <source>The Plex code expired. Try again.</source>
         <translation>Le code Plex a expiré. Réessayez.</translation>
+    </message>
+    <message>
+        <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
+        <translation>La chaîne et son guide sont retirés de tous les appareils. Les titres restent dans votre bibliothèque.</translation>
     </message>
     <message>
         <source>The licence text could not be loaded.</source>
@@ -1866,6 +2446,14 @@
     <message>
         <source>The server did not respond in time.</source>
         <translation>Le serveur n’a pas répondu à temps.</translation>
+    </message>
+    <message>
+        <source>The server didn't accept that change.</source>
+        <translation>Le serveur n’a pas accepté cette modification.</translation>
+    </message>
+    <message>
+        <source>The server didn't answer in time. Try again.</source>
+        <translation>Le serveur n’a pas répondu à temps. Réessayez.</translation>
     </message>
     <message>
         <source>The server didn't answer within 12 seconds. It may be down or busy. Try again.</source>
@@ -1936,6 +2524,10 @@
         <translation>Ce serveur ne vous permet pas de supprimer cet élément.</translation>
     </message>
     <message>
+        <source>This server's Channels plugin can't manage channels yet. Update the plugin and try again.</source>
+        <translation>Le plug-in Chaînes de ce serveur ne peut pas encore gérer les chaînes. Mettez à jour le plug-in et réessayez.</translation>
+    </message>
+    <message>
         <source>This show has no episodes to add yet.</source>
         <translation>Cette série n’a pas encore d’épisodes à ajouter.</translation>
     </message>
@@ -1964,8 +2556,28 @@
         <translation>jeudi</translation>
     </message>
     <message>
+        <source>Tonight</source>
+        <translation>Ce soir</translation>
+    </message>
+    <message>
+        <source>Too many audio channels</source>
+        <translation>Trop de canaux audio</translation>
+    </message>
+    <message>
+        <source>Too many reference frames</source>
+        <translation>Trop d’images de référence</translation>
+    </message>
+    <message>
+        <source>Too many streams</source>
+        <translation>Trop de flux</translation>
+    </message>
+    <message>
         <source>Trailer</source>
         <translation>Bande-annonce</translation>
+    </message>
+    <message>
+        <source>Transcode cache</source>
+        <translation>Cache de transcodage</translation>
     </message>
     <message>
         <source>Try Again</source>
@@ -2014,6 +2626,14 @@
     <message>
         <source>Unknown</source>
         <translation>Inconnu</translation>
+    </message>
+    <message>
+        <source>Unknown audio stream</source>
+        <translation>Flux audio inconnu</translation>
+    </message>
+    <message>
+        <source>Unknown video stream</source>
+        <translation>Flux vidéo inconnu</translation>
     </message>
     <message>
         <source>Unwatched</source>
@@ -2068,6 +2688,26 @@
         <translation>Vidéo %1 : %2</translation>
     </message>
     <message>
+        <source>Video bitrate too high</source>
+        <translation>Débit vidéo trop élevé</translation>
+    </message>
+    <message>
+        <source>Video codec tag not supported</source>
+        <translation>Balise de codec vidéo non prise en charge</translation>
+    </message>
+    <message>
+        <source>Video format not supported</source>
+        <translation>Format vidéo non pris en charge</translation>
+    </message>
+    <message>
+        <source>Video level not supported</source>
+        <translation>Niveau vidéo non pris en charge</translation>
+    </message>
+    <message>
+        <source>Video profile not supported</source>
+        <translation>Profil vidéo non pris en charge</translation>
+    </message>
+    <message>
         <source>Video: %1</source>
         <translation>Vidéo : %1</translation>
     </message>
@@ -2092,12 +2732,20 @@
         <translation>Affichage : %1</translation>
     </message>
     <message>
+        <source>Viewer: %1</source>
+        <translation>Spectateur : %1</translation>
+    </message>
+    <message>
         <source>Visit the Home tab first to load your libraries</source>
         <translation>Consultez d’abord l’onglet Accueil pour charger vos bibliothèques</translation>
     </message>
     <message>
         <source>Waiting for approval...</source>
         <translation>En attente d’approbation...</translation>
+    </message>
+    <message>
+        <source>Waiting for the server</source>
+        <translation>En attente du serveur</translation>
     </message>
     <message>
         <source>Waiting for you to enter the code… (Back cancels)</source>
@@ -2122,6 +2770,14 @@
     <message>
         <source>Welcome to Sashimi</source>
         <translation>Bienvenue dans Sashimi</translation>
+    </message>
+    <message>
+        <source>Which part of the day should %1 air in?</source>
+        <translation>À quel moment de la journée %1 doit-il être diffusé ?</translation>
+    </message>
+    <message>
+        <source>Why: %1</source>
+        <translation>Raison : %1</translation>
     </message>
     <message>
         <source>Wrapped</source>
@@ -2184,12 +2840,24 @@
         <translation>p. ex. %1</translation>
     </message>
     <message>
+        <source>just now</source>
+        <translation>à l’instant</translation>
+    </message>
+    <message>
+        <source>now</source>
+        <translation>à l’instant</translation>
+    </message>
+    <message>
         <source>resolution</source>
         <translation>résolution</translation>
     </message>
     <message>
         <source>shared</source>
         <translation>partagé</translation>
+    </message>
+    <message>
+        <source>something</source>
+        <translation>quelque chose</translation>
     </message>
     <message>
         <source>starts in %1</source>
@@ -2208,8 +2876,16 @@
         <translation>cette saison</translation>
     </message>
     <message>
+        <source>this stream</source>
+        <translation>ce flux</translation>
+    </message>
+    <message>
         <source>video codec</source>
         <translation>codec vidéo</translation>
+    </message>
+    <message>
+        <source>viewer</source>
+        <translation>spectateur</translation>
     </message>
     <message>
         <source>your server</source>

@@ -13,7 +13,7 @@
         <Poster id="background" uri="pkg:/images/bg_gradient.png" width="1920" height="1080" />
         <Rectangle id="scrim" width="1920" height="1080" color="#000000C7" visible="false" />
 
-        <Label id="titleLabel" text="Guide" color="#FFFFFF" translation="[40, 46]">
+        <Label id="titleLabel" text="" color="#FFFFFF" translation="[40, 46]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
         </Label>
         <Label id="clockLabel" text="" color="#BFBFBF" width="600" horizAlign="right"
@@ -21,7 +21,7 @@
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>
 
-        <Label id="statusLabel" text="Loading guide..." color="#8C8C8C" translation="[40, 400]">
+        <Label id="statusLabel" text="" color="#8C8C8C" translation="[40, 400]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
 
@@ -55,7 +55,7 @@
             <Label id="detailTiming" text="" color="#BFBFBF" translation="[200, 460]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
-            <Label id="detailHint" text="Airs later — tune in when it starts.  (Back to close)"
+            <Label id="detailHint" text=""
                    color="#8C8C8C" translation="[200, 520]">
                 <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
             </Label>

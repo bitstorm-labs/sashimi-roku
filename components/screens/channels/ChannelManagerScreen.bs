@@ -1,5 +1,6 @@
 import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/Confirm.bs"
+import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/Theme.bs"
 
 ' Add to Channel / New Channel / Manage Channels (sashimi-apple #565 parity).
@@ -33,6 +34,7 @@ sub init()
     m.titleLabel = m.top.findNode("titleLabel")
     m.subtitleLabel = m.top.findNode("subtitleLabel")
     m.workingLabel = m.top.findNode("workingLabel")
+    m.workingLabel.text = tr("Saving...")
     m.content = m.top.findNode("content")
     m.top.findNode("viewport").clippingRect = [LEFT - 60, CONTENT_TOP - 20, ROW_W + 120, VIEW_H + 20]
     m.apiTask = m.top.findNode("apiTask")
@@ -189,7 +191,7 @@ sub onMutated(r as object)
     if r.op = "create"
         name = ""
         if r.channel <> invalid and r.channel.Name <> invalid then name = r.channel.Name
-        m.global.toastMessage = { message: "Created " + name }
+        m.global.toastMessage = { message: tr("Created %1").Replace("%1", name) }
         m.newName = ""
         m.newLogo = ""
         if m.mode = "add"
@@ -324,19 +326,19 @@ end function
 ' failure keeps Try Again focusable so the screen never goes dead.
 function renderLoadState() as boolean
     if m.loading
-        addNote("Loading channels...", "#8C8C8C")
+        addNote(tr("Loading channels..."), "#8C8C8C")
         return true
     end if
     if m.loadError <> ""
         addNote(m.loadError, "#BFBFBF")
-        addButtons("retry", [{ label: "Try Again", primary: true, action: { type: "retry" } }])
+        addButtons("retry", [{ label: tr("Try Again"), primary: true, action: { type: "retry" } }])
         return true
     end if
     return false
 end function
 
 sub renderChannels()
-    setHeader("Add to Channel", targetTitle())
+    setHeader(tr("Add to Channel"), targetTitle())
     if renderLoadState() then return
     for each entry in ChannelManagement.buildMenu(m.channels, m.memberships)
         channel = entry.channel
@@ -356,13 +358,13 @@ sub renderChannels()
         end if
     end for
     m.y += 10
-    addRow("new", { title: "New Channel" + Chr(8230), detail: "Starts with " + targetTitle(), icon: "+", action: { type: "new" } })
+    addRow("new", { title: tr("New Channel…"), detail: tr("Starts with %1").Replace("%1", targetTitle()), icon: "+", action: { type: "new" } })
 end sub
 
 sub renderDayparts()
     channel = channelById(m.viewChannelId)
     if channel = invalid then return
-    setHeader(channel.Name, "Which part of the day should " + targetTitle() + " air in?")
+    setHeader(channel.Name, tr("Which part of the day should %1 air in?").Replace("%1", targetTitle()))
     entry = invalid
     for each candidate in ChannelManagement.buildMenu([channel], m.memberships)
         entry = candidate
@@ -381,31 +383,31 @@ sub renderDayparts()
 end sub
 
 sub renderNew()
-    setHeader("New Channel", "Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard.")
-    addSection("Name")
+    setHeader(tr("New Channel"), tr("Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard."))
+    addSection(tr("Name"))
     if m.newName = ""
-        addRow("name", { title: "Channel name", titleColor: "#8C8C8C", detail: "Press OK to type a name", action: { type: "editName" } })
+        addRow("name", { title: tr("Channel name"), titleColor: "#8C8C8C", detail: tr("Press OK to type a name"), action: { type: "editName" } })
     else
-        addRow("name", { title: m.newName, detail: "Press OK to change", action: { type: "editName" } })
+        addRow("name", { title: m.newName, detail: tr("Press OK to change"), action: { type: "editName" } })
     end if
-    addSection("Logo")
-    if m.logoKeys.count() = 0 then addNote("No logos available from the server.", "#8C8C8C")
+    addSection(tr("Logo"))
+    if m.logoKeys.count() = 0 then addNote(tr("No logos available from the server."), "#8C8C8C")
     addLogoTiles(m.newLogo, "pickNewLogo")
     if targetItemId() <> ""
         m.y += 10
-        addNote("Starts with:  " + targetTitle(), "#FFFFFF")
+        addNote(tr("Starts with:  %1").Replace("%1", targetTitle()), "#FFFFFF")
     end if
     m.y += 16
-    createLabel = "Create"
-    if m.working then createLabel = "Creating" + Chr(8230)
+    createLabel = tr("Create")
+    if m.working then createLabel = tr("Creating…")
     addButtons("buttons", [
-        { label: "Cancel", primary: false, action: { type: "cancelNew" } },
+        { label: tr("Cancel"), primary: false, action: { type: "cancelNew" } },
         { label: createLabel, primary: true, disabled: (m.newName = ""), action: { type: "create" } }
     ])
 end sub
 
 sub renderList()
-    setHeader("Manage Channels", "Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard.")
+    setHeader(tr("Manage Channels"), tr("Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard."))
     if renderLoadState() then return
     for each channel in m.channels
         addRow("ch:" + channel.Id, {
@@ -415,28 +417,28 @@ sub renderList()
         })
     end for
     m.y += 10
-    addRow("new", { title: "New Channel", icon: "+", action: { type: "new" } })
+    addRow("new", { title: tr("New Channel"), icon: "+", action: { type: "new" } })
 end sub
 
 sub renderDetail()
     channel = channelById(m.viewChannelId)
     if channel = invalid then return
     subtitle = ""
-    if channel.Number <> invalid then subtitle = "Channel " + channel.Number.toStr()
+    if channel.Number <> invalid then subtitle = tr("Channel %1").Replace("%1", channel.Number.toStr())
     setHeader(channel.Name, subtitle)
 
-    addSection("Name")
-    addRow("name", { title: channel.Name, detail: "Press OK to rename", action: { type: "rename" } })
+    addSection(tr("Name"))
+    addRow("name", { title: channel.Name, detail: tr("Press OK to rename"), action: { type: "rename" } })
 
-    addSection("Logo")
+    addSection(tr("Logo"))
     addLogoTiles(logoKeyOf(channel), "setLogo")
 
-    addSection("Shows added here")
+    addSection(tr("Shows added here"))
     scheduled = ChannelManagement.isTrue(channel.IsScheduled)
     for each daypart in ChannelManagement.dayparts(channel)
         if scheduled then addDaypartHeading(daypart)
         items = ChannelManagement.addedItems(daypart)
-        if items.count() = 0 then addNote("Nothing added here yet.", "#8C8C8C")
+        if items.count() = 0 then addNote(tr("Nothing added here yet."), "#8C8C8C")
         for each item in items
             addRow("item:" + daypart.Index.toStr() + ":" + item.Id, {
                 title: item.Name, detail: ChannelManagement.itemDetailLine(item), trailing: "remove",
@@ -449,7 +451,7 @@ sub renderDetail()
     end for
 
     m.y += 16
-    addButtons("delete", [{ label: "Delete Channel", primary: false, danger: true, action: { type: "confirmDelete", channelId: channel.Id } }])
+    addButtons("delete", [{ label: tr("Delete Channel"), primary: false, danger: true, action: { type: "confirmDelete", channelId: channel.Id } }])
 end sub
 
 sub setHeader(title as dynamic, subtitle as dynamic)
@@ -623,7 +625,7 @@ end sub
 ' "No logo" then every key the plugin ships, six to a line. Each line is one
 ' entry; Left/Right move along it, Up/Down keep the column.
 sub addLogoTiles(selected as string, actionType as string)
-    tiles = [{ key: "", label: "No logo" }]
+    tiles = [{ key: "", label: tr("No logo") }]
     for each key in m.logoKeys
         tiles.push({ key: key, label: ChannelManagement.displayName(key) })
     end for
@@ -696,19 +698,23 @@ sub addButtons(key as string, buttons as object)
     items = []
     x = 0
     for each b in buttons
-        w = 60 + Len(b.label) * 14
         cell = group.createChild("Group")
         cell.translation = [x, 0]
         bg = cell.createChild("Poster")
+        label = cell.createChild("Label")
+        label.font = fontOf("pkg:/fonts/Inter-Medium.ttf", 26)
+        label.text = b.label
+        ' The character-count width, unless the drawn text needs more (a
+        ' translation with wider glyphs would otherwise be cut off).
+        w = 60 + Len(b.label) * 14
+        measured = 60 + Int(label.boundingRect().width + 0.5)
+        if measured > w then w = measured
         bg.width = w
         bg.height = 60
-        label = cell.createChild("Label")
-        label.text = b.label
         label.width = w
         label.height = 60
         label.horizAlign = "center"
         label.vertAlign = "center"
-        label.font = fontOf("pkg:/fonts/Inter-Medium.ttf", 26)
         disabled = (b.disabled = true)
         if disabled then cell.opacity = 0.45
         items.push({ bg: bg, label: label, cell: cell, primary: (b.primary = true), danger: (b.danger = true), disabled: disabled, action: b.action })
@@ -943,7 +949,7 @@ sub perform(action as dynamic)
     else if kind = "create"
         name = m.newName.Trim()
         if name = ""
-            showError("Give the channel a name.")
+            showError(tr("Give the channel a name."))
             return
         end if
         mutate({ op: "create", name: name, logo: m.newLogo, seedItemId: targetItemId() })
@@ -1001,9 +1007,9 @@ end sub
 
 sub confirmOffAir(channelName as string, title as string)
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Take " + channelName + " off air?"
-    dialog.message = [title + " is the last title on " + channelName + " and nothing else feeds it, so the channel will go off air."]
-    dialog.buttons = Confirm.buttons("Remove")
+    dialog.title = tr("Take %1 off air?").Replace("%1", channelName)
+    dialog.message = [I18n.fmt(tr("%1 is the last title on %2 and nothing else feeds it, so the channel will go off air."), [title, channelName])]
+    dialog.buttons = Confirm.buttons(tr("Remove"))
     dialog.observeFieldScoped("buttonSelected", "onConfirmButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -1013,9 +1019,9 @@ sub confirmDelete(channelId as string)
     if channel = invalid then return
     m.pending = { kind: "delete", channelId: channelId }
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Delete " + channel.Name + "?"
-    dialog.message = ["The channel and its guide are removed from every device. The titles stay in your library."]
-    dialog.buttons = Confirm.buttons("Delete Channel")
+    dialog.title = tr("Delete %1?").Replace("%1", channel.Name)
+    dialog.message = [tr("The channel and its guide are removed from every device. The titles stay in your library.")]
+    dialog.buttons = Confirm.buttons(tr("Delete Channel"))
     dialog.observeFieldScoped("buttonSelected", "onConfirmButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -1040,9 +1046,9 @@ end sub
 
 sub showError(message as dynamic)
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Couldn't update the channel"
-    dialog.message = [ChannelManagement.valueOr(message, "Something went wrong. Try again.")]
-    dialog.buttons = ["OK"]
+    dialog.title = tr("Couldn't update the channel")
+    dialog.message = [ChannelManagement.valueOr(message, tr("Something went wrong. Try again."))]
+    dialog.buttons = [tr("OK")]
     dialog.observeFieldScoped("buttonSelected", "onErrorButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -1057,9 +1063,9 @@ end sub
 sub showKeyboard(forWhat as string, current as string)
     m.keyboardFor = forWhat
     dialog = createObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = "Channel name"
-    dialog.buttons = ["OK", "Cancel"]
-    dialog.textEditBox.hintText = "Channel name"
+    dialog.title = tr("Channel name")
+    dialog.buttons = [tr("OK"), tr("Cancel")]
+    dialog.textEditBox.hintText = tr("Channel name")
     if current <> "" then dialog.text = current
     dialog.observeFieldScoped("buttonSelected", "onKeyboardButton")
     m.top.getScene().dialog = dialog
@@ -1084,7 +1090,7 @@ sub onKeyboardButton()
         channel = channelById(m.viewChannelId)
         if channel = invalid then return
         if name = ""
-            showError("A channel needs a name.")
+            showError(tr("A channel needs a name."))
         else if name <> channel.Name
             mutate({ op: "update", channelId: channel.Id, name: name })
         end if
