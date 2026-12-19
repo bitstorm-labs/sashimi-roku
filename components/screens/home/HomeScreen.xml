@@ -86,24 +86,24 @@
             <FloatFieldInterpolator id="heroFadeInterp" key="[0.0,1.0]" keyValue="[0.0,1.0]" fieldToInterp="heroDim.opacity" />
         </Animation>
 
+        <!-- Five task threads, each with its own serialized queue (a task's
+             request field coalesces same-tick writes). apiTask: libraries,
+             then Continue Watching / Next Up, then the hero, tune-ins and the
+             YouTube newest-video scan. rowsTask: YouTube folders, SashimiTV
+             and the Recently Added rows, alongside apiTask, so Continue
+             Watching is drawn without waiting for every library. -->
         <JellyfinApi id="apiTask" />
-        <!-- Remove from Continue Watching gets its own task: it can be pressed
-             while a home load chain is mid-flight on apiTask, and a second
-             write to that task's request field could land in the same tick. -->
-        <JellyfinApi id="cwTask" />
+        <JellyfinApi id="rowsTask" />
+        <!-- Small writes and reads off the load chains: Remove from Continue
+             Watching (pressable mid-load) and Sashimi Wrapped, this year's
+             and an earlier year's. -->
+        <JellyfinApi id="sideTask" />
         <!-- Subscribed lists load on their own task, alongside the main chain,
              so Home never waits on them (shared lists design). -->
         <JellyfinApi id="listsTask" />
         <!-- The Seerr requests row loads on its own task too (Seerr, not
              Jellyfin), placed where Home & Side Menu puts it. -->
         <SeerrTask id="seerrTask" />
-        <!-- Sashimi Wrapped fetches on its own task, alongside the main chain
-             (a shared task's request field coalesces same-tick writes). -->
-        <JellyfinApi id="wrappedTask" />
-        <!-- Past years (OK on an earlier year's card) on their own instance, so
-             a Home refresh writing wrappedTask's request in the same tick can
-             never swallow the viewer's pick. -->
-        <JellyfinApi id="wrappedYearTask" />
         <!-- Fires one tick after nil-ing the RowList content so recycled item
              components are actually discarded before the new content lands —
              otherwise a reload-on-return reuses a portrait cell for a landscape

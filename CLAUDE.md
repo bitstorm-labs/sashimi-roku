@@ -175,6 +175,14 @@ metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a
 password sent over plain http to a host off the local network (the host test
 is `StreamQuality.isLocalServer`); the dialog is Cancel-first like `Confirm.bs`.
+`source/utils/HomeLoad.bs` is how Home loads (Continue Watching drawn first,
+the hero and the other rows joining as they land; the 30 s refresh patching
+only Continue Watching in place), what a failed fetch leaves on screen (the
+last good answer, else a hidden row), which series a Recently Added row still
+looks up, where a late row goes and where focus follows it; `Quality.slim`
+stamps the quality badge on list items in the task and drops their
+MediaStreams. A failed request answers `success: false` from every
+JellyfinApi/PlexApi handler; only a plugin route's 404 is an empty success.
 `SASHIMI_TEST_SUITE=<file> SASHIMI_TEST_MODULE=<brs>` runs one suite against a
 mutant build, to prove a test fails on the code it is meant to catch (a suite
 that loads several modules swaps only the one with the mutant's file name). Nothing that touches a SceneGraph node, the registry or the network
@@ -286,7 +294,8 @@ leaves the previous item's artwork, opacity or scale on screen. If you write
 issue more than one request use a serialized queue — see `enqueue()` /
 `pumpQueue()` in `MediaDetailScreen.bs` and `PlayerScreen.bs`. Any screen doing
 multiple requests needs the same pattern; direct `m.apiTask.request = …` writes
-are only safe when a screen issues exactly one request at a time.
+are only safe when a screen issues exactly one request at a time. Home has the
+same thing per task (`send()` / `pump()` / `released()` over `m.q`).
 
 **Inside a namespace, a variable named like one of its functions IS the
 function.** bsc resolves the bare name to `Ns_name`, so
