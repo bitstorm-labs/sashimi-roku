@@ -1,0 +1,277 @@
+' Library view modes (#140): how a library's items are laid out. The first
+' four, their stored keys and their order are the Apple client's
+' LibraryViewMode (Poster, Thumbnails, Info List, List; rawValues "poster",
+' "thumbnails", "infoList", "list"), so a library reads the same on every
+' Sashimi platform. Big List and Banner ("bigList", "banner") are the issue's
+' other two Kodi-style modes, which Apple does not have yet; they come after
+' Apple's four in the picker.
+' Like Apple, the choice is remembered per library on this device and is not
+' part of settings sync; Poster until someone picks another. The key also
+' carries the user, so two people sharing a Roku keep their own layouts.
+'
+' Everything here is pure (no nodes, registry or network) so the modes, the
+' grid geometry per mode, the art each mode asks for and the Info List line
+' can be checked off-device.
+namespace LibraryView
+
+    function all() as object
+        return ["poster", "thumbnails", "infoList", "list", "bigList", "banner"]
+    end function
+
+    function label(mode as dynamic) as string
+        m2 = LibraryView.fromKey(mode)
+        if m2 = "thumbnails" then return "Thumbnails"
+        if m2 = "infoList" then return "Info List"
+        if m2 = "list" then return "List"
+        if m2 = "bigList" then return "Big List"
+        if m2 = "banner" then return "Banner"
+        return "Poster"
+    end function
+
+    ' Unknown or empty keys (a mode another build added, or a stray value)
+    ' read as Poster, as Apple's LibraryViewModeStore does.
+    function fromKey(stored as dynamic) as string
+        if not LibraryView.isText(stored) then return "poster"
+        for each known in LibraryView.all()
+            if stored = known then return known
+        end for
+        return "poster"
+    end function
+
+    ' Info List, List and Big List lay items out as text rows (LibraryRowItem);
+    ' Poster, Thumbnails and Banner are art (one banner per row is still art).
+    function isList(mode as dynamic) as boolean
+        m2 = LibraryView.fromKey(mode)
+        return m2 = "infoList" or m2 = "list" or m2 = "bigList"
+    end function
+
+    ' ---- Persistence (registry section LibraryView.section()) ----
+
+    function section() as string
+        return "libraryView"
+    end function
+
+    ' One entry per user per library. "" (nothing to store under) when either
+    ' id is missing, so a half-loaded screen never writes a shared key.
+    function storeKey(userId as dynamic, libraryId as dynamic) as string
+        if not LibraryView.isText(userId) or not LibraryView.isText(libraryId) then return ""
+        if userId = "" or libraryId = "" then return ""
+        return userId + "." + libraryId
+    end function
+
+    ' ---- Layout ----
+
+    ' The MarkupGrid for a mode. The grid's left edge and width are the
+    ' library screen's (x 96, 1590 wide: six 240px poster cells 30px apart),
+    ' so every mode fills the same box. imageWidth is the width the art is
+    ' drawn at, which is the width it is requested at (0 = no art).
+    '   Poster      - 2:3 covers, six across (circular channel cards on YouTube).
+    '   Thumbnails  - 16:9 wide art, four across (Apple: 320x180 cards).
+    '   Info List   - one column of rows: a 96x144 cover, title, the
+    '                 year/runtime/rating line and two lines of plot (Apple's
+    '                 60x90 cover at its tvOS scale of 1.6).
+    '   List        - one column of dense rows: title, year, watched tick.
+    '   Big List    - Info List for the couch: a 150x225 cover, bigger type,
+    '                 the meta line and four lines of plot, three rows a screen.
+    '   Banner      - one wide banner per row (1560x260, about Jellyfin's
+    '                 1000x185 banner shape), three a screen.
+    function layout(mode as dynamic, isYouTube as boolean) as object
+        m2 = LibraryView.fromKey(mode)
+        if m2 = "thumbnails"
+            return { mode: m2, component: "LibraryThumbItem", itemSize: [375, 264], itemSpacing: [30, 36], numColumns: 4, numRows: 3, imageWidth: 345, imageHeight: 194 }
+        else if m2 = "infoList"
+            return { mode: m2, component: "LibraryRowItem", itemSize: [1590, 176], itemSpacing: [0, 18], numColumns: 1, numRows: 4, imageWidth: 96, imageHeight: 144 }
+        else if m2 = "list"
+            return { mode: m2, component: "LibraryRowItem", itemSize: [1590, 72], itemSpacing: [0, 10], numColumns: 1, numRows: 10, imageWidth: 0, imageHeight: 0 }
+        else if m2 = "bigList"
+            return { mode: m2, component: "LibraryRowItem", itemSize: [1590, 261], itemSpacing: [0, 20], numColumns: 1, numRows: 3, imageWidth: 150, imageHeight: 225 }
+        else if m2 = "banner"
+            return { mode: m2, component: "LibraryBannerItem", itemSize: [1590, 284], itemSpacing: [0, 16], numColumns: 1, numRows: 3, imageWidth: 1560, imageHeight: 260 }
+        end if
+        if isYouTube
+            return { mode: m2, component: "GridItem", itemSize: [240, 300], itemSpacing: [30, 50], numColumns: 6, numRows: 3, imageWidth: 400, imageHeight: 400 }
+        end if
+        return { mode: m2, component: "GridItem", itemSize: [240, 380], itemSpacing: [30, 40], numColumns: 6, numRows: 3, imageWidth: 210, imageHeight: 315 }
+    end function
+
+    ' Which of the item's own images a mode draws: { imageType, tag,
+    ' titleOver }, with imageType "" when there is nothing to draw (the cell
+    ' shows its title card instead of a request that can only 404).
+    ' titleOver: the art does not carry the title (Banner mode drawing a
+    ' backdrop or thumb instead of a banner), so the cell writes it on top.
+    ' Thumbnails take Thumb (landscape art made for this), then the first
+    ' Backdrop, then Primary. Apple tries Primary before Backdrop because its
+    ' landscape cards grew out of YouTube libraries, whose Primary is a video
+    ' frame; on a film or series Primary is the 2:3 poster, which a 16:9 card
+    ' crops to a strip of its middle, so the backdrop goes first here.
+    function imageChoice(item as dynamic, mode as dynamic) as object
+        none = { imageType: "", tag: "", titleOver: true }
+        if type(item) <> "roAssociativeArray" then return none
+        m2 = LibraryView.fromKey(mode)
+        if m2 = "list" then return none
+        ' Banner: Jellyfin's Banner image (it has the title in it), else the
+        ' backdrop, else the thumb, with the title over either. Plex has no
+        ' banners: its art (mapped to Backdrop) is the banner there.
+        if m2 = "banner"
+            isPlex = item.DoesExist("PlexThumb")
+            bn = LibraryView.tagOf(item, "Banner")
+            if bn <> "" and not isPlex then return { imageType: "Banner", tag: bn, titleOver: false }
+            b = LibraryView.firstTag(item.BackdropImageTags)
+            if b <> "" then return { imageType: "Backdrop", tag: b, titleOver: true }
+            t = LibraryView.tagOf(item, "Thumb")
+            if t <> "" then return { imageType: "Thumb", tag: t, titleOver: true }
+            return none
+        end if
+        if m2 = "thumbnails"
+            t = LibraryView.tagOf(item, "Thumb")
+            if t <> "" then return { imageType: "Thumb", tag: t, titleOver: false }
+            b = LibraryView.firstTag(item.BackdropImageTags)
+            if b <> "" then return { imageType: "Backdrop", tag: b, titleOver: false }
+        end if
+        p = LibraryView.tagOf(item, "Primary")
+        if p <> "" then return { imageType: "Primary", tag: p, titleOver: false }
+        return none
+    end function
+
+    ' The EnableImageTypes the library's item request sends (JellyfinApi
+    ' doGetItems, which also serves its paging and refresh). Jellyfin only
+    ' fills ImageTags for the types named, so every type imageChoice can pick
+    ' must be here; without Banner, Banner mode never saw a banner.
+    function enableImageTypes() as string
+        return "Primary,Backdrop,Thumb,Banner"
+    end function
+
+    ' ---- Rows ----
+
+    ' Apple's LibraryItemRow.metadata: "2016 · 1h 56m · 7.9", leaving out
+    ' what the item does not have ("" when it has none of them).
+    function infoLine(item as dynamic) as string
+        if type(item) <> "roAssociativeArray" then return ""
+        parts = []
+        y = LibraryView.whole(item.ProductionYear)
+        if y > 0 then parts.push(y.toStr())
+        rt = LibraryView.runtime(item.RunTimeTicks)
+        if rt <> "" then parts.push(rt)
+        r = LibraryView.number(item.CommunityRating)
+        if r > 0 then parts.push(LibraryView.oneDecimal(r))
+        out = ""
+        for each p in parts
+            if out <> "" then out += " " + Chr(183) + " "
+            out += p
+        end for
+        return out
+    end function
+
+    ' Apple's DateFormatting.formatRuntime: "1h 56m", or "48m" under an hour;
+    ' "" for no runtime. Ticks are 100 ns, so a feature film is an 11-digit
+    ' LongInteger: divide as a double, never through an Integer.
+    function runtime(ticks as dynamic) as string
+        t = LibraryView.number(ticks)
+        if t <= 0 then return ""
+        totalMinutes = Int(t / 600000000.0)
+        hours = Int(totalMinutes / 60)
+        minutes = totalMinutes - hours * 60
+        if hours > 0 then return hours.toStr() + "h " + minutes.toStr() + "m"
+        return minutes.toStr() + "m"
+    end function
+
+    function year(item as dynamic) as string
+        if type(item) <> "roAssociativeArray" then return ""
+        y = LibraryView.whole(item.ProductionYear)
+        if y <= 0 then return ""
+        return y.toStr()
+    end function
+
+    function played(item as dynamic) as boolean
+        if type(item) <> "roAssociativeArray" then return false
+        ud = item.UserData
+        if type(ud) <> "roAssociativeArray" then return false
+        return LibraryView.isTrue(ud.Played)
+    end function
+
+    ' The thumbnail's progress bar (Apple draws one on landscape cards):
+    ' 0-1 of the way through, 0 when not started or already watched.
+    function progress(item as dynamic) as float
+        if type(item) <> "roAssociativeArray" then return 0.0
+        ud = item.UserData
+        if type(ud) <> "roAssociativeArray" then return 0.0
+        if LibraryView.isTrue(ud.Played) then return 0.0
+        pct = LibraryView.number(ud.PlayedPercentage)
+        if pct <= 0 then return 0.0
+        if pct >= 100 then return 1.0
+        return pct / 100.0
+    end function
+
+    ' ---- The options (*) menu ----
+
+    ' The root chooser's first button: Apple's View pill sits first in the
+    ' library header and names the current mode.
+    function menuButton(mode as dynamic) as string
+        return "View: " + LibraryView.label(mode)
+    end function
+
+    ' The View dialog: every mode, then Cancel. The current one is marked so
+    ' the dialog says what is on screen now.
+    function menuButtons(current as dynamic) as object
+        cur = LibraryView.fromKey(current)
+        buttons = []
+        for each known in LibraryView.all()
+            text = LibraryView.label(known)
+            if known = cur then text = text + "  " + Chr(10003)
+            buttons.push(text)
+        end for
+        buttons.push("Cancel")
+        return buttons
+    end function
+
+    ' The mode the View dialog's button index picks, or "" for Cancel/out of range.
+    function pick(index as dynamic) as string
+        modes = LibraryView.all()
+        if index = invalid or GetInterface(index, "ifInt") = invalid then return ""
+        i = index
+        if i < 0 or i >= modes.count() then return ""
+        return modes[i]
+    end function
+
+    ' ---- Helpers ----
+
+    function tagOf(item as object, imageType as string) as string
+        tags = item.ImageTags
+        if type(tags) <> "roAssociativeArray" then return ""
+        t = tags[imageType]
+        if not LibraryView.isText(t) then return ""
+        return t
+    end function
+
+    function firstTag(tags as dynamic) as string
+        if type(tags) <> "roArray" then return ""
+        if tags.count() = 0 then return ""
+        if LibraryView.isText(tags[0]) then return tags[0]
+        return ""
+    end function
+
+    function oneDecimal(r as float) as string
+        r10 = Int(r * 10 + 0.5)
+        return Int(r10 / 10).toStr() + "." + (r10 mod 10).toStr()
+    end function
+
+    function isText(value as dynamic) as boolean
+        return value <> invalid and GetInterface(value, "ifString") <> invalid
+    end function
+
+    function isTrue(value as dynamic) as boolean
+        return value <> invalid and GetInterface(value, "ifBoolean") <> invalid and value = true
+    end function
+
+    ' A JSON number of any numeric type, as a double, or 0.
+    function number(value as dynamic) as double
+        if value = invalid then return 0
+        if GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifLongInt") <> invalid then return value
+        return 0
+    end function
+
+    function whole(value as dynamic) as integer
+        return Int(LibraryView.number(value))
+    end function
+
+end namespace

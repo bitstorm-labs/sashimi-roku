@@ -56,7 +56,8 @@ const suites = {
     'PlainHttpTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/Confirm.brs', 'out/source/utils/PlainHttp.brs'],
     'ServerPluginsTests.brs': ['out/source/utils/ServerPlugins.brs'],
     'LicensesTests.brs': ['out/source/utils/Licenses.brs'],
-    'ServerSwitchTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/PlexTv.brs', 'out/source/utils/ServerSwitch.brs']
+    'ServerSwitchTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/PlexTv.brs', 'out/source/utils/ServerSwitch.brs'],
+    'LibraryViewTests.brs': ['out/source/utils/LibraryView.brs']
 };
 
 // Suites that ReadAsciiFile a pkg: path.

@@ -1,0 +1,47 @@
+import "pkg:/source/utils/Theme.bs"
+
+sub init()
+    m.focusRing = m.top.findNode("focusRing")
+    m.focusRing.uri = Theme.image("pkg:/images/focus_ring_r16.9.png", m.global.serverKind)
+    m.cardMask = m.top.findNode("cardMask")
+    m.image = m.top.findNode("image")
+    m.titleScrim = m.top.findNode("titleScrim")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.dimOverlay = m.top.findNode("dimOverlay")
+    m.watchedBadge = m.top.findNode("watchedBadge")
+    m.initialized = true
+end sub
+
+' The grid recycles cells: every field below is set on every item.
+sub onItemContentChanged()
+    if m.initialized = invalid then return
+    content = m.top.itemContent
+    if content = invalid then return
+
+    uri = ""
+    if content.HDPosterUrl <> invalid then uri = content.HDPosterUrl
+    m.image.uri = uri
+    m.image.visible = (uri <> "")
+
+    title = ""
+    if content.shortDescriptionLine1 <> invalid then title = content.shortDescriptionLine1
+    ' A banner carries its own title; anything else (or no art) gets it written on.
+    titleOver = (uri = "") or (content.doesExist("titleOver") and content.titleOver = true)
+    m.titleLabel.text = title
+    m.titleLabel.visible = titleOver
+    m.titleScrim.visible = titleOver and uri <> ""
+
+    m.watchedBadge.visible = content.doesExist("played") and content.played = true
+    onFocusChanged()
+end sub
+
+sub onFocusChanged()
+    if m.initialized = invalid then return
+    fp = m.top.focusPercent
+    if not m.top.gridHasFocus then fp = 0.0
+    scale = 1.0 + (fp * 0.015)
+    m.cardMask.scale = [scale, scale]
+    m.focusRing.scale = [scale, scale]
+    m.focusRing.opacity = fp * 0.9
+    m.dimOverlay.opacity = 0.3 - (fp * 0.3)
+end sub

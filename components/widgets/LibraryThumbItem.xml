@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- A library's Thumbnails view mode (#140): 16:9 art in a four-across grid,
+     the title under it, a watched check and a progress bar like Apple's
+     landscape cards. Fields are read off the ContentNode LibraryScreen
+     builds (HDPosterUrl, shortDescriptionLine1, played, progress). -->
+<component name="LibraryThumbItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onItemContentChanged" />
+        <field id="focusPercent" type="float" onChange="onFocusChanged" />
+        <field id="gridHasFocus" type="boolean" value="true" onChange="onFocusChanged" />
+    </interface>
+    <children>
+        <!-- Inset from the cell (375x264) like GridItem's poster, so the 1.05x
+             focus scale is not clipped by the grid at the first column/row. -->
+        <Group id="cardContent" translation="[15, 12]">
+            <MaskGroup id="cardMask" maskUri="pkg:/images/wide_mask_r16.png"
+                       maskSize="[345, 194]" scaleRotateCenter="[172, 97]">
+                <!-- Below opacity 1: a fully opaque Rectangle in a MaskGroup draws
+                     unmasked (square corners) on low-end Rokus. -->
+                <Rectangle id="cardBg" width="345" height="194" color="#1F1F24" opacity="0.99" />
+                <!-- No art: the title on the card instead of an empty tile. -->
+                <Label id="placeholderLabel" text="" color="#AAAAAA" width="305" height="194"
+                       translation="[20, 0]" horizAlign="center" vertAlign="center" wrap="true" maxLines="3">
+                    <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
+                </Label>
+                <Poster id="image" width="345" height="194" loadWidth="345" loadHeight="194"
+                        loadDisplayMode="scaleToZoom" />
+                <Rectangle id="dimOverlay" width="345" height="194" color="#000000" opacity="0.3" />
+                <Rectangle id="progressTrack" width="345" height="5" translation="[0, 189]" color="#00000099" visible="false" />
+                <Rectangle id="progressFill" width="0" height="5" translation="[0, 189]" opacity="0.99" visible="false" />
+            </MaskGroup>
+            <Poster id="focusRing" uri="pkg:/images/focus_ring_r16.9.png" width="345" height="194"
+                    scaleRotateCenter="[172, 97]" opacity="0.0" />
+            <Poster id="watchedBadge" uri="pkg:/images/watched_circle.png" width="29" height="29"
+                    translation="[308, 8]" visible="false" />
+            <ScrollingLabel id="titleLabel" text="" color="#AAAAAA" maxWidth="345"
+                            horizAlign="center" repeatCount="0" translation="[0, 208]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
+            </ScrollingLabel>
+        </Group>
+    </children>
+</component>
