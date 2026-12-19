@@ -24,14 +24,16 @@ import "pkg:/source/utils/Theme.bs"
 '    for every format (srt/ass/pgs) and QSV makes the re-encode cheap.
 '  - Track/quality changes restart the stream at the current position.
 
+' The OSD's round transport buttons (Apple TV): diameter and gap, px.
+const OSD_BTN_SIZE = 72
+const OSD_BTN_GAP = 22
+
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
     m.top.findNode("bannerStatus").color = Theme.accent(kind)
     m.top.findNode("bannerFill").color = Theme.accent(kind)
     m.top.findNode("upNextWhen").color = Theme.accent(kind)
-    m.top.findNode("osdScrubFill").color = Theme.accent(kind)
-    m.top.findNode("osdScrubKnob").color = Theme.accent(kind)
     m.top.findNode("skipFill").color = Theme.accent(kind)
     m.video = m.top.findNode("video")
     m.statusLabel = m.top.findNode("statusLabel")
@@ -62,7 +64,6 @@ sub init()
     m.osdChannelCircle = m.top.findNode("osdChannelCircle")
     m.osdChannelName = m.top.findNode("osdChannelName")
     m.osdBtnRow = m.top.findNode("osdBtnRow")
-    m.osdPlayPause = m.top.findNode("osdPlayPause")
     m.osdScrubFill = m.top.findNode("osdScrubFill")
     m.osdScrubKnob = m.top.findNode("osdScrubKnob")
     m.osdChapterTicks = m.top.findNode("osdChapterTicks")
@@ -1185,10 +1186,10 @@ sub updateSkipPill()
     if not m.skipVisible or m.curSegment = invalid then return
     at = m.video.position
     seg = m.curSegment
-    ' With the OSD up, sit above its scrubber and time labels (y ~1000-1050)
-    ' instead of on top of them.
+    ' With the OSD up, sit at the left above its scrubber: the right is the
+    ' icon buttons' (y 852-924) and the bar is below.
     if m.osdVisible
-        m.skipPill.translation = [1500, 920]
+        m.skipPill.translation = [80, 860]
     else
         m.skipPill.translation = [1500, 980]
     end if
@@ -1353,7 +1354,7 @@ sub buildChapterTicks()
     for each ch in m.chapters
         if ch.startSec > 0 and ch.startSec < m.durationSecs
             tick = CreateObject("roSGNode", "Rectangle")
-            tick.width = 4
+            tick.width = 3
             tick.height = 12
             tick.color = "#000000"
             tick.opacity = 0.55
@@ -1373,87 +1374,106 @@ sub buildButtons()
 
     defs = []
     if m.isPaused
-        defs.push({ kind: "playpause", label: "Play" })
+        defs.push({ kind: "playpause", label: "Play", icon: "play" })
     else
-        defs.push({ kind: "playpause", label: "Pause" })
+        defs.push({ kind: "playpause", label: "Pause", icon: "pause" })
     end if
-    defs.push({ kind: "restart", label: "Start Over" })
-    defs.push({ kind: "subs", label: "Subtitles" })
-    if m.audTracks.count() > 1 then defs.push({ kind: "audio", label: "Audio" })
-    if m.chapters.count() > 1 then defs.push({ kind: "chapters", label: "Chapters" })
-    defs.push({ kind: "quality", label: "Quality" })
-    defs.push({ kind: "viewMode", label: "View Mode" })
+    defs.push({ kind: "restart", label: "Start Over", icon: "restart" })
+    defs.push({ kind: "subs", label: "Subtitles", icon: "subs" })
+    if m.audTracks.count() > 1 then defs.push({ kind: "audio", label: "Audio", icon: "audio" })
+    if m.chapters.count() > 1 then defs.push({ kind: "chapters", label: "Chapters", icon: "chapters" })
+    defs.push({ kind: "quality", label: "Quality", icon: "quality" })
+    defs.push({ kind: "viewMode", label: "View Mode", icon: "viewmode" })
 
+    ' Apple TV's transport buttons: glass circles with a glyph, right-aligned
+    ' to the scrubber's end; the focused one turns white and names itself
+    ' underneath (the name is the only text, so it must never be missing).
+    count = defs.count()
+    rowW = count * OSD_BTN_SIZE + (count - 1) * OSD_BTN_GAP
+    m.osdBtnRow.translation = [1840 - rowW, 852]
     x = 0
     for each d in defs
-        bw = 52 + Len(d.label) * 13
         cell = CreateObject("roSGNode", "Group")
         cell.translation = [x, 0]
 
         bg = CreateObject("roSGNode", "Poster")
-        bg.width = bw
-        bg.height = 52
+        bg.uri = "pkg:/images/circle_mask.png"
         cell.appendChild(bg)
 
-        lbl = CreateObject("roSGNode", "Label")
-        lbl.text = d.label
-        lbl.width = bw
-        lbl.height = 52
-        lbl.horizAlign = "center"
-        lbl.vertAlign = "center"
-        f = CreateObject("roSGNode", "Font")
-        f.uri = "pkg:/fonts/Inter-Medium.ttf"
-        f.size = 24
-        lbl.font = f
-        cell.appendChild(lbl)
+        ic = CreateObject("roSGNode", "Poster")
+        ic.uri = "pkg:/images/osd_ic_" + d.icon + ".png"
+        ic.width = 48
+        ic.height = 48
+        ic.translation = [12, 12]
+        cell.appendChild(ic)
 
         m.osdBtnRow.appendChild(cell)
-        m.buttons.push({ kind: d.kind, bg: bg, lbl: lbl, w: bw })
-        x += bw + 20
+        m.buttons.push({ kind: d.kind, bg: bg, icon: ic, label: d.label, x: x })
+        x += OSD_BTN_SIZE + OSD_BTN_GAP
     end for
+
+    m.osdBtnName = CreateObject("roSGNode", "Label")
+    f = CreateObject("roSGNode", "Font")
+    f.uri = "pkg:/fonts/Inter-Medium.ttf"
+    f.size = 22
+    m.osdBtnName.font = f
+    m.osdBtnName.color = "#FFFFFF"
+    m.osdBtnName.width = 240
+    m.osdBtnName.horizAlign = "center"
+    m.osdBtnRow.appendChild(m.osdBtnName)
+
     if m.btnIdx >= m.buttons.count() then m.btnIdx = 0
     restyleButtons()
 end sub
 
 sub restyleButtons()
-    ' Zone affordance: big knob while scrubbing, dimmed buttons; entering the
-    ' button row shrinks the knob and lights a capsule.
+    ' Zone affordance: while scrubbing the knob shows and the buttons dim;
+    ' in the button row the knob hides and the focused circle turns white.
+    m.osdScrubKnob.visible = (m.zone = "scrub")
     if m.zone = "scrub"
-        m.osdScrubKnob.width = 12
-        m.osdScrubKnob.height = 28
-        m.osdScrubKnob.opacity = 1.0
         m.osdBtnRow.opacity = 0.65
     else
-        m.osdScrubKnob.width = 8
-        m.osdScrubKnob.height = 22
-        m.osdScrubKnob.opacity = 0.6
         m.osdBtnRow.opacity = 1.0
     end if
+    named = false
     for i = 0 to m.buttons.count() - 1
         b = m.buttons[i]
         if m.zone = "buttons" and i = m.btnIdx
-            b.bg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
-            b.lbl.color = "#000000"
+            ' A touch larger than its neighbours, as tvOS lifts focus.
+            b.bg.width = OSD_BTN_SIZE + 8
+            b.bg.height = OSD_BTN_SIZE + 8
+            b.bg.translation = [-4, -4]
+            b.bg.blendColor = "#FFFFFFFF"
+            b.icon.blendColor = "#141414FF"
+            m.osdBtnName.text = b.label
+            m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - 120, OSD_BTN_SIZE + 10]
+            named = true
         else
-            b.bg.uri = "pkg:/images/btn_dark.9.png"
-            b.lbl.color = "#FFFFFF"
+            b.bg.width = OSD_BTN_SIZE
+            b.bg.height = OSD_BTN_SIZE
+            b.bg.translation = [0, 0]
+            b.bg.blendColor = "#FFFFFF2E"
+            b.icon.blendColor = "#FFFFFFE6"
         end if
     end for
+    if m.osdBtnName <> invalid then m.osdBtnName.visible = named
 end sub
 
-' Update the Play/Pause capsule + indicator without a full rebuild
+'' Update the Play/Pause button without a full rebuild (its glyph and the
+' name shown under it when focused; no centre glyph, as on Apple TV)
 sub updatePlayPauseUi()
-    m.osdPlayPause.visible = true
-    if m.isPaused
-        m.osdPlayPause.uri = "pkg:/images/osd_play.png"
-    else
-        m.osdPlayPause.uri = "pkg:/images/osd_pause.png"
-    end if
     for each b in m.buttons
         if b.kind = "playpause"
-            if m.isPaused then b.lbl.text = "Play" else b.lbl.text = "Pause"
+            if m.isPaused
+                b.label = "Play"
+                b.icon.uri = "pkg:/images/osd_ic_play.png"
+            else
+                b.label = "Pause"
+                b.icon.uri = "pkg:/images/osd_ic_pause.png"
+            end if
         end if
     end for
+    restyleButtons()
 end sub
 
 sub activateButton()
@@ -1586,15 +1606,17 @@ sub buildMenuRows()
         m.menuRowNodes.push({ bg: bg, lbl: lbl })
     end for
 
-    ' Size + position the panel just above the button row; clamp on screen.
-    ' "+N more" hint row space when scrollable.
+    ' Size + position the panel just above the button row, at its right end
+    ' where the buttons are (Apple TV opens a menu over its button); clamp on
+    ' screen. "+N more" hint row space when scrollable.
     h = visible * rowH + 100
-    y = 860 - h
+    y = 836 - h
     if y < 60 then y = 60
+    x = 1840 - 560
     m.osdMenuBg.height = h
-    m.osdMenuBg.translation = [80, y]
-    m.osdMenuTitle.translation = [116, y + 28]
-    m.osdMenuRows.translation = [104, y + 80]
+    m.osdMenuBg.translation = [x, y]
+    m.osdMenuTitle.translation = [x + 36, y + 28]
+    m.osdMenuRows.translation = [x + 24, y + 80]
     restyleMenu()
 end sub
 
@@ -1818,10 +1840,12 @@ sub drawScrubber(position as dynamic)
         if frac > 1 then frac = 1
         fillW = Int(1760 * frac)
     end if
-    m.osdScrubFill.width = fillW
+    ' The fill is a 9-patch capsule: under its 10px of round ends it would
+    ' draw wider than the time it stands for, so it starts once it fits.
+    m.osdScrubFill.visible = (fillW >= 10)
+    if fillW >= 10 then m.osdScrubFill.width = fillW
     knobW = m.osdScrubKnob.width
-    knobH = m.osdScrubKnob.height
-    m.osdScrubKnob.translation = [80 + fillW - Int(knobW / 2), 1003 - Int(knobH / 2)]
+    m.osdScrubKnob.translation = [80 + fillW - Int(knobW / 2), 989 - Int(knobW / 2)]
     m.osdElapsed.text = formatTime(position)
     remaining = dur - position
     if remaining < 0 then remaining = 0

@@ -130,21 +130,25 @@
             <!-- Bottom scrim + transport -->
             <Poster uri="pkg:/images/player_scrim_bottom.png" width="1920" height="340" translation="[0,740]" />
 
-            <!-- Button row (virtual highlight) -->
-            <Group id="osdBtnRow" translation="[80, 876]" />
+            <!-- Button row (virtual highlight): round icon buttons, right-aligned
+                 above the scrubber as on Apple TV; buildButtons lays them out. -->
+            <Group id="osdBtnRow" translation="[80, 852]" />
 
-            <!-- Scrubber -->
-            <Rectangle id="osdScrubTrack" width="1760" height="6" color="#FFFFFF40" translation="[80,1000]" />
-            <Rectangle id="osdScrubFill" width="0" height="6" translation="[80,1000]" />
-            <Group id="osdChapterTicks" translation="[80,997]" />
-            <Rectangle id="osdScrubKnob" width="8" height="22" translation="[76,992]" />
-            <Label id="osdElapsed" text="0:00" color="#FFFFFF" width="200" translation="[80,1022]">
-                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
+            <!-- Scrubber: a rounded white bar (Apple TV), 9-patch capsules
+                 tinted by blendColor; the knob shows only while scrubbing. -->
+            <Poster id="osdScrubTrack" uri="pkg:/images/scrub_capsule.9.png" width="1760" height="10"
+                    blendColor="#FFFFFF46" translation="[80,984]" />
+            <Poster id="osdScrubFill" uri="pkg:/images/scrub_capsule.9.png" width="10" height="10"
+                    blendColor="#FFFFFFEB" translation="[80,984]" visible="false" />
+            <Group id="osdChapterTicks" translation="[80,983]" />
+            <Poster id="osdScrubKnob" uri="pkg:/images/circle_mask.png" width="22" height="22"
+                    translation="[69,978]" visible="false" />
+            <Label id="osdElapsed" text="0:00" color="#FFFFFFCC" width="200" translation="[80,1008]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
             </Label>
-            <Label id="osdRemaining" text="0:00" color="#FFFFFF" width="200" horizAlign="right" translation="[1640,1022]">
-                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
+            <Label id="osdRemaining" text="0:00" color="#FFFFFFCC" width="200" horizAlign="right" translation="[1640,1008]">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
             </Label>
-            <Poster id="osdPlayPause" width="44" height="44" translation="[938,930]" uri="pkg:/images/osd_pause.png" visible="false" />
         </Group>
 
         <!-- Skip Intro/Credits pill ("countdown fill", Apple/Android parity) —
