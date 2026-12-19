@@ -125,6 +125,12 @@ sub testDecisionQuery(t as object)
     eq(t, "partIndex", q.partIndex, "0")
     eq(t, "offset", q.offset, "0")
     eq(t, "profile extra", q["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra(invalid))
+    ' Plex folds 5.1 into stereo with rematrix_maxval=0dB at the default
+    ' boost (100), scaling the whole mix down about 8 dB so it can't clip:
+    ' dialogue came out far quieter than the theme song before it. 200 lets
+    ' the downmix keep its level (maxval 10 dB); a copied track is untouched.
+    eq(t, "audio boost", q.audioBoost, "200")
+    eq(t, "audio boost spelled for Plex", PlexPlayback_queryString(q).Instr("audioBoost=200") >= 0, true)
     o = opts()
     o.audioCaps = { ac3: true, eac3: false }
     eq(t, "profile extra follows the device", PlexPlayback_decisionQuery(o)["X-Plex-Client-Profile-Extra"], PlexPlayback_profileExtra({ ac3: true, eac3: false }))

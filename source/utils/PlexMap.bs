@@ -392,6 +392,7 @@ namespace PlexMap
             "directplay": "directPlay"
             "directstream": "directStream"
             "maxvideobitrate": "maxVideoBitrate"
+            "audioboost": "audioBoost"
             "videoresolution": "videoResolution"
             "subtitlestreamid": "subtitleStreamID"
             "audiostreamid": "audioStreamID"
