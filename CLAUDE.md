@@ -153,6 +153,10 @@ asked and with what login, and Apple's cards -- one per title across servers
 Movies then TV Shows then other, the active server's copy first, "N servers",
 and what OK does (`openAction`: never a switch on one press -- another
 Jellyfin server's copy opens pinned, another Plex server's asks first).
+`source/utils/PlexSearch.bs` is what a Plex server's search contributes:
+`/hubs/search` also answers with titles related by a person, genre or fuzzy
+spelling, so only movie and show hub items whose title (or original/sort
+title) contains the query, folded like `Filmography.nameKey`, are kept.
 `source/utils/ServerPlugins.bs` is Settings > Server Plugins (Apple's
 ServerPluginCatalog vectors: Jellyfin's PluginStatus by name or index, GUID
 then name matching, the four-part version trimmed, the skip-segment roll-up,

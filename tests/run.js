@@ -51,6 +51,7 @@ const suites = {
     'WatchlistTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/Watchlist.brs'],
     'SettingsSyncTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/SettingsSync.brs'],
     'WrappedTests.brs': ['out/source/utils/Wrapped.brs'],
+    'PlexSearchTests.brs': ['out/source/utils/Quality.brs', 'out/source/utils/Filmography.brs', 'out/source/utils/PlexSearch.brs'],
     'TrackMemoryTests.brs': ['out/source/utils/LanguagePrefs.brs', 'out/source/utils/TrackMemory.brs'],
     'SearchServersTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Quality.brs', 'out/source/utils/Filmography.brs', 'out/source/utils/SearchServers.brs'],
     'PlainHttpTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/Confirm.brs', 'out/source/utils/PlainHttp.brs'],
