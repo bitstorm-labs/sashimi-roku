@@ -43,9 +43,7 @@ sub init()
     ' OSD nodes
     m.osd = m.top.findNode("osd")
     m.osdTitle = m.top.findNode("osdTitle")
-    m.osdSubtitle = m.top.findNode("osdSubtitle")
     m.osdClock = m.top.findNode("osdClock")
-    m.osdFinishes = m.top.findNode("osdFinishes")
     m.osdChips = m.top.findNode("osdChips")
     m.skipPill = m.top.findNode("skipPill")
     m.skipPillLabel = m.top.findNode("skipPillLabel")
@@ -168,7 +166,12 @@ sub init()
     m.stoppedReported = false
     m.lastPosition = 0
     m.isPaused = false
-    m.subtitleBase = ""
+    ' The top info lines (StreamLine; Apple's PlayerInfoBar): the meta line's
+    ' date, source resolution, "Finishes at" and delivery chip.
+    m.infoDate = ""
+    m.infoRes = ""
+    m.infoFinishes = ""
+    m.infoChip = invalid
     m.videoAspect = 0.0       ' display aspect of the current stream; 0 = unknown
     m.siblingsRetried = false ' one retry per next-episode lookup (reset in onPlaybackEnded)
     m.nextUpPending = false   ' that lookup is in flight
@@ -826,22 +829,24 @@ sub onStreamReady(r as object)
         end if
     end if
 
-    ' Stream line: resolution + codec, delivery (with its status dot), the
-    ' delivered bitrate and the quality in force, as one muted line
-    ' (StreamLine; Apple TV / Android parity).
-    lineRes = ""
-    lineCodec = ""
-    if r.videoResolution <> invalid and r.videoResolution <> ""
-        lineRes = r.videoResolution
-        if r.videoCodec <> invalid then lineCodec = r.videoCodec
-    end if
-    ' Delivered bitrate (e.g. "4 Mbps", "720 kbps"): what is actually sent
+    ' The info line's source resolution and delivery chip (Apple's
+    ' StreamInfo): Original/Converted with its dot, the source bitrate for
+    ' direct play or a remux, a re-encode's target and why.
     m.deliveredBps = 0
-    lineBitrate = ""
-    if r.bitrate <> invalid and r.bitrate > 0
-        m.deliveredBps = r.bitrate
-        lineBitrate = StreamQuality.bitrateLabel(r.bitrate)
-    end if
+    if r.bitrate <> invalid and r.bitrate > 0 then m.deliveredBps = r.bitrate
+    m.infoRes = ""
+    if r.videoResolution <> invalid then m.infoRes = r.videoResolution
+    how = StreamLine.method(m.playMethod, r.videoCopied = invalid or r.videoCopied = true)
+    deliveredLabel = ""
+    if m.deliveredBps > 0 then deliveredLabel = StreamQuality.bitrateLabel(m.deliveredBps)
+    sourceLabel = ""
+    if r.sourceBitrate <> invalid and r.sourceBitrate > 0 then sourceLabel = StreamQuality.bitrateLabel(r.sourceBitrate)
+    m.infoChip = {
+        method: how
+        detail: StreamLine.detail(how, r.targetResolution, r.targetCodec, deliveredLabel, sourceLabel)
+        reason: ""
+    }
+    if how = "transcode" then m.infoChip.reason = StreamLine.reasonWord(r.transcodeReason)
     m.activeCapBps = 0
     if r.capBps <> invalid then m.activeCapBps = r.capBps
     ' A step-up that came back no higher is a failed one: the next try waits
@@ -855,8 +860,7 @@ sub onStreamReady(r as object)
     m.isWired = (r.isWired <> invalid and r.isWired = true)
     m.videoCopied = (r.videoCopied = invalid or r.videoCopied = true)
     m.segWindow = { bytes: 0, ms: 0 }
-    ' The quality in force, so a step-down or a pick is visible, not inferred.
-    buildStreamLine(StreamLine.parts(lineRes, lineCodec, m.playMethod, lineBitrate, qualityInForceLabel()))
+    refreshInfoLine()
 
     content = CreateObject("roSGNode", "ContentNode")
     content.url = r.url
@@ -2087,11 +2091,7 @@ sub populateInfoBar()
     m.osdChannelCircle.visible = false
     m.osdChannelName.visible = false
 
-    title = name
-    if itype = "Episode" and not isYT and item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid
-        title = "S" + str(item.ParentIndexNumber).Trim() + ":E" + str(item.IndexNumber).Trim() + " " + Chr(8226) + " " + name
-    end if
-    m.osdTitle.text = title
+    m.osdTitle.text = StreamLine.title(itype, name, item.ParentIndexNumber, item.IndexNumber, isYT)
 
     hasHeaderArt = false
     if itype = "Episode" and item.SeriesId <> invalid
@@ -2114,62 +2114,56 @@ sub populateInfoBar()
         hasHeaderArt = true
     end if
 
+    ' Apple's bar: art, the title line, then one meta line; the band ends
+    ' 24px under the meta line (34 tall).
     if hasHeaderArt
-        m.osdTitle.translation = [80, 118]
-        m.osdSubtitle.translation = [80, 172]
-        m.osdChips.translation = [80, 214]
-        bandH = 272
+        m.osdTitle.translation = [80, 116]
+        m.osdChips.translation = [80, 168]
+        bandH = 226
     else
         m.osdTitle.translation = [80, 44]
-        m.osdSubtitle.translation = [80, 104]
-        m.osdChips.translation = [80, 146]
-        bandH = 204
+        m.osdChips.translation = [80, 96]
+        bandH = 154
     end if
-    ' The band ends 24px under the stream line (34 tall), as Apple pads its bar.
     m.top.findNode("osdTopBand").height = bandH
 
-    subParts = []
-    if itype = "Episode"
-        if not isYT and item.SeriesName <> invalid then subParts.push(item.SeriesName)
-        if item.PremiereDate <> invalid and Len(item.PremiereDate) >= 10 then subParts.push(YT.formatDate(item.PremiereDate))
-    else
-        if item.ProductionYear <> invalid then subParts.push(str(item.ProductionYear).Trim())
-    end if
-    m.subtitleBase = joinParts(subParts)
-    m.osdSubtitle.text = m.subtitleBase
+    m.infoDate = StreamLine.releaseDate(item.PremiereDate, item.ProductionYear)
+    refreshInfoLine()
 end sub
 
-' The stream line under the meta line: muted text, the delivery word led by
-' its status dot (StreamLine.parts). Laid out by each label's measured width.
-sub buildStreamLine(parts as object)
+' The meta line under the title (Apple's PlayerInfoBar): date, source
+' resolution, "Finishes at" and the delivery chip led by its status dot, in
+' 60% white with dimmer separators. Laid out by each label's measured width;
+' rebuilt when the stream or the clock changes.
+sub refreshInfoLine()
+    parts = StreamLine.metaParts(m.infoDate, m.infoRes, m.infoFinishes, m.infoChip)
     while m.osdChips.getChildCount() > 0
         m.osdChips.removeChildIndex(0)
     end while
     f = CreateObject("roSGNode", "Font")
     f.uri = "pkg:/fonts/Inter-Medium.ttf"
-    f.size = 26
+    f.size = 24
     x = 0
     for each p in parts
         if p.dot <> ""
             dot = CreateObject("roSGNode", "Poster")
             dot.uri = "pkg:/images/circle_mask.png"
-            dot.width = 12
-            dot.height = 12
+            dot.width = 10
+            dot.height = 10
             dot.blendColor = p.dot
-            dot.translation = [x, 11]
+            dot.translation = [x, 12]
             m.osdChips.appendChild(dot)
-            x += 22
+            x += 18
         end if
         lbl = CreateObject("roSGNode", "Label")
         lbl.font = f
         lbl.text = p.text
         lbl.height = 34
         lbl.vertAlign = "center"
-        ' Separators dimmer than the values, as on Apple TV.
-        if p.text = "·" then lbl.color = "#FFFFFF6E" else lbl.color = "#FFFFFFAA"
+        if p.text = "·" then lbl.color = "#FFFFFF66" else lbl.color = "#FFFFFF99"
         lbl.translation = [x, 0]
         m.osdChips.appendChild(lbl)
-        x += lbl.boundingRect().width + 14
+        x += lbl.boundingRect().width + 8
     end for
 end sub
 
@@ -2177,9 +2171,7 @@ sub updateClock()
     dt = CreateObject("roDateTime")
     dt.ToLocalTime()
     m.osdClock.text = formatClock(dt.GetHours(), dt.GetMinutes())
-    m.osdSubtitle.text = m.subtitleBase
-    ' "Finishes at" lives under the clock (right side) so the left meta line
-    ' stays short and scannable
+    ' "Finishes at" sits in the meta line, as on Apple TV.
     finishes = ""
     if m.durationSecs > 0
         remaining = m.durationSecs - m.video.position
@@ -2190,21 +2182,15 @@ sub updateClock()
             finishes = "Finishes at " + formatClock(fh, fm)
         end if
     end if
-    m.osdFinishes.text = finishes
+    if finishes <> m.infoFinishes
+        m.infoFinishes = finishes
+        refreshInfoLine()
+    end if
 end sub
 
 sub onClockTimer()
     updateClock()
 end sub
-
-function joinParts(parts as object) as string
-    out = ""
-    for i = 0 to parts.count() - 1
-        if i > 0 then out = out + "  " + Chr(8226) + "  "
-        out = out + parts[i]
-    end for
-    return out
-end function
 
 function formatTime(totalSecs as dynamic) as string
     s = Int(totalSecs)

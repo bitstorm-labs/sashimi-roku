@@ -115,18 +115,11 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="30" />
             </Label>
             <Label id="osdTitle" text="" color="#FFFFFF" width="1500" maxLines="1" translation="[80,44]">
-                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="42" />
-            </Label>
-            <Label id="osdSubtitle" text="" color="#FFFFFF99" width="1500" maxLines="1" translation="[80,104]">
-                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
+                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="36" />
             </Label>
             <Label id="osdClock" text="" color="#FFFFFF" width="240" horizAlign="right"
                    translation="[1600,44]">
-                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="34" />
-            </Label>
-            <Label id="osdFinishes" text="" color="#FFFFFF80" width="400" horizAlign="right"
-                   translation="[1440,96]">
-                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
+                <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="42" />
             </Label>
             <Group id="osdChips" translation="[80,146]" />
 

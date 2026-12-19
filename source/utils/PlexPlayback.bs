@@ -108,6 +108,9 @@ namespace PlexPlayback
             defaultAudioIndex: defaultAudio(md, o, streams)
             videoResolution: ""
             videoCodec: ""
+            targetResolution: ""
+            targetCodec: ""
+            transcodeReason: ""
             videoAspect: aspectOf(md, o, streams)
             bitrate: srcBitrate
             capBps: 0
@@ -135,6 +138,9 @@ namespace PlexPlayback
             out.videoCopied = copied
             if copied then out.playMethod = "DirectStream"
             if PlexMap.isNum(media.bitrate) and media.bitrate > 0 then out.bitrate = Int(media.bitrate) * 1000
+            ' A re-encode's target for the info line's chip, off the decision.
+            out.targetResolution = resolutionLabel(intOf(media.width), intOf(media.height))
+            out.targetCodec = UCase(PlexMap.txt(media.videoCodec))
         end if
 
         for each s in streams
