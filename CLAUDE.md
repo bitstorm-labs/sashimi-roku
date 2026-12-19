@@ -139,6 +139,13 @@ migration; `settingsSyncSeeded` lets a key added later seed once) and
 `source/utils/PlayerSession.bs` decides which API answers a player that has
 already closed still acts on (only the watch-state writes; never anything
 that would start the Video node again off-screen).
+`source/utils/TrackMemory.bs` is Apple's PlaybackTrackMemory: the player's
+subtitle/audio picks by content, kept per item and per series (Plex keys
+scoped by server), 12 h lifetime, 20 entries, matched into another episode's
+tracks the way Apple matches, Off kept as a pick. `source/utils/SearchServers.bs`
+is Search across every added server: which servers are asked and with what
+login, the per-server groups (active first, a silent server has none), the
+heading line and the cards' server pills.
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `SASHIMI_TEST_SUITE=<file> SASHIMI_TEST_MODULE=<brs>` runs one suite against a
@@ -312,6 +319,15 @@ older firmware. `Open()` with no wait returns false even when it will
 succeed; the Opened/Closed/Error events decide. bsc 0.73.7 doesn't know the
 component, hence the `bs:disable-next-line: 1129`. The dev Roku is on
 15.x, so it can only exercise the dispatch path, not the socket.
+
+**No playback speed.** Roku's Video node reference documents no rate field.
+The `playbackSpeed` field apps use is undocumented: it is ignored on some
+devices (e.g. a 3600X on 15.3.4), stops at 2x on others, drifts or desyncs on
+surround passthrough, and Roku turned it off once in 2024 before restoring it
+with no support promise. Its support depends on the device and stream, not on
+the OS version, so an OS gate can't make a Speed menu honest. Not built; if it
+ever is, it has to measure the rate on the device before offering it (see
+jellyrock issue 1316 and jellyfin-roku PR 690).
 
 ## Certification
 
