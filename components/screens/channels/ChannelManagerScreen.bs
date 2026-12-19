@@ -1060,6 +1060,9 @@ sub onWorkWatchdog()
     m.reqQueue = []
     m.reqActive = false
     m.apiTask.control = "STOP"
+    ' Cleared, or the new thread would send the stalled change again (a
+    ' second add, remove or reorder) after the screen has given up on it.
+    m.apiTask.request = invalid
     m.apiTask.control = "RUN"
     m.working = false
     m.workingLabel.visible = false

@@ -29,10 +29,10 @@ sub taskLoop()
     port = CreateObject("roMessagePort")
     m.top.observeFieldScoped("request", port)
 
-    ' Process initial request if already set
-    if m.top.request <> invalid
-        answerRequest(m.top.request)
-    end if
+    ' A request written before the thread observed the field; never one a
+    ' watchdog restart cleared (TaskGuard.startRequest).
+    initial = TaskGuard.startRequest(m.top.request)
+    if initial <> invalid then answerRequest(initial)
 
     ' Wait for new requests: each event carries its own request (TaskGuard.requestOf).
     while true

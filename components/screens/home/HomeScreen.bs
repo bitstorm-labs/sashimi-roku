@@ -317,6 +317,8 @@ sub unstickLoad()
         q.items = []
         q.busy = false
         q.task.control = "STOP"
+        ' Cleared, or the new thread would run the stalled request again.
+        q.task.request = invalid
         q.task.control = "RUN"
     end for
     m.chainBusy = false
