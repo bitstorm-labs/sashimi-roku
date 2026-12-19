@@ -1,0 +1,235 @@
+import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/Filmography.bs"
+
+' Search across every added server (Jellyfin and Plex). Which servers a
+' search asks, the request each one gets, and the cards the screen draws,
+' Apple's way (ServerMediaResultGrouping + SearchResultGrouping): the same
+' title on several servers is one card with an "N servers" badge; "same
+' title" is type | year | folded name (Filmography.titleKey, Apple's
+' titleKey); cards keep the order titles first appear in the servers'
+' results taken in saved-server order, Movies first, then TV Shows, then
+' anything else. A card's sources put the active server first, then the
+' rest by name; the first source is the one it opens on. Apple asks only
+' Jellyfin servers; this asks Plex servers too. A server that does not
+' answer or fails just contributes nothing. Pure over saved-server entries
+' (Servers.getAll()) so tests/SearchServersTests.brs can run it off-device.
+namespace SearchServers
+
+    ' Another server gets this long to answer before its results are left out.
+    ' The active server keeps the task's usual budget, as before.
+    function otherServerTimeoutMs() as integer
+        return 8000
+    end function
+
+    ' [{ id, kind, label, active, server }] in search order. The active
+    ' server is always asked, through the active session (server invalid),
+    ' exactly as a single-server search was. Another saved server is asked
+    ' only while it has a usable login: an expired one (token dropped) or a
+    ' Plex server with no known address is skipped, not counted as failed.
+    function targets(list as dynamic, activeId as string) as object
+        active = invalid
+        if type(list) = "roArray"
+            for each s in list
+                if type(s) = "roAssociativeArray" and s.id = activeId then active = s
+            end for
+        end if
+        ' pos: the saved order, which decides card order (the active server
+        ' keeps its own place there; -1 when it is not in the list).
+        out = [{ id: activeId, kind: ServerKind.kindOf(active), label: label(active), active: true, server: invalid, pos: -1 }]
+        if type(list) <> "roArray" then return out
+        for i = 0 to list.Count() - 1
+            s = list[i]
+            if type(s) = "roAssociativeArray" and ServerKind.text(s.id) <> ""
+                if s.id = activeId
+                    out[0].pos = i
+                else
+                    srv = requestServer(s)
+                    if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), name: ServerKind.text(s.name), active: false, server: srv, pos: i })
+                end if
+            end if
+        end for
+        return out
+    end function
+
+    ' The per-request server a JellyfinApi request carries (Http.baseUrl /
+    ' PlexHttp read it): a Plex server's chosen connection and its own access
+    ' token, a Jellyfin server's address, token and user. invalid when the
+    ' entry can't be asked.
+    function requestServer(s as dynamic) as dynamic
+        if type(s) <> "roAssociativeArray" then return invalid
+        ' Servers.expire drops `token` for either kind.
+        if ServerKind.text(s.token) = "" then return invalid
+        if ServerKind.kindOf(s) = "plex"
+            if ServerKind.text(s.uri) = "" or ServerKind.text(s.accessToken) = "" then return invalid
+            return { url: s.uri, token: s.accessToken, userId: ServerKind.text(s.userId), kind: "plex" }
+        end if
+        if ServerKind.text(s.url) = "" or ServerKind.text(s.userId) = "" then return invalid
+        return { url: s.url, token: s.token, userId: s.userId, kind: "jellyfin" }
+    end function
+
+    ' The search request for one target.
+    function request(target as object, query as string) as object
+        req = { action: "search", query: query, serverId: target.id }
+        if target.server <> invalid
+            req.server = target.server
+            req.timeoutMs = otherServerTimeoutMs()
+        end if
+        return req
+    end function
+
+    ' A short name for a server: a Plex server's own name, a Jellyfin one's
+    ' address without its scheme or trailing slash.
+    function label(entry as dynamic) as string
+        name = ServerKind.displayName(entry)
+        lower = LCase(name)
+        if Left(lower, 8) = "https://"
+            name = Mid(name, 9)
+        else if Left(lower, 7) = "http://"
+            name = Mid(name, 8)
+        end if
+        if Right(name, 1) = "/" then name = Left(name, Len(name) - 1)
+        if name = "" then return "Server"
+        return name
+    end function
+
+    ' answers: { <serverId>: { success, items } } for the query on screen.
+    ' Returns the cards: [{ key, type, sources: [{ serverId, active, label,
+    ' item }] }], in Apple's order (see the top of this file). One source per
+    ' server: two library copies on one server keep the better one
+    ' (Filmography.isBetter, Apple's isBetter).
+    function cards(targetList as object, answers as object) as object
+        ordered = []
+        for each tg in targetList
+            ordered.Push(tg)
+        end for
+        ordered.SortBy("pos")
+        keyOrder = []
+        byKey = {}
+        byKey.SetModeCaseSensitive()
+        for each tg in ordered
+            a = answers[tg.id]
+            if type(a) = "roAssociativeArray" and a.success = true and type(a.items) = "roArray"
+                for each item in a.items
+                    if type(item) = "roAssociativeArray" and item.Name <> invalid
+                        k = Filmography.titleKey(item)
+                        c = byKey[k]
+                        if c = invalid
+                            c = { key: k, type: ServerKind.text(item.Type), best: {}, servers: [] }
+                            byKey[k] = c
+                            keyOrder.Push(k)
+                        end if
+                        current = c.best[tg.id]
+                        if current = invalid
+                            c.servers.Push(tg)
+                            c.best[tg.id] = item
+                        else if Filmography.isBetter(item, current)
+                            c.best[tg.id] = item
+                        end if
+                    end if
+                end for
+            end if
+        end for
+
+        movies = []
+        shows = []
+        others = []
+        for each k in keyOrder
+            c = byKey[k]
+            card = { key: k, type: c.type, sources: sources(c) }
+            if c.type = "Movie"
+                movies.Push(card)
+            else if c.type = "Series"
+                shows.Push(card)
+            else
+                others.Push(card)
+            end if
+        end for
+        out = []
+        out.Append(movies)
+        out.Append(shows)
+        out.Append(others)
+        return out
+    end function
+
+    ' The active server first, then by server name, case ignored (Apple's
+    ' source order). Insertion sort: a card has a handful of sources.
+    function sources(c as object) as object
+        list = []
+        for each tg in c.servers
+            src = { serverId: tg.id, active: tg.active, label: tg.label, item: c.best[tg.id] }
+            i = list.Count()
+            list.Push(src)
+            while i > 0 and sourceBefore(src, list[i - 1])
+                list[i] = list[i - 1]
+                list[i - 1] = src
+                i = i - 1
+            end while
+        end for
+        return list
+    end function
+
+    function sourceBefore(a as object, b as object) as boolean
+        if a.active <> b.active then return a.active
+        return LCase(a.label) < LCase(b.label)
+    end function
+
+    function answeredCount(targetList as object, answers as object) as integer
+        n = 0
+        for each tg in targetList
+            if answers.DoesExist(tg.id) then n = n + 1
+        end for
+        return n
+    end function
+
+    ' Every server answered and none of them could search: the screen's
+    ' "Couldn't search right now", never "No results".
+    function allFailed(targetList as object, answers as object) as boolean
+        for each tg in targetList
+            a = answers[tg.id]
+            if type(a) <> "roAssociativeArray" or a.success = true then return false
+        end for
+        return true
+    end function
+
+    ' What OK on a card does with its first source. Nothing switches servers
+    ' on its own:
+    '  - "open": the active server's copy opens as any title does.
+    '  - "pinned": a Jellyfin server's copy opens on a detail screen pinned to
+    '    that server (_server, as the person filmography does); its explicit
+    '    "Switch to <server>" button is the only way to play it.
+    '  - "confirm": a pinned detail screen only browses Jellyfin, so a copy on
+    '    another Plex server asks "Switch to <server>?" first (the detail
+    '    screen's own wording) and only then switches.
+    function openAction(src as object, target as dynamic) as object
+        if src.active = true then return { how: "open" }
+        ' A source whose server is gone from the targets: its id means nothing
+        ' on the active server, so OK does nothing rather than open the wrong
+        ' title.
+        if target = invalid or target.server = invalid then return { how: "none" }
+        if target.server.kind = "plex" then return { how: "confirm", serverId: target.id, label: target.label }
+        name = ServerKind.text(target.name)
+        if name = "" then name = target.server.url
+        return { how: "pinned", server: { id: target.id, name: name, url: target.server.url, token: target.server.token, userId: target.server.userId } }
+    end function
+
+    ' Every library item found, every server's copy, for Seerr's "Not in
+    ' your library" merge.
+    function allItems(cardList as object) as object
+        out = []
+        for each c in cardList
+            for each src in c.sources
+                out.Push(src.item)
+            end for
+        end for
+        return out
+    end function
+
+    ' Apple's availability badge: "N servers" on a title more than one
+    ' server has, nothing otherwise.
+    function cardPills(card as object) as object
+        n = card.sources.Count()
+        if n < 2 then return []
+        return [n.ToStr() + " servers"]
+    end function
+
+end namespace

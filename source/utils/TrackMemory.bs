@@ -1,0 +1,205 @@
+import "pkg:/source/utils/LanguagePrefs.bs"
+
+' The subtitle and audio picks a viewer made for an item, kept after the
+' player closes so the item, or another episode of its series, opens with
+' them again -- across launches too. Apple's PlaybackTrackMemory, same rules:
+'
+'  - An entry is stored under the item and, for an episode, its series, so
+'    the next episode (a different item) finds it through the series.
+'  - Picks are described by content (language + title), never by stream
+'    index: indexes are per file.
+'  - An entry lives 12 hours (long enough to cover leaving the app for an
+'    evening; short enough that a later Settings change decides tomorrow) and
+'    at most 20 are kept, the oldest going first.
+'  - Recall takes the newer of the item's and the series' entries. One with no
+'    pick at all is no answer: the Settings preference decides.
+'
+' One Roku addition: "Off" is a pick (off: true). Apple makes Off stick by
+' turning its Settings toggle off; here the player already records Off
+' separately from "never picked" (so Subtitles-On-By-Default can't undo it),
+' and the memory keeps that distinction.
+'
+' Entries: { s: { language, title, forced } (subtitle, absent = none),
+' off: boolean, a: { language, title } (audio, absent = none), t: epoch
+' seconds }. The store is one JSON object in registry section "trackMemory".
+' Everything except load/save is pure, for tests/TrackMemoryTests.brs.
+namespace TrackMemory
+
+    function lifetimeSecs() as integer
+        return 12 * 60 * 60
+    end function
+
+    function capacity() as integer
+        return 20
+    end function
+
+    ' An item's key. Jellyfin ids are unique across servers and stay bare;
+    ' Plex ratingKeys are small integers that repeat across servers, so they
+    ' are scoped by the saved server's id (Apple's scheme).
+    function key(itemId as dynamic, serverId as dynamic, kind as dynamic) as string
+        id = text(itemId)
+        if id = "" then return ""
+        if text(kind) = "plex" then return "plex:" + text(serverId) + ":" + id
+        return id
+    end function
+
+    ' A series' key, scoped the same way. Jellyfin ids never contain ":", so
+    ' series share the store with items.
+    function seriesKey(seriesId as dynamic, serverId as dynamic, kind as dynamic) as string
+        id = text(seriesId)
+        if id = "" then return ""
+        if text(kind) = "plex" then return "plex:" + text(serverId) + ":series:" + id
+        return "series:" + id
+    end function
+
+    ' A track ({ index, title, language, isForced }) as a pick.
+    function pickOf(track as dynamic) as dynamic
+        if type(track) <> "roAssociativeArray" then return invalid
+        return { language: text(track.language), title: text(track.title), forced: track.isForced = true }
+    end function
+
+    ' sub / aud: picks or invalid; subOff: the viewer turned subtitles off.
+    function entry(subPick as dynamic, subOff as boolean, audPick as dynamic, now as integer) as object
+        e = { off: subOff, t: now }
+        if subPick <> invalid then e.s = subPick
+        if audPick <> invalid then e.a = audPick
+        return e
+    end function
+
+    function hasPick(e as dynamic) as boolean
+        if type(e) <> "roAssociativeArray" then return false
+        return e.s <> invalid or e.a <> invalid or e.off = true
+    end function
+
+    ' The store with e recorded under the item and (when given) its series,
+    ' then trimmed: expired entries dropped, the newest capacity() kept.
+    function remember(store as dynamic, iKey as string, sKey as string, e as object) as object
+        out = {}
+        if type(store) = "roAssociativeArray" then out.Append(store)
+        ' A copy per key: FormatJSON refuses an AA referenced twice ("Nested
+        ' object reference") and would write nothing at all.
+        if iKey <> "" then out[iKey] = ParseJSON(FormatJSON(e))
+        if sKey <> "" then out[sKey] = ParseJSON(FormatJSON(e))
+        return trim(out, e.t)
+    end function
+
+    function trim(store as object, now as integer) as object
+        live = []
+        for each k in store
+            e = store[k]
+            if type(e) = "roAssociativeArray" and isLive(e, now) then live.Push({ k: k, t: e.t })
+        end for
+        live.SortBy("t", "r")
+        out = {}
+        for i = 0 to live.Count() - 1
+            if i >= capacity() then exit for
+            out[live[i].k] = store[live[i].k]
+        end for
+        return out
+    end function
+
+    function isLive(e as object, now as integer) as boolean
+        if e.t = invalid then return false
+        age = now - e.t
+        return age >= 0 and age < lifetimeSecs()
+    end function
+
+    ' The newer live entry of the item's and the series', or invalid when
+    ' there is none or it holds no pick.
+    function recall(store as dynamic, iKey as string, sKey as string, now as integer) as dynamic
+        if type(store) <> "roAssociativeArray" then return invalid
+        best = invalid
+        for each k in [iKey, sKey]
+            if k <> ""
+                e = store[k]
+                if type(e) = "roAssociativeArray" and isLive(e, now)
+                    if best = invalid or e.t > best.t then best = e
+                end if
+            end if
+        end for
+        if not hasPick(best) then return invalid
+        return best
+    end function
+
+    ' The subtitle stream index that matches a pick, or -1. Apple's
+    ' matchingSubtitleStream: among tracks in the pick's language, the same
+    ' title first, then any. Roku tracks carry no external flag, so Apple's
+    ' middle tier becomes "a full track before a forced one" (forced first
+    ' when the pick itself was forced), the rule LanguagePrefs applies.
+    ' Roku addition: a pick with no language tag still matches its exact
+    ' title, as the player's in-session memory always did.
+    function subtitleIndex(tracks as dynamic, pick as dynamic) as integer
+        if pick = invalid or tracks = invalid then return -1
+        lang = text(pick.language)
+        title = text(pick.title)
+        if LanguagePrefs.normalize(lang) = ""
+            for each t in tracks
+                if title <> "" and text(t.title) = title then return t.index
+            end for
+            return -1
+        end if
+        candidates = []
+        for each t in tracks
+            if LanguagePrefs.matches(t.language, lang) then candidates.Push(t)
+        end for
+        for each t in candidates
+            if title <> "" and text(t.title) = title then return t.index
+        end for
+        wantForced = (pick.forced = true)
+        for each t in candidates
+            if (t.isForced = true) = wantForced then return t.index
+        end for
+        if candidates.Count() > 0 then return candidates[0].index
+        return -1
+    end function
+
+    ' The audio stream index to start with: the pick (exact title, then its
+    ' language with the default-flagged track first, Apple's
+    ' audioStreamIndex), else the Settings language (LanguagePrefs), else -1
+    ' for the file's default.
+    function audioIndex(tracks as dynamic, pick as dynamic, preferred as string) as integer
+        if tracks = invalid then return -1
+        if pick <> invalid
+            title = text(pick.title)
+            for each t in tracks
+                if title <> "" and text(t.title) = title then return t.index
+            end for
+            first = -1
+            for each t in tracks
+                if LanguagePrefs.matches(t.language, pick.language)
+                    if t.isDefault = true then return t.index
+                    if first = -1 then first = t.index
+                end if
+            end for
+            if first >= 0 then return first
+        end if
+        return LanguagePrefs.preferredAudioIndex(tracks, preferred)
+    end function
+
+    function text(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v
+        return ""
+    end function
+
+    ' ---- registry (device only) ----
+
+    function load() as object
+        sec = CreateObject("roRegistrySection", "trackMemory")
+        raw = sec.Read("entries")
+        if raw = "" then return {}
+        parsed = ParseJSON(raw)
+        if type(parsed) <> "roAssociativeArray" then return {}
+        return parsed
+    end function
+
+    sub save(store as object)
+        sec = CreateObject("roRegistrySection", "trackMemory")
+        if store.Count() = 0
+            sec.Delete("entries")
+        else
+            sec.Write("entries", FormatJSON(store))
+        end if
+        sec.Flush()
+    end sub
+
+end namespace
