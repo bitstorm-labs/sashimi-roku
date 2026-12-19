@@ -6,6 +6,8 @@
 ' after the viewer left and the server saw a play session start that nothing
 ' would ever stop (Roku side of sashimi-apple#886). Pure, so
 ' tests/PlayerSessionTests.brs can run it off-device; PlayerScreen applies it.
+' The player's other pure decisions live here too: its request queue's
+' order, when a stream answer is superseded, and which trickplay sheets fit.
 namespace PlayerSession
 
     ' Whether an API answer is still acted on after the player has closed.
@@ -40,6 +42,102 @@ namespace PlayerSession
         if awaitSecs <= 0 then return -1
         if isNumber(videoPos) and videoPos > 0 then return -1
         return awaitSecs
+    end function
+
+    ' ---- request queue ----
+
+    ' The player's serialized request queue with req added. A progress report
+    ' replaces any still waiting: only the newest position means anything,
+    ' and on a stalled link (Http waits up to 30 s a request) the 5 s reports
+    ' used to pile up ahead of the step-down's stream request, so the lower
+    ' rate came late exactly when it was needed. A stream request and the
+    ' encode stop that goes before it go ahead of everything else queued,
+    ' in the order they were made (a stop is always queued before its
+    ' restart's stream request).
+    function enqueued(queue as dynamic, req as object) as object
+        out = []
+        isProgress = req.action = "reportProgress"
+        if type(queue) = "roArray"
+            for each q in queue
+                if not (isProgress and q <> invalid and q.action = "reportProgress") then out.push(q)
+            end for
+        end if
+        if not jumpsQueue(req.action)
+            out.push(req)
+            return out
+        end if
+        at = 0
+        while at < out.Count() and out[at] <> invalid and jumpsQueue(out[at].action)
+            at = at + 1
+        end while
+        jumped = []
+        for i = 0 to out.Count() - 1
+            if i = at then jumped.push(req)
+            jumped.push(out[i])
+        end for
+        if at = out.Count() then jumped.push(req)
+        return jumped
+    end function
+
+    function jumpsQueue(action as dynamic) as boolean
+        if type(action) <> "String" and type(action) <> "roString" then return false
+        return action = "getPlaybackStream" or action = "stopEncoding"
+    end function
+
+    ' ---- stream answers ----
+
+    ' Whether a stream answer is superseded: another stream request was made
+    ' after it and is still unanswered (`stillPending`, counted after this
+    ' answer). Playing it would start a transcode the newer answer replaces
+    ' a moment later, and since the restart's stop went out before this
+    ' session existed, nothing ever stopped it (an orphan encode until the
+    ' server's idle timer).
+    function streamSuperseded(stillPending as integer) as boolean
+        return stillPending > 0
+    end function
+
+    ' Whether a stream is a server session to end when it is replaced: any
+    ' HLS (a Plex remux is "DirectStream" over HLS; on Jellyfin HLS is always
+    ' "Transcode").
+    function isEncode(playMethod as dynamic, streamFormat as dynamic) as boolean
+        return (playMethod <> invalid and playMethod = "Transcode") or (streamFormat <> invalid and streamFormat = "hls")
+    end function
+
+    ' ---- trickplay ----
+
+    ' The largest bitmap Roku decodes into a texture: a sheet past it in
+    ' either direction shows no frames at all (or fails the decode).
+    function maxSheetPx() as integer
+        return 2048
+    end function
+
+    ' The Trickplay resolution to scrub with, from Jellyfin's per-item map
+    ' (media source id -> width -> { Width, Height, TileWidth, TileHeight,
+    ' ThumbnailCount, Interval }): the widest whose whole tile sheet fits
+    ' maxSheetPx both ways, or invalid. Jellyfin's default is 10x10 tiles at
+    ' 320 px, a 3200x1800 sheet, which the widest-wins pick used to choose.
+    function trickplayPick(info as dynamic) as dynamic
+        if type(info) <> "roAssociativeArray" then return invalid
+        best = invalid
+        for each srcId in info
+            byWidth = info[srcId]
+            if type(byWidth) = "roAssociativeArray"
+                for each w in byWidth
+                    cand = byWidth[w]
+                    if trickplayFits(cand) and (best = invalid or cand.Width > best.Width) then best = cand
+                end for
+            end if
+        end for
+        return best
+    end function
+
+    function trickplayFits(c as dynamic) as boolean
+        if type(c) <> "roAssociativeArray" then return false
+        if not isNumber(c.Width) or not isNumber(c.Height) or not isNumber(c.TileWidth) or not isNumber(c.Interval) then return false
+        if c.Width <= 0 or c.Height <= 0 or c.TileWidth <= 0 or c.Interval <= 0 then return false
+        rows = 1
+        if isNumber(c.TileHeight) and c.TileHeight > 0 then rows = c.TileHeight
+        return c.Width * c.TileWidth <= maxSheetPx() and c.Height * rows <= maxSheetPx()
     end function
 
     function isNumber(v as dynamic) as boolean

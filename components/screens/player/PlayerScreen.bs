@@ -255,6 +255,9 @@ sub init()
     ' Serialized API requests (task field coalesces back-to-back sets)
     m.reqQueue = []
     m.reqBusy = false
+    ' Stream requests sent and not yet answered: an answer with a newer one
+    ' still out is superseded (PlayerSession.streamSuperseded).
+    m.streamReqs = 0
 
     ' One terminal-error modal at a time: the stall watchdog and the video's
     ' own error state can both fire for the same failure.
@@ -264,7 +267,7 @@ end sub
 ' ---------- Request queue ----------
 
 sub enqueue(req as object)
-    m.reqQueue.push(req)
+    m.reqQueue = PlayerSession.enqueued(m.reqQueue, req)
     pumpQueue()
 end sub
 
@@ -364,6 +367,7 @@ sub requestStream(item as object)
     ' queue is serialized) so the server is not running two.
     stopLiveEncode()
     m.lastJumpAt = m.clock.TotalSeconds()
+    m.streamReqs = m.streamReqs + 1
     enqueue(req)
     armStallWatchdog()
 end sub
@@ -690,6 +694,7 @@ sub onApiResponse()
     if r = invalid then return
     if m.closed and not PlayerSession.actsAfterClose(r.action) then return
     if r.action = "getPlaybackStream"
+        if m.streamReqs > 0 then m.streamReqs = m.streamReqs - 1
         onStreamReady(r)
     else if r.action = "getSiblingEpisodes"
         onSiblingsLoaded(r)
@@ -792,6 +797,16 @@ sub onChannelNextItem(r as object)
 end sub
 
 sub onStreamReady(r as object)
+    ' A restart made while this answer was on its way (a second track or
+    ' quality change, the next episode) has its own request out: playing this
+    ' one would start a session that the newer answer replaces at once, and
+    ' whose encode nothing stops. End it instead and wait for the newer one.
+    if PlayerSession.streamSuperseded(m.streamReqs)
+        if r.success = true and r.playSessionId <> invalid and r.playSessionId <> "" and PlayerSession.isEncode(r.playMethod, r.streamFormat)
+            enqueue({ action: "stopEncoding", playSessionId: r.playSessionId })
+        end if
+        return
+    end if
     if not r.success or r.url = invalid or r.url = ""
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Unable to play this item.")
@@ -907,7 +922,7 @@ sub onStreamReady(r as object)
     m.video.control = "play"
     ' Any HLS is a server session to end (a Plex remux is "DirectStream"
     ' over HLS; on Jellyfin HLS is always "Transcode").
-    m.encodeLive = (m.playMethod = "Transcode" or r.streamFormat = "hls")
+    m.encodeLive = PlayerSession.isEncode(m.playMethod, r.streamFormat)
     m.lastJumpAt = m.clock.TotalSeconds()
     ' Focus stays on the screen — children never take it.
     m.top.setFocus(true)
@@ -1978,16 +1993,9 @@ sub setTrickplay(info as object, itemId as dynamic)
         return
     end if
 
-    best = invalid
-    for each srcId in info
-        byWidth = info[srcId]
-        for each w in byWidth
-            cand = byWidth[w]
-            if cand.Width <> invalid and cand.TileWidth <> invalid and cand.Interval <> invalid and cand.Interval > 0
-                if best = invalid or cand.Width > best.Width then best = cand
-            end if
-        end for
-    end for
+    ' Only a resolution whose whole sheet fits the texture limit; none (a
+    ' server set to big sheets) means scrubbing on the timestamp alone.
+    best = PlayerSession.trickplayPick(info)
     if best = invalid then return
 
     tileW = best.TileWidth
