@@ -103,8 +103,11 @@
              No child ever takes remote focus — the screen tracks a virtual
              highlight (zone/btnIdx/menuIdx) and styles nodes itself. -->
         <Group id="osd" opacity="0" visible="false">
-            <!-- Top scrim + info bar -->
-            <Poster uri="pkg:/images/player_scrim_top.png" width="1920" height="280" translation="[0,0]" />
+            <!-- Top info bar on a black band sized to its content
+                 (populateInfoBar sets the height), as Apple TV draws it; 50%
+                 rather than Apple's 40%, which read as no dim at all over a
+                 bright picture on a TV. -->
+            <Rectangle id="osdTopBand" width="1920" height="204" color="#00000080" />
             <Poster id="osdLogo" width="360" height="72" loadDisplayMode="scaleToFit"
                     translation="[80,30]" visible="false" />
             <Poster id="osdChannelCircle" width="80" height="80" translation="[80,30]" visible="false" />
@@ -128,7 +131,7 @@
             <Group id="osdChips" translation="[80,146]" />
 
             <!-- Bottom scrim + transport -->
-            <Poster uri="pkg:/images/player_scrim_bottom.png" width="1920" height="340" translation="[0,740]" />
+            <Poster uri="pkg:/images/player_scrim_bottom.png" width="1920" height="440" translation="[0,640]" />
 
             <!-- Button row (virtual highlight): round icon buttons, right-aligned
                  above the scrubber as on Apple TV; buildButtons lays them out. -->

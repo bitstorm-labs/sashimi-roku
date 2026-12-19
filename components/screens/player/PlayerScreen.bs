@@ -2118,11 +2118,15 @@ sub populateInfoBar()
         m.osdTitle.translation = [80, 118]
         m.osdSubtitle.translation = [80, 172]
         m.osdChips.translation = [80, 214]
+        bandH = 272
     else
         m.osdTitle.translation = [80, 44]
         m.osdSubtitle.translation = [80, 104]
         m.osdChips.translation = [80, 146]
+        bandH = 204
     end if
+    ' The band ends 24px under the stream line (34 tall), as Apple pads its bar.
+    m.top.findNode("osdTopBand").height = bandH
 
     subParts = []
     if itype = "Episode"
