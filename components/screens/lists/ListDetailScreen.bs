@@ -116,6 +116,7 @@ sub onApiResponse()
             ' it), off the task so nothing else waits on the settle.
             if r.success
                 m.publicCheck = { isPublic: r.isPublic = true, reapplied: false }
+                m.publicTimer.control = "stop"
                 m.publicTimer.control = "start"
             else
                 toast(tr("Couldn't update. Check your connection."))
@@ -125,6 +126,7 @@ sub onApiResponse()
             if r.step = "reapply" and m.publicCheck <> invalid
                 ' Sent again; one more look.
                 m.publicCheck.reapplied = true
+                m.publicTimer.control = "stop"
                 m.publicTimer.control = "start"
             else
                 m.publicCheck = invalid
