@@ -140,7 +140,14 @@ sub testDecisionQuery(t as object)
     o.forceTranscode = true
     q = PlexPlayback_decisionQuery(o)
     eq(t, "forceTranscode directPlay", q.directPlay, "0")
-    eq(t, "forceTranscode directStream", q.directStream, "0")
+    ' The retry after a failed direct play may still remux, as on Jellyfin.
+    eq(t, "forceTranscode allows a remux", q.directStream, "1")
+
+    ' The hero trailer's cap: a copied video would carry its own bitrate.
+    o.noVideoCopy = true
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "no copy directPlay", q.directPlay, "0")
+    eq(t, "no copy directStream", q.directStream, "0")
 
     ' A burned subtitle needs the video re-encoded.
     o = opts()

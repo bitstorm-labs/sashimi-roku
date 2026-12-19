@@ -818,6 +818,7 @@ namespace PlexApi
             ' The hero trailer re-encodes so a copied source cannot carry its
             ' own bitrate past the cap.
             forceTranscode: request.forceTranscode = true or request.allowVideoStreamCopy = false
+            noVideoCopy: request.allowVideoStreamCopy = false
             forceDirectPlay: request.forceDirectPlay = true
             offsetMs: 0
             clientId: SeerrStore.plexClientId()
