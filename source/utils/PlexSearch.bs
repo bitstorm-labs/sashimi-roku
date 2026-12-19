@@ -1,0 +1,82 @@
+import "pkg:/source/utils/Filmography.bs"
+
+' What a Plex server's search contributes: only titles that match the query.
+'
+' /hubs/search is Plex's search-as-you-type answer, not a title search. Its
+' movie and show hubs also carry titles that match something else: a person
+' in them, a genre, a fuzzy spelling (those carry a `reason`, such as
+' "actor"), so "batman" brought back The Martian and a Jurassic title beside
+' the Batman films. A Jellyfin server's SearchTerm matches names only, and
+' Search merges both, so a Plex title is kept only when its title (or
+' original or sort title) contains the query, compared as Filmography's
+' folded name keys (case, accents, spacing and punctuation ignored); a query
+' of several words also matches when each word is in the title. Only movie
+' and show hubs count, as on Apple (Jellyfin is asked for Movie,Series):
+' an episode hub let a common word's episodes crowd out the films.
+' Pure, for tests/PlexSearchTests.brs.
+namespace PlexSearch
+
+    ' The /hubs/search MediaContainer with only the matching movie and show
+    ' hubs' items left, in Plex's order, ready for PlexMap.searchResults.
+    function matching(container as dynamic, query as dynamic) as object
+        out = { Hub: [] }
+        if type(container) <> "roAssociativeArray" then return out
+        hubs = container.Hub
+        if type(hubs) <> "roArray" then return out
+        words = queryWords(query)
+        for each hub in hubs
+            if type(hub) = "roAssociativeArray"
+                hubType = textOf(hub.type)
+                if hubType = "movie" or hubType = "show"
+                    kept = []
+                    if type(hub.Metadata) = "roArray"
+                        for each md in hub.Metadata
+                            if titleMatches(md, query, words) then kept.Push(md)
+                        end for
+                    end if
+                    out.Hub.Push({ type: hubType, Metadata: kept })
+                end if
+            end if
+        end for
+        return out
+    end function
+
+    ' The query's words as folded keys (empty ones dropped).
+    function queryWords(query as dynamic) as object
+        out = []
+        if textOf(query) = "" then return out
+        for each w in query.Split(" ")
+            k = Filmography.nameKey(w)
+            if k <> "" then out.Push(k)
+        end for
+        return out
+    end function
+
+    function titleMatches(md as dynamic, query as dynamic, words as object) as boolean
+        if type(md) <> "roAssociativeArray" then return false
+        whole = Filmography.nameKey(textOf(query))
+        ' Nothing to compare (a query of punctuation): trust the server.
+        if whole = "" then return true
+        for each field in [md.title, md.originalTitle, md.titleSort]
+            name = Filmography.nameKey(textOf(field))
+            if name <> "" and Instr(1, name, whole) > 0 then return true
+            if name <> "" and words.Count() > 1
+                everyWord = true
+                for each w in words
+                    if Instr(1, name, w) = 0
+                        everyWord = false
+                        exit for
+                    end if
+                end for
+                if everyWord then return true
+            end if
+        end for
+        return false
+    end function
+
+    function textOf(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v
+        return ""
+    end function
+
+end namespace
