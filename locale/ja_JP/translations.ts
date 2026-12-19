@@ -48,6 +48,10 @@
         <translation>%1、%2ため、このリストは不完全な場合があります。</translation>
     </message>
     <message>
+        <source>%1 available</source>
+        <translation>%1件が利用可能</translation>
+    </message>
+    <message>
         <source>%1 converting</source>
         <translation>%1件を変換中</translation>
     </message>
@@ -120,6 +124,14 @@
         <translation>%3で%2件中%1件が見つかりました</translation>
     </message>
     <message>
+        <source>%1 of %2 movie requests left</source>
+        <translation>映画のリクエストの残り: %1/%2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 season requests left</source>
+        <translation>シーズンのリクエストの残り: %1/%2</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%2件中%1件を視聴済み</translation>
     </message>
@@ -128,12 +140,28 @@
         <translation>%1 送信</translation>
     </message>
     <message>
+        <source>%1 pending</source>
+        <translation>%1件が保留中</translation>
+    </message>
+    <message>
+        <source>%1 processing</source>
+        <translation>%1件を処理中</translation>
+    </message>
+    <message>
         <source>%1 providers</source>
         <translation>%1件のプロバイダ</translation>
     </message>
     <message>
+        <source>%1 requests</source>
+        <translation>%1件のリクエスト</translation>
+    </message>
+    <message>
         <source>%1 results for "%2"</source>
         <translation>「%2」の結果: %1件</translation>
+    </message>
+    <message>
+        <source>%1 seasons</source>
+        <translation>%1シーズン</translation>
     </message>
     <message>
         <source>%1 servers</source>
@@ -170,6 +198,10 @@
     <message>
         <source>%1 while it's disabled</source>
         <translation>無効の間は%1</translation>
+    </message>
+    <message>
+        <source>%1% downloaded</source>
+        <translation>%1%ダウンロード済み</translation>
     </message>
     <message>
         <source>%1% full</source>
@@ -332,6 +364,18 @@
         <translation>アクティブ</translation>
     </message>
     <message>
+        <source>Add %1 servers</source>
+        <translation>%1台のサーバを追加</translation>
+    </message>
+    <message>
+        <source>Add 1 server</source>
+        <translation>1台のサーバを追加</translation>
+    </message>
+    <message>
+        <source>Add servers</source>
+        <translation>サーバを追加</translation>
+    </message>
+    <message>
         <source>Add to Channel</source>
         <translation>チャンネルに追加</translation>
     </message>
@@ -396,8 +440,24 @@
         <translation>アプリ: %1</translation>
     </message>
     <message>
+        <source>Approve</source>
+        <translation>承認</translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation>承認済み</translation>
+    </message>
+    <message>
+        <source>Approved %1</source>
+        <translation>%1に承認</translation>
+    </message>
+    <message>
         <source>Approved - signing in...</source>
         <translation>承認されました - サインイン中...</translation>
+    </message>
+    <message>
+        <source>Approved, but it couldn't be sent for download</source>
+        <translation>承認されましたが、ダウンロードに送信できませんでした</translation>
     </message>
     <message>
         <source>Apr</source>
@@ -418,6 +478,14 @@
     <message>
         <source>Arranger</source>
         <translation>編曲</translation>
+    </message>
+    <message>
+        <source>Arrived</source>
+        <translation>到着</translation>
+    </message>
+    <message>
+        <source>Arrived %1</source>
+        <translation>%1に到着</translation>
     </message>
     <message>
         <source>Artist</source>
@@ -496,8 +564,16 @@
         <translation>イントロを自動スキップ</translation>
     </message>
     <message>
+        <source>Available</source>
+        <translation>利用可能</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Back close</source>
+        <translation>戻る 閉じる</translation>
     </message>
     <message>
         <source>Back done</source>
@@ -524,6 +600,10 @@
         <translation>ビットレート: %1</translation>
     </message>
     <message>
+        <source>Blocklisted</source>
+        <translation>ブロックリスト</translation>
+    </message>
+    <message>
         <source>Buffering...</source>
         <translation>バッファリング中...</translation>
     </message>
@@ -542,6 +622,10 @@
     <message>
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Cancel Request</source>
+        <translation>リクエストをキャンセル</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -616,6 +700,18 @@
         <translation>閉じる</translation>
     </message>
     <message>
+        <source>Coming</source>
+        <translation>公開予定</translation>
+    </message>
+    <message>
+        <source>Coming soon</source>
+        <translation>近日公開</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>完了</translation>
+    </message>
+    <message>
         <source>Composer</source>
         <translation>作曲</translation>
     </message>
@@ -628,8 +724,16 @@
         <translation>接続</translation>
     </message>
     <message>
+        <source>Connect a Seerr account in Settings &gt; Requests. Press OK to set it up.</source>
+        <translation>「設定 &gt; リクエスト」でSeerrアカウントを接続してください。OKを押して設定します。</translation>
+    </message>
+    <message>
         <source>Connect to your Jellyfin server</source>
         <translation>Jellyfinサーバに接続</translation>
+    </message>
+    <message>
+        <source>Connect your Seerr account to request movies and shows that aren't on the server.</source>
+        <translation>Seerrアカウントを接続すると、サーバにない映画や番組をリクエストできます。</translation>
     </message>
     <message>
         <source>Connecting to %1…</source>
@@ -748,12 +852,24 @@
         <translation>%1に接続できませんでした</translation>
     </message>
     <message>
+        <source>Couldn't reach %1. Check it's on.</source>
+        <translation>%1に接続できませんでした。電源が入っていることを確認してください。</translation>
+    </message>
+    <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
         <translation>%1に接続できませんでした。電源が入っていることを確認して、もう一度お試しください。</translation>
     </message>
     <message>
+        <source>Couldn't reach plex.tv. Still trying...</source>
+        <translation>plex.tvに接続できませんでした。再試行中...</translation>
+    </message>
+    <message>
         <source>Couldn't reach plex.tv. Try again.</source>
         <translation>plex.tvに接続できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Couldn't reach the request server.</source>
+        <translation>リクエストサーバに接続できませんでした。</translation>
     </message>
     <message>
         <source>Couldn't reach the server. Try again.</source>
@@ -844,6 +960,14 @@
         <translation>12月</translation>
     </message>
     <message>
+        <source>Decline</source>
+        <translation>拒否</translation>
+    </message>
+    <message>
+        <source>Declined</source>
+        <translation>拒否済み</translation>
+    </message>
+    <message>
         <source>Default</source>
         <translation>デフォルト</translation>
     </message>
@@ -868,8 +992,16 @@
         <translation>チャンネルを削除</translation>
     </message>
     <message>
+        <source>Delete Request</source>
+        <translation>リクエストを削除</translation>
+    </message>
+    <message>
         <source>Delete this item?</source>
         <translation>この項目を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Deleted</source>
+        <translation>削除済み</translation>
     </message>
     <message>
         <source>Delivered: %1</source>
@@ -910,6 +1042,10 @@
     <message>
         <source>Disconnect Plex?</source>
         <translation>Plexの接続を解除しますか？</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>Discover</translation>
     </message>
     <message>
         <source>Discover Servers</source>
@@ -954,6 +1090,14 @@
     <message>
         <source>Episodes</source>
         <translation>エピソード</translation>
+    </message>
+    <message>
+        <source>Every season is on the server or requested</source>
+        <translation>すべてのシーズンがサーバにあるか、リクエスト済みです</translation>
+    </message>
+    <message>
+        <source>Everyone</source>
+        <translation>全員</translation>
     </message>
     <message>
         <source>External</source>
@@ -1200,6 +1344,10 @@
         <translation>6月</translation>
     </message>
     <message>
+        <source>Keep Request</source>
+        <translation>リクエストを保持</translation>
+    </message>
+    <message>
         <source>Korean</source>
         <translation>韓国語</translation>
     </message>
@@ -1332,6 +1480,10 @@
         <translation>メタデータの更新を開始しました</translation>
     </message>
     <message>
+        <source>Mine</source>
+        <translation>自分</translation>
+    </message>
+    <message>
         <source>Mode: %1</source>
         <translation>モード: %1</translation>
     </message>
@@ -1460,6 +1612,10 @@
         <translation>最近のアクティビティはありません</translation>
     </message>
     <message>
+        <source>No requests here.</source>
+        <translation>リクエストはありません。</translation>
+    </message>
+    <message>
         <source>No results found for "%1"</source>
         <translation>「%1」の検索結果はありません</translation>
     </message>
@@ -1480,12 +1636,24 @@
         <translation>ノルウェー語</translation>
     </message>
     <message>
+        <source>Not aired</source>
+        <translation>未放送</translation>
+    </message>
+    <message>
         <source>Not detected</source>
         <translation>未検出</translation>
     </message>
     <message>
         <source>Not installed</source>
         <translation>未インストール</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未設定</translation>
+    </message>
+    <message>
+        <source>Not set up</source>
+        <translation>未設定</translation>
     </message>
     <message>
         <source>Not signed in. Use an https address to keep your password private.</source>
@@ -1502,6 +1670,10 @@
     <message>
         <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
         <translation>そのアドレスでJellyfinサーバが応答しませんでした。アドレスとポートを確認してください。</translation>
+    </message>
+    <message>
+        <source>Nothing found for "%1"</source>
+        <translation>「%1」に一致するものは見つかりませんでした</translation>
     </message>
     <message>
         <source>Nothing to shuffle in this library</source>
@@ -1536,6 +1708,10 @@
         <translation>OK 切り替え</translation>
     </message>
     <message>
+        <source>OK tick or untick</source>
+        <translation>OK チェックを切り替え</translation>
+    </message>
+    <message>
         <source>OK: Details (this app can't be stopped or messaged remotely)</source>
         <translation>OK: 詳細（このアプリはリモートで停止やメッセージ送信ができません）</translation>
     </message>
@@ -1556,6 +1732,10 @@
         <translation>オフ</translation>
     </message>
     <message>
+        <source>Offline</source>
+        <translation>オフライン</translation>
+    </message>
+    <message>
         <source>On</source>
         <translation>オン</translation>
     </message>
@@ -1564,12 +1744,24 @@
         <translation>%1で放送中</translation>
     </message>
     <message>
+        <source>On server</source>
+        <translation>サーバにあります</translation>
+    </message>
+    <message>
+        <source>On your phone or computer, go to plex.tv/link and enter this code. This screen updates once it's linked.</source>
+        <translation>スマートフォンまたはコンピュータでplex.tv/linkにアクセスし、このコードを入力してください。リンクが完了するとこの画面が更新されます。</translation>
+    </message>
+    <message>
         <source>On your phone or computer, go to plex.tv/link and enter:</source>
         <translation>スマートフォンまたはコンピュータでplex.tv/linkにアクセスし、次のコードを入力:</translation>
     </message>
     <message>
         <source>On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:</source>
         <translation>スマートフォンまたはコンピュータでJellyfinにサインインし、ユーザメニューからQuick Connectを開いて、このコードを入力してください:</translation>
+    </message>
+    <message>
+        <source>On your server</source>
+        <translation>サーバにあります</translation>
     </message>
     <message>
         <source>Only an admin can check this</source>
@@ -1596,6 +1788,10 @@
         <translation>シーズンを開く</translation>
     </message>
     <message>
+        <source>Open in Library</source>
+        <translation>ライブラリで開く</translation>
+    </message>
+    <message>
         <source>Options</source>
         <translation>オプション</translation>
     </message>
@@ -1616,6 +1812,14 @@
         <translation>一時停止中</translation>
     </message>
     <message>
+        <source>Partially Available</source>
+        <translation>一部利用可能</translation>
+    </message>
+    <message>
+        <source>Partly on server</source>
+        <translation>一部サーバにあります</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>パスワード</translation>
     </message>
@@ -1630,6 +1834,14 @@
     <message>
         <source>Pause</source>
         <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>保留中</translation>
+    </message>
+    <message>
+        <source>Pick at least one season.</source>
+        <translation>シーズンを1つ以上選択してください。</translation>
     </message>
     <message>
         <source>Play</source>
@@ -1692,12 +1904,24 @@
         <translation>このRokuのPlexサーバ</translation>
     </message>
     <message>
+        <source>Plex sign-in is taking a while. Still trying...</source>
+        <translation>Plexへのサインインに時間がかかっています。再試行中...</translation>
+    </message>
+    <message>
         <source>Plugin status is unknown until it answers. Select to try again.</source>
         <translation>プラグインの状態は、応答があるまで不明です。選択して再試行してください。</translation>
     </message>
     <message>
         <source>Polish</source>
         <translation>ポーランド語</translation>
+    </message>
+    <message>
+        <source>Popular Movies</source>
+        <translation>人気の映画</translation>
+    </message>
+    <message>
+        <source>Popular Series</source>
+        <translation>人気のシリーズ</translation>
     </message>
     <message>
         <source>Portuguese</source>
@@ -1718,6 +1942,10 @@
     <message>
         <source>Press Back to cancel</source>
         <translation>「戻る」でキャンセル</translation>
+    </message>
+    <message>
+        <source>Press OK on Search to look for a movie or show on %1.</source>
+        <translation>「検索」でOKを押すと、%1で映画や番組を探せます。</translation>
     </message>
     <message>
         <source>Press OK to change</source>
@@ -1742,6 +1970,10 @@
     <message>
         <source>Press Select to try again, or Back to leave.</source>
         <translation>「選択」で再試行、「戻る」で終了します。</translation>
+    </message>
+    <message>
+        <source>Processing</source>
+        <translation>処理中</translation>
     </message>
     <message>
         <source>Producer</source>
@@ -1794,6 +2026,10 @@
     <message>
         <source>Ready</source>
         <translation>準備完了</translation>
+    </message>
+    <message>
+        <source>Recent Requests</source>
+        <translation>最近のリクエスト</translation>
     </message>
     <message>
         <source>Recent Searches</source>
@@ -1868,16 +2104,48 @@
         <translation>もう一度再生</translation>
     </message>
     <message>
+        <source>Request</source>
+        <translation>リクエスト</translation>
+    </message>
+    <message>
+        <source>Request %1 seasons</source>
+        <translation>%1シーズンをリクエスト</translation>
+    </message>
+    <message>
+        <source>Request 1 season</source>
+        <translation>1シーズンをリクエスト</translation>
+    </message>
+    <message>
         <source>Request Missing Seasons</source>
         <translation>未取得のシーズンをリクエスト</translation>
+    </message>
+    <message>
+        <source>Request Seasons</source>
+        <translation>シーズンをリクエスト</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>リクエスト済み</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>%1をリクエストしました</translation>
     </message>
     <message>
         <source>Requesting a code...</source>
         <translation>コードを要求中...</translation>
     </message>
     <message>
+        <source>Requesting...</source>
+        <translation>リクエスト中...</translation>
+    </message>
+    <message>
         <source>Requests</source>
         <translation>リクエスト</translation>
+    </message>
+    <message>
+        <source>Requests server</source>
+        <translation>リクエストサーバ</translation>
     </message>
     <message>
         <source>Requests sign-in</source>
@@ -1894,6 +2162,10 @@
     <message>
         <source>Restart pending</source>
         <translation>再起動待ち</translation>
+    </message>
+    <message>
+        <source>Results for "%1"</source>
+        <translation>「%1」の結果</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -1942,6 +2214,10 @@
     <message>
         <source>S%1E%2</source>
         <translation>S%1E%2</translation>
+    </message>
+    <message>
+        <source>S%1–%2</source>
+        <translation>S%1〜%2</translation>
     </message>
     <message>
         <source>Sample rate not supported</source>
@@ -2000,6 +2276,10 @@
         <translation>検索</translation>
     </message>
     <message>
+        <source>Search %1</source>
+        <translation>%1を検索</translation>
+    </message>
+    <message>
         <source>Search movies, shows...</source>
         <translation>映画、番組を検索...</translation>
     </message>
@@ -2038,6 +2318,22 @@
     <message>
         <source>Seasons</source>
         <translation>シーズン</translation>
+    </message>
+    <message>
+        <source>Seasons %1–%2</source>
+        <translation>シーズン%1〜%2</translation>
+    </message>
+    <message>
+        <source>Seerr Email or Username</source>
+        <translation>Seerrのメールまたはユーザ名</translation>
+    </message>
+    <message>
+        <source>Seerr didn't allow that.</source>
+        <translation>Seerrが許可しませんでした。</translation>
+    </message>
+    <message>
+        <source>Seerr user</source>
+        <translation>Seerrユーザ</translation>
     </message>
     <message>
         <source>Select a Server</source>
@@ -2108,8 +2404,24 @@
         <translation>セッションは無効になりました。</translation>
     </message>
     <message>
+        <source>Set by your server</source>
+        <translation>サーバで設定済み</translation>
+    </message>
+    <message>
+        <source>Set your Seerr server's address first.</source>
+        <translation>先にSeerrサーバのアドレスを設定してください。</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>設定</translation>
+    </message>
+    <message>
+        <source>Shared</source>
+        <translation>共有済み</translation>
+    </message>
+    <message>
+        <source>Shared by %1</source>
+        <translation>%1が共有</translation>
     </message>
     <message>
         <source>Shared lists won't show who owns them, and there's no Watchlist or Wrapped</source>
@@ -2176,6 +2488,10 @@
         <translation>Plexからサインアウトしますか？</translation>
     </message>
     <message>
+        <source>Sign in to %1 in Settings &gt; Requests.</source>
+        <translation>設定 &gt; リクエストで%1にサインインしてください。</translation>
+    </message>
+    <message>
         <source>Sign in to Plex first.</source>
         <translation>先にPlexにサインインしてください。</translation>
     </message>
@@ -2188,12 +2504,24 @@
         <translation>Plexアカウントでサインイン</translation>
     </message>
     <message>
+        <source>Sign out of %1? Requests disappear from Sashimi until you sign in again.</source>
+        <translation>%1からサインアウトしますか？もう一度サインインするまで、リクエストはSashimiに表示されません。</translation>
+    </message>
+    <message>
+        <source>Sign-in expired</source>
+        <translation>サインインの有効期限切れ</translation>
+    </message>
+    <message>
         <source>Signed in as %1</source>
         <translation>%1としてサインイン中</translation>
     </message>
     <message>
         <source>Signed out of Plex.</source>
         <translation>Plexからサインアウトしました。</translation>
+    </message>
+    <message>
+        <source>Signing in...</source>
+        <translation>サインイン中...</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2266,6 +2594,10 @@
     <message>
         <source>Start Over</source>
         <translation>最初から</translation>
+    </message>
+    <message>
+        <source>Start with your Seerr server's address.</source>
+        <translation>まずSeerrサーバのアドレスを入力してください。</translation>
     </message>
     <message>
         <source>Starts in %1 min on %2</source>
@@ -2392,6 +2724,10 @@
         <translation>タイ語</translation>
     </message>
     <message>
+        <source>That Plex account doesn't have access to %1.</source>
+        <translation>そのPlexアカウントには%1へのアクセス権がありません。</translation>
+    </message>
+    <message>
         <source>That Quick Connect code is no longer valid. Start again to get a new one.</source>
         <translation>そのQuick Connectコードは無効になりました。もう一度やり直して新しいコードを取得してください。</translation>
     </message>
@@ -2416,6 +2752,14 @@
         <translation>そのコンテンツは利用できません</translation>
     </message>
     <message>
+        <source>That doesn't look like a server address.</source>
+        <translation>サーバのアドレスではないようです。</translation>
+    </message>
+    <message>
+        <source>That email and password didn't work.</source>
+        <translation>そのメールアドレスとパスワードでは使用できませんでした。</translation>
+    </message>
+    <message>
         <source>That server is no longer saved.</source>
         <translation>そのサーバは保存されていません。</translation>
     </message>
@@ -2438,6 +2782,14 @@
     <message>
         <source>The licence text could not be loaded.</source>
         <translation>ライセンス文を読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>The request server answered with an error (%1).</source>
+        <translation>リクエストサーバがエラー（%1）を返しました。</translation>
+    </message>
+    <message>
+        <source>The request server sent something unexpected.</source>
+        <translation>リクエストサーバが予期しない応答を返しました。</translation>
     </message>
     <message>
         <source>The server could not sign you in right now. Try again in a moment.</source>
@@ -2474,6 +2826,10 @@
     <message>
         <source>The server refused the connection. Check the port, and that Jellyfin is running.</source>
         <translation>サーバが接続を拒否しました。ポートと、Jellyfinが実行中であることを確認してください。</translation>
+    </message>
+    <message>
+        <source>The server signed in but didn't start a session. Check the server address.</source>
+        <translation>サーバにサインインしましたが、セッションが開始されませんでした。サーバのアドレスを確認してください。</translation>
     </message>
     <message>
         <source>The server would not accept the sign-in. Check the server address, username and password.</source>
@@ -2580,6 +2936,10 @@
         <translation>トランスコードキャッシュ</translation>
     </message>
     <message>
+        <source>Trending</source>
+        <translation>トレンド</translation>
+    </message>
+    <message>
         <source>Try Again</source>
         <translation>もう一度試す</translation>
     </message>
@@ -2632,6 +2992,14 @@
         <translation>不明なオーディオストリーム</translation>
     </message>
     <message>
+        <source>Unknown request.</source>
+        <translation>不明なリクエストです。</translation>
+    </message>
+    <message>
+        <source>Unknown title</source>
+        <translation>不明な作品</translation>
+    </message>
+    <message>
         <source>Unknown video stream</source>
         <translation>不明なビデオストリーム</translation>
     </message>
@@ -2652,6 +3020,14 @@
         <translation>公開予定</translation>
     </message>
     <message>
+        <source>Upcoming Movies</source>
+        <translation>公開予定の映画</translation>
+    </message>
+    <message>
+        <source>Upcoming Series</source>
+        <translation>公開予定のシリーズ</translation>
+    </message>
+    <message>
         <source>Updated</source>
         <translation>更新しました</translation>
     </message>
@@ -2660,8 +3036,16 @@
         <translation>エピソードの評価を使用</translation>
     </message>
     <message>
+        <source>Use a Seerr username instead</source>
+        <translation>代わりにSeerrのユーザ名を使用</translation>
+    </message>
+    <message>
         <source>Use for All Videos</source>
         <translation>すべてのビデオに使用</translation>
+    </message>
+    <message>
+        <source>User %1</source>
+        <translation>ユーザ%1</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2722,6 +3106,10 @@
     <message>
         <source>View Mode</source>
         <translation>表示モード</translation>
+    </message>
+    <message>
+        <source>View Title</source>
+        <translation>作品を表示</translation>
     </message>
     <message>
         <source>View, Sort &amp; Filter</source>
@@ -2796,8 +3184,32 @@
         <translation>もう一度サインインすると再び追加できます。</translation>
     </message>
     <message>
+        <source>You can't do that to this request.</source>
+        <translation>このリクエストではその操作はできません。</translation>
+    </message>
+    <message>
+        <source>You've used all %1 of your movie requests</source>
+        <translation>映画のリクエスト%1件をすべて使い切りました</translation>
+    </message>
+    <message>
+        <source>You've used all %1 of your season requests</source>
+        <translation>シーズンのリクエスト%1件をすべて使い切りました</translation>
+    </message>
+    <message>
+        <source>Your Plex sign-in ended. Try again.</source>
+        <translation>Plexのサインインが終了しました。もう一度お試しください。</translation>
+    </message>
+    <message>
         <source>Your Plex sign-in expired. Sign in again.</source>
         <translation>Plexのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Your Requests</source>
+        <translation>あなたのリクエスト</translation>
+    </message>
+    <message>
+        <source>Your Watchlist</source>
+        <translation>あなたのウォッチリスト</translation>
     </message>
     <message>
         <source>Your Watchlist stays as it is and stops syncing with Plex.</source>
@@ -2812,8 +3224,20 @@
         <translation>セッションの有効期限が切れました。もう一度サインインしてください。</translation>
     </message>
     <message>
+        <source>Your sign-in to %1 expired. Press OK to sign in again.</source>
+        <translation>%1のサインインの有効期限が切れました。OKを押してもう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Your sign-in to %1 expired. Sign in again to see and make requests.</source>
+        <translation>%1のサインインの有効期限が切れました。リクエストの表示や作成には、もう一度サインインしてください。</translation>
+    </message>
+    <message>
         <source>Your sign-in to this server expired. Sign in again.</source>
         <translation>このサーバのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Yours</source>
+        <translation>自分のサーバ</translation>
     </message>
     <message>
         <source>Zoom</source>
@@ -2848,6 +3272,14 @@
         <translation>今</translation>
     </message>
     <message>
+        <source>resets over %1 days</source>
+        <translation>%1日かけてリセット</translation>
+    </message>
+    <message>
+        <source>resets over 1 day</source>
+        <translation>1日かけてリセット</translation>
+    </message>
+    <message>
         <source>resolution</source>
         <translation>解像度</translation>
     </message>
@@ -2880,12 +3312,24 @@
         <translation>このストリーム</translation>
     </message>
     <message>
+        <source>today</source>
+        <translation>今日</translation>
+    </message>
+    <message>
         <source>video codec</source>
         <translation>ビデオコーデック</translation>
     </message>
     <message>
         <source>viewer</source>
         <translation>視聴者</translation>
+    </message>
+    <message>
+        <source>waiting for approval</source>
+        <translation>承認待ち</translation>
+    </message>
+    <message>
+        <source>yesterday</source>
+        <translation>昨日</translation>
     </message>
     <message>
         <source>your server</source>

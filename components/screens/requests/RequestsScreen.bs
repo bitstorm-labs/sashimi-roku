@@ -34,7 +34,8 @@ sub init()
     m.requestList.observeFieldScoped("itemSelected", "onRequestSelected")
     m.requestList.observeFieldScoped("itemFocused", "onRequestFocused")
 
-    m.tabs = [{ id: "discover", title: "Discover" }, { id: "requests", title: "Requests" }, { id: "search", title: "Search" }]
+    m.top.findNode("heading").text = tr("Requests")
+    m.tabs = [{ id: "discover", title: tr("Discover") }, { id: "requests", title: tr("Requests") }, { id: "search", title: tr("Search") }]
     m.tabIdx = 0
     m.zone = "tabs"
     m.chipIdx = 0
@@ -134,10 +135,10 @@ sub loadTab()
     m.gen = m.gen + 1
     tabId = currentTab()
     if tabId = "discover" and m.discover = invalid
-        m.messageLabel.text = "Loading..."
+        m.messageLabel.text = tr("Loading...")
         m.task.request = { action: "discover", context: m.gen.ToStr() }
     else if tabId = "requests" and m.rows = invalid
-        m.messageLabel.text = "Loading..."
+        m.messageLabel.text = tr("Loading...")
         loadList(true)
     end if
 end sub
@@ -201,7 +202,7 @@ sub onResponse()
         m.searchContent = invalid
         m.messageLabel.text = ""
         if r.success <> true then m.messageLabel.text = r.error
-        if r.success = true and m.searchItems.count() = 0 then m.messageLabel.text = "Nothing found for " + Chr(34) + m.searchQuery + Chr(34)
+        if r.success = true and m.searchItems.count() = 0 then m.messageLabel.text = tr("Nothing found for ""%1""").Replace("%1", m.searchQuery)
         render()
     else if r.action = "act"
         if r.success = true
@@ -231,9 +232,9 @@ sub render()
     m.messageLabel.translation = [60, 300]
     if not active
         if m.global.seerrState = "expired"
-            m.messageLabel.text = "Your sign-in to " + m.global.seerrTitle + " expired. Press OK to sign in again."
+            m.messageLabel.text = tr("Your sign-in to %1 expired. Press OK to sign in again.").Replace("%1", m.global.seerrTitle)
         else
-            m.messageLabel.text = "Connect a Seerr account in Settings > Requests. Press OK to set it up."
+            m.messageLabel.text = tr("Connect a Seerr account in Settings > Requests. Press OK to set it up.")
         end if
         m.zone = "tabs"
         drawTabs()
@@ -249,9 +250,9 @@ sub render()
     else if tabId = "search"
         m.messageLabel.translation = [60, 200]
         if m.searchItems = invalid
-            m.messageLabel.text = "Press OK on Search to look for a movie or show on " + m.global.seerrTitle + "."
+            m.messageLabel.text = tr("Press OK on Search to look for a movie or show on %1.").Replace("%1", m.global.seerrTitle)
         else if m.searchItems.count() > 0
-            if m.searchContent = invalid then m.searchContent = discoverContent([{ id: "search", title: "Results for " + Chr(34) + m.searchQuery + Chr(34), items: m.searchItems }])
+            if m.searchContent = invalid then m.searchContent = discoverContent([{ id: "search", title: tr("Results for ""%1""").Replace("%1", m.searchQuery), items: m.searchItems }])
             m.discoverRows.content = m.searchContent
             m.discoverRows.visible = true
         end if
@@ -261,7 +262,7 @@ sub render()
         m.summaryLabel.text = m.summary
         if m.rows <> invalid
             if m.rows.count() = 0 and m.messageLabel.text = ""
-                m.messageLabel.text = "No requests here."
+                m.messageLabel.text = tr("No requests here.")
             end if
             if m.rows.count() > 0
                 if m.listContent = invalid
@@ -494,13 +495,13 @@ sub onRequestSelected()
     row = m.rows[idx]
     m.pendingRow = row
     m.dialogActions = ["open"]
-    labels = ["View Title"]
+    labels = [tr("View Title")]
     for each a in Seerr.actions(row, myPermissions(), myId())
         m.dialogActions.push(a)
         labels.push(Seerr.actionTitle(a))
     end for
     m.dialogActions.push("close")
-    labels.push("Close")
+    labels.push(tr("Close"))
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = Seerr.displayTitle(row)
     dialog.message = [Seerr.kindLabel(row) + "  " + Chr(183) + "  " + Seerr.requesterName(row.request.requestedBy), row.subtitle]
@@ -548,8 +549,8 @@ end sub
 
 sub openSearch()
     dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = "Search " + m.global.seerrTitle
-    dialog.buttons = ["Search", "Cancel"]
+    dialog.title = tr("Search %1").Replace("%1", m.global.seerrTitle)
+    dialog.buttons = [tr("Search"), tr("Cancel")]
     if m.searchQuery <> "" then dialog.text = m.searchQuery
     dialog.observeFieldScoped("buttonSelected", "onSearchDialog")
     m.top.getScene().dialog = dialog
@@ -564,7 +565,7 @@ sub onSearchDialog()
     if not go or text.Trim() = "" then return
     m.searchQuery = text.Trim()
     m.searchItems = invalid
-    m.messageLabel.text = "Searching..."
+    m.messageLabel.text = tr("Searching...")
     m.task.request = { action: "search", query: m.searchQuery, includeAvailable: true }
     render()
 end sub
@@ -626,7 +627,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             c = chipDefs()[m.chipIdx]
             if c.kind = "filter" then m.filterIdx = c.idx else m.scope = c.id
             m.summary = ""
-            m.messageLabel.text = "Loading..."
+            m.messageLabel.text = tr("Loading...")
             loadList(true)
             render()
             return true

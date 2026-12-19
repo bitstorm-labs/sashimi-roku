@@ -54,7 +54,7 @@ sub processRequest()
         #end if
         out = { success: false, error: Seerr.GENERIC_ERROR, kind: "exception" }
     end try
-    if out = invalid then out = { success: false, error: "Unknown request." }
+    if out = invalid then out = { success: false, error: tr("Unknown request.") }
     out.action = a
     out.context = r.context
     m.top.response = out
@@ -380,7 +380,7 @@ function doPlexStart() as object
     res = send("POST", Seerr.plexPinUrl(""), invalid, false, plexHeaders())
     pin = invalid
     if ok(res) then pin = Seerr.plexPin(res.data)
-    if pin = invalid then return { success: false, error: "Couldn't start Plex sign-in. Try again." }
+    if pin = invalid then return { success: false, error: tr("Couldn't start Plex sign-in. Try again.") }
     return { success: true, pinId: pin.id, code: pin.code }
 end function
 
@@ -394,7 +394,7 @@ function doPlexCheck(r as object) as object
     if r.reuse = true
         token = PlexAccount.token()
         ' Cleared since the start (signed out of Plex meanwhile): start over.
-        if token = "" then return { success: false, error: "Your Plex sign-in ended. Try again.", kind: "pinGone" }
+        if token = "" then return { success: false, error: tr("Your Plex sign-in ended. Try again."), kind: "pinGone" }
     end if
     #if DEBUG
         ' Drives the Watchlist's link outcomes on a dev box without a Plex
@@ -426,7 +426,7 @@ function doPlexCheck(r as object) as object
         out.success = true
         return out
     end if
-    if route = "noServer" then return { success: false, error: "Set your Seerr server's address first." }
+    if route = "noServer" then return { success: false, error: tr("Set your Seerr server's address first.") }
     signIn = send("POST", apiUrl("auth/plex"), { authToken: token }, false)
     out = finishSignIn(signIn, "plex")
     #if DEBUG
@@ -434,7 +434,7 @@ function doPlexCheck(r as object) as object
     #end if
     ' finishSignIn leaves `kind` out on success; read it defensively.
     if out.success <> true and Seerr.getStr(out, "kind") = "invalidCredentials"
-        out.error = "That Plex account doesn't have access to " + m.global.seerrTitle + "."
+        out.error = tr("That Plex account doesn't have access to %1.").Replace("%1", m.global.seerrTitle)
     end if
     ' The sign-in answers now; linking the Watchlist is a separate request
     ' (watchlistAutoLink), so a missing plugin or a slow server never holds
@@ -584,7 +584,7 @@ function doRequest(r as object) as object
         seasons = []
         if Seerr.isArr(r.seasons) then seasons = r.seasons
         body = Seerr.showRequestBody(tmdbId, seasons)
-        if body = invalid then return { success: false, error: "Pick at least one season." }
+        if body = invalid then return { success: false, error: tr("Pick at least one season.") }
     end if
     res = api("POST", "request", "", body)
     if not ok(res) then return failure(res)
@@ -711,7 +711,7 @@ function doAct(r as object) as object
     id = Seerr.getInt(r, "id")
     row = r.row
     if not Seerr.isAA(row) or not Seerr.hasAction(row, action, seerrPermissions(), seerrUserId())
-        return { success: false, error: "You can't do that to this request." }
+        return { success: false, error: tr("You can't do that to this request.") }
     end if
     res = invalid
     if action = "approve"

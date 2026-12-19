@@ -24,6 +24,7 @@ sub init()
     m.picker = m.top.findNode("picker")
     m.pickerTitle = m.top.findNode("pickerTitle")
     m.pickerRows = m.top.findNode("pickerRows")
+    m.top.findNode("pickerHint").text = tr("OK tick or untick") + "  " + Chr(8226) + "  " + tr("Back close")
     m.task = m.top.findNode("seerrTask")
     m.task.observeFieldScoped("response", "onResponse")
     m.task.control = "RUN"
@@ -59,12 +60,12 @@ end sub
 sub load()
     if not Seerr.isActive(m.global.seerrState)
         m.action = { kind: "status", text: "" }
-        m.errorLabel.text = "Sign in to " + m.global.seerrTitle + " in Settings > Requests."
+        m.errorLabel.text = tr("Sign in to %1 in Settings > Requests.").Replace("%1", m.global.seerrTitle)
         render()
         return
     end if
     t = m.top.target
-    m.statusLabel.text = "Loading..."
+    m.statusLabel.text = tr("Loading...")
     m.task.request = { action: "detail", kind: t.kind, tmdbId: t.tmdbId }
 end sub
 
@@ -101,7 +102,7 @@ sub onResponse()
     else if r.action = "requestMovie" or r.action = "requestShow"
         m.busy = false
         if r.success = true
-            m.global.toastMessage = { message: "Requested" }
+            m.global.toastMessage = { message: tr("Requested") }
             closePicker()
             load()
         else
@@ -119,7 +120,7 @@ sub render()
         m.backdrop.uri = Seerr.backdropUrl(d.backdropPath)
         parts = []
         if d.year > 0 then parts.push(Str(d.year).Trim())
-        if d.kind = "movie" then parts.push("Movie") else parts.push("Series")
+        if d.kind = "movie" then parts.push(tr("Movie")) else parts.push(tr("Series"))
         if d.contentRating <> "" then parts.push(d.contentRating)
         status = Seerr.seriesStatus(d.tmdbStatus)
         if status <> "" then parts.push(status)
@@ -142,16 +143,16 @@ sub render()
     defs = []
     m.statusLabel.text = ""
     if m.busy
-        m.statusLabel.text = "Requesting..."
+        m.statusLabel.text = tr("Requesting...")
     else if m.action.kind = "request"
-        defs.push({ kind: "request", label: "Request" })
+        defs.push({ kind: "request", label: tr("Request") })
     else if m.action.kind = "chooseSeasons"
-        defs.push({ kind: "seasons", label: "Request Seasons" + Chr(8230) })
+        defs.push({ kind: "seasons", label: tr("Request Seasons") + Chr(8230) })
     else if m.action.kind = "status"
         m.statusLabel.text = m.action.text
     end if
-    if m.libraryItem <> invalid then defs.push({ kind: "library", label: "Open in Library" })
-    if d <> invalid and m.watchlist <> invalid and m.watchlist.available then defs.push({ kind: "addToList", label: "Add to List" })
+    if m.libraryItem <> invalid then defs.push({ kind: "library", label: tr("Open in Library") })
+    if d <> invalid and m.watchlist <> invalid and m.watchlist.available then defs.push({ kind: "addToList", label: tr("Add to List") })
     m.buttons = defs
     if m.btnIdx >= defs.count() then m.btnIdx = 0
     ' A status line and buttons share the row: buttons move down under it.
@@ -241,7 +242,7 @@ sub showListPicker()
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = ListsModel.pickerTitle(m.details.title)
     buttons = ListsModel.pickerLabels([m.listRow], false)
-    buttons.push("Cancel")
+    buttons.push(tr("Cancel"))
     dialog.buttons = buttons
     dialog.observeFieldScoped("buttonSelected", "onListPickerButton")
     m.top.getScene().dialog = dialog
@@ -279,7 +280,7 @@ sub onApiResponse()
             ' Re-read so the picker says "Already on this list" next time.
             send({ action: "lists", op: "watchlistView" })
         else
-            m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
         end if
     end if
     pump()

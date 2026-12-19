@@ -48,6 +48,10 @@
         <translation>%1 e %2, então esta lista pode estar incompleta.</translation>
     </message>
     <message>
+        <source>%1 available</source>
+        <translation>%1 disponíveis</translation>
+    </message>
+    <message>
         <source>%1 converting</source>
         <translation>%1 convertendo</translation>
     </message>
@@ -120,6 +124,14 @@
         <translation>%1 de %2 encontrados em %3</translation>
     </message>
     <message>
+        <source>%1 of %2 movie requests left</source>
+        <translation>%1 de %2 solicitações de filmes restantes</translation>
+    </message>
+    <message>
+        <source>%1 of %2 season requests left</source>
+        <translation>%1 de %2 solicitações de temporadas restantes</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%1 de %2 assistidos</translation>
     </message>
@@ -128,12 +140,28 @@
         <translation>%1 de saída</translation>
     </message>
     <message>
+        <source>%1 pending</source>
+        <translation>%1 pendentes</translation>
+    </message>
+    <message>
+        <source>%1 processing</source>
+        <translation>%1 processando</translation>
+    </message>
+    <message>
         <source>%1 providers</source>
         <translation>%1 provedores</translation>
     </message>
     <message>
+        <source>%1 requests</source>
+        <translation>%1 solicitações</translation>
+    </message>
+    <message>
         <source>%1 results for "%2"</source>
         <translation>%1 resultados para "%2"</translation>
+    </message>
+    <message>
+        <source>%1 seasons</source>
+        <translation>%1 temporadas</translation>
     </message>
     <message>
         <source>%1 servers</source>
@@ -170,6 +198,10 @@
     <message>
         <source>%1 while it's disabled</source>
         <translation>%1 enquanto estiver desativado</translation>
+    </message>
+    <message>
+        <source>%1% downloaded</source>
+        <translation>%1% baixado</translation>
     </message>
     <message>
         <source>%1% full</source>
@@ -332,6 +364,18 @@
         <translation>Ativo</translation>
     </message>
     <message>
+        <source>Add %1 servers</source>
+        <translation>Adicionar %1 servidores</translation>
+    </message>
+    <message>
+        <source>Add 1 server</source>
+        <translation>Adicionar 1 servidor</translation>
+    </message>
+    <message>
+        <source>Add servers</source>
+        <translation>Adicionar servidores</translation>
+    </message>
+    <message>
         <source>Add to Channel</source>
         <translation>Adicionar ao canal</translation>
     </message>
@@ -396,8 +440,24 @@
         <translation>App: %1</translation>
     </message>
     <message>
+        <source>Approve</source>
+        <translation>Aprovar</translation>
+    </message>
+    <message>
+        <source>Approved</source>
+        <translation>Aprovado</translation>
+    </message>
+    <message>
+        <source>Approved %1</source>
+        <translation>Aprovado %1</translation>
+    </message>
+    <message>
         <source>Approved - signing in...</source>
         <translation>Aprovado - entrando...</translation>
+    </message>
+    <message>
+        <source>Approved, but it couldn't be sent for download</source>
+        <translation>Aprovado, mas não foi possível enviar para download</translation>
     </message>
     <message>
         <source>Apr</source>
@@ -418,6 +478,14 @@
     <message>
         <source>Arranger</source>
         <translation>Arranjador</translation>
+    </message>
+    <message>
+        <source>Arrived</source>
+        <translation>Chegou</translation>
+    </message>
+    <message>
+        <source>Arrived %1</source>
+        <translation>Chegou %1</translation>
     </message>
     <message>
         <source>Artist</source>
@@ -496,8 +564,16 @@
         <translation>Pular abertura automaticamente</translation>
     </message>
     <message>
+        <source>Available</source>
+        <translation>Disponível</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Voltar</translation>
+    </message>
+    <message>
+        <source>Back close</source>
+        <translation>Voltar fechar</translation>
     </message>
     <message>
         <source>Back done</source>
@@ -524,6 +600,10 @@
         <translation>Taxa de bits: %1</translation>
     </message>
     <message>
+        <source>Blocklisted</source>
+        <translation>Na lista de bloqueio</translation>
+    </message>
+    <message>
         <source>Buffering...</source>
         <translation>Carregando buffer...</translation>
     </message>
@@ -542,6 +622,10 @@
     <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Cancel Request</source>
+        <translation>Cancelar solicitação</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -616,6 +700,18 @@
         <translation>Fechar</translation>
     </message>
     <message>
+        <source>Coming</source>
+        <translation>Em breve</translation>
+    </message>
+    <message>
+        <source>Coming soon</source>
+        <translation>Em breve</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Concluído</translation>
+    </message>
+    <message>
         <source>Composer</source>
         <translation>Compositor</translation>
     </message>
@@ -628,8 +724,16 @@
         <translation>Conectar</translation>
     </message>
     <message>
+        <source>Connect a Seerr account in Settings &gt; Requests. Press OK to set it up.</source>
+        <translation>Conecte uma conta Seerr em Ajustes &gt; Solicitações. Pressione OK para configurar.</translation>
+    </message>
+    <message>
         <source>Connect to your Jellyfin server</source>
         <translation>Conecte-se ao seu servidor Jellyfin</translation>
+    </message>
+    <message>
+        <source>Connect your Seerr account to request movies and shows that aren't on the server.</source>
+        <translation>Conecte sua conta Seerr para solicitar filmes e séries que não estão no servidor.</translation>
     </message>
     <message>
         <source>Connecting to %1…</source>
@@ -748,12 +852,24 @@
         <translation>Não foi possível acessar %1</translation>
     </message>
     <message>
+        <source>Couldn't reach %1. Check it's on.</source>
+        <translation>Não foi possível acessar %1. Verifique se está ligado.</translation>
+    </message>
+    <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
         <translation>Não foi possível acessar %1. Verifique se está ligado e tente novamente.</translation>
     </message>
     <message>
+        <source>Couldn't reach plex.tv. Still trying...</source>
+        <translation>Não foi possível acessar plex.tv. Ainda tentando...</translation>
+    </message>
+    <message>
         <source>Couldn't reach plex.tv. Try again.</source>
         <translation>Não foi possível acessar plex.tv. Tente novamente.</translation>
+    </message>
+    <message>
+        <source>Couldn't reach the request server.</source>
+        <translation>Não foi possível acessar o servidor de solicitações.</translation>
     </message>
     <message>
         <source>Couldn't reach the server. Try again.</source>
@@ -844,6 +960,14 @@
         <translation>dezembro</translation>
     </message>
     <message>
+        <source>Decline</source>
+        <translation>Recusar</translation>
+    </message>
+    <message>
+        <source>Declined</source>
+        <translation>Recusado</translation>
+    </message>
+    <message>
         <source>Default</source>
         <translation>Padrão</translation>
     </message>
@@ -868,8 +992,16 @@
         <translation>Excluir canal</translation>
     </message>
     <message>
+        <source>Delete Request</source>
+        <translation>Excluir solicitação</translation>
+    </message>
+    <message>
         <source>Delete this item?</source>
         <translation>Excluir este item?</translation>
+    </message>
+    <message>
+        <source>Deleted</source>
+        <translation>Excluído</translation>
     </message>
     <message>
         <source>Delivered: %1</source>
@@ -910,6 +1042,10 @@
     <message>
         <source>Disconnect Plex?</source>
         <translation>Desconectar o Plex?</translation>
+    </message>
+    <message>
+        <source>Discover</source>
+        <translation>Descobrir</translation>
     </message>
     <message>
         <source>Discover Servers</source>
@@ -954,6 +1090,14 @@
     <message>
         <source>Episodes</source>
         <translation>Episódios</translation>
+    </message>
+    <message>
+        <source>Every season is on the server or requested</source>
+        <translation>Todas as temporadas estão no servidor ou foram solicitadas</translation>
+    </message>
+    <message>
+        <source>Everyone</source>
+        <translation>Todos</translation>
     </message>
     <message>
         <source>External</source>
@@ -1200,6 +1344,10 @@
         <translation>junho</translation>
     </message>
     <message>
+        <source>Keep Request</source>
+        <translation>Manter solicitação</translation>
+    </message>
+    <message>
         <source>Korean</source>
         <translation>Coreano</translation>
     </message>
@@ -1332,6 +1480,10 @@
         <translation>Atualização de metadados iniciada</translation>
     </message>
     <message>
+        <source>Mine</source>
+        <translation>Minhas</translation>
+    </message>
+    <message>
         <source>Mode: %1</source>
         <translation>Modo: %1</translation>
     </message>
@@ -1460,6 +1612,10 @@
         <translation>Nenhuma atividade recente</translation>
     </message>
     <message>
+        <source>No requests here.</source>
+        <translation>Nenhuma solicitação aqui.</translation>
+    </message>
+    <message>
         <source>No results found for "%1"</source>
         <translation>Nenhum resultado para "%1"</translation>
     </message>
@@ -1480,12 +1636,24 @@
         <translation>Norueguês</translation>
     </message>
     <message>
+        <source>Not aired</source>
+        <translation>Não exibido</translation>
+    </message>
+    <message>
         <source>Not detected</source>
         <translation>Não detectado</translation>
     </message>
     <message>
         <source>Not installed</source>
         <translation>Não instalado</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Não definido</translation>
+    </message>
+    <message>
+        <source>Not set up</source>
+        <translation>Não configurado</translation>
     </message>
     <message>
         <source>Not signed in. Use an https address to keep your password private.</source>
@@ -1502,6 +1670,10 @@
     <message>
         <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
         <translation>Nenhum servidor Jellyfin respondeu nesse endereço. Verifique o endereço e a porta.</translation>
+    </message>
+    <message>
+        <source>Nothing found for "%1"</source>
+        <translation>Nada encontrado para “%1”</translation>
     </message>
     <message>
         <source>Nothing to shuffle in this library</source>
@@ -1536,6 +1708,10 @@
         <translation>OK alternar</translation>
     </message>
     <message>
+        <source>OK tick or untick</source>
+        <translation>OK marcar ou desmarcar</translation>
+    </message>
+    <message>
         <source>OK: Details (this app can't be stopped or messaged remotely)</source>
         <translation>OK: Detalhes (este app não pode ser parado nem receber mensagens remotamente)</translation>
     </message>
@@ -1556,6 +1732,10 @@
         <translation>Desativado</translation>
     </message>
     <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
         <source>On</source>
         <translation>Ativado</translation>
     </message>
@@ -1564,12 +1744,24 @@
         <translation>No ar agora em %1</translation>
     </message>
     <message>
+        <source>On server</source>
+        <translation>No servidor</translation>
+    </message>
+    <message>
+        <source>On your phone or computer, go to plex.tv/link and enter this code. This screen updates once it's linked.</source>
+        <translation>No seu celular ou computador, acesse plex.tv/link e digite este código. Esta tela é atualizada quando a conta for vinculada.</translation>
+    </message>
+    <message>
         <source>On your phone or computer, go to plex.tv/link and enter:</source>
         <translation>No seu celular ou computador, acesse plex.tv/link e digite:</translation>
     </message>
     <message>
         <source>On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:</source>
         <translation>No seu celular ou computador, entre no Jellyfin, abra o Quick Connect no menu do usuário e digite este código:</translation>
+    </message>
+    <message>
+        <source>On your server</source>
+        <translation>No seu servidor</translation>
     </message>
     <message>
         <source>Only an admin can check this</source>
@@ -1596,6 +1788,10 @@
         <translation>Abrir temporada</translation>
     </message>
     <message>
+        <source>Open in Library</source>
+        <translation>Abrir na biblioteca</translation>
+    </message>
+    <message>
         <source>Options</source>
         <translation>Opções</translation>
     </message>
@@ -1616,6 +1812,14 @@
         <translation>EM PAUSA</translation>
     </message>
     <message>
+        <source>Partially Available</source>
+        <translation>Parcialmente disponível</translation>
+    </message>
+    <message>
+        <source>Partly on server</source>
+        <translation>Parcialmente no servidor</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Senha</translation>
     </message>
@@ -1630,6 +1834,14 @@
     <message>
         <source>Pause</source>
         <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Pendente</translation>
+    </message>
+    <message>
+        <source>Pick at least one season.</source>
+        <translation>Escolha pelo menos uma temporada.</translation>
     </message>
     <message>
         <source>Play</source>
@@ -1692,12 +1904,24 @@
         <translation>Servidores Plex neste Roku</translation>
     </message>
     <message>
+        <source>Plex sign-in is taking a while. Still trying...</source>
+        <translation>O login no Plex está demorando. Ainda tentando...</translation>
+    </message>
+    <message>
         <source>Plugin status is unknown until it answers. Select to try again.</source>
         <translation>O status do plugin é desconhecido até que ele responda. Selecione para tentar novamente.</translation>
     </message>
     <message>
         <source>Polish</source>
         <translation>Polonês</translation>
+    </message>
+    <message>
+        <source>Popular Movies</source>
+        <translation>Filmes populares</translation>
+    </message>
+    <message>
+        <source>Popular Series</source>
+        <translation>Séries populares</translation>
     </message>
     <message>
         <source>Portuguese</source>
@@ -1718,6 +1942,10 @@
     <message>
         <source>Press Back to cancel</source>
         <translation>Pressione Voltar para cancelar</translation>
+    </message>
+    <message>
+        <source>Press OK on Search to look for a movie or show on %1.</source>
+        <translation>Pressione OK em Buscar para procurar um filme ou série no %1.</translation>
     </message>
     <message>
         <source>Press OK to change</source>
@@ -1742,6 +1970,10 @@
     <message>
         <source>Press Select to try again, or Back to leave.</source>
         <translation>Pressione Selecionar para tentar novamente ou Voltar para sair.</translation>
+    </message>
+    <message>
+        <source>Processing</source>
+        <translation>Processando</translation>
     </message>
     <message>
         <source>Producer</source>
@@ -1794,6 +2026,10 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
+    </message>
+    <message>
+        <source>Recent Requests</source>
+        <translation>Solicitações recentes</translation>
     </message>
     <message>
         <source>Recent Searches</source>
@@ -1868,16 +2104,48 @@
         <translation>Repetir</translation>
     </message>
     <message>
+        <source>Request</source>
+        <translation>Solicitar</translation>
+    </message>
+    <message>
+        <source>Request %1 seasons</source>
+        <translation>Solicitar %1 temporadas</translation>
+    </message>
+    <message>
+        <source>Request 1 season</source>
+        <translation>Solicitar 1 temporada</translation>
+    </message>
+    <message>
         <source>Request Missing Seasons</source>
         <translation>Solicitar temporadas ausentes</translation>
+    </message>
+    <message>
+        <source>Request Seasons</source>
+        <translation>Solicitar temporadas</translation>
+    </message>
+    <message>
+        <source>Requested</source>
+        <translation>Solicitado</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>%1 solicitado</translation>
     </message>
     <message>
         <source>Requesting a code...</source>
         <translation>Solicitando um código...</translation>
     </message>
     <message>
+        <source>Requesting...</source>
+        <translation>Solicitando...</translation>
+    </message>
+    <message>
         <source>Requests</source>
         <translation>Solicitações</translation>
+    </message>
+    <message>
+        <source>Requests server</source>
+        <translation>Servidor de solicitações</translation>
     </message>
     <message>
         <source>Requests sign-in</source>
@@ -1894,6 +2162,10 @@
     <message>
         <source>Restart pending</source>
         <translation>Reinício pendente</translation>
+    </message>
+    <message>
+        <source>Results for "%1"</source>
+        <translation>Resultados para “%1”</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -1942,6 +2214,10 @@
     <message>
         <source>S%1E%2</source>
         <translation>T%1E%2</translation>
+    </message>
+    <message>
+        <source>S%1–%2</source>
+        <translation>T%1–%2</translation>
     </message>
     <message>
         <source>Sample rate not supported</source>
@@ -2000,6 +2276,10 @@
         <translation>Buscar</translation>
     </message>
     <message>
+        <source>Search %1</source>
+        <translation>Buscar em %1</translation>
+    </message>
+    <message>
         <source>Search movies, shows...</source>
         <translation>Buscar filmes, séries...</translation>
     </message>
@@ -2038,6 +2318,22 @@
     <message>
         <source>Seasons</source>
         <translation>Temporadas</translation>
+    </message>
+    <message>
+        <source>Seasons %1–%2</source>
+        <translation>Temporadas %1–%2</translation>
+    </message>
+    <message>
+        <source>Seerr Email or Username</source>
+        <translation>E-mail ou nome de usuário do Seerr</translation>
+    </message>
+    <message>
+        <source>Seerr didn't allow that.</source>
+        <translation>O Seerr não permitiu isso.</translation>
+    </message>
+    <message>
+        <source>Seerr user</source>
+        <translation>Usuário do Seerr</translation>
     </message>
     <message>
         <source>Select a Server</source>
@@ -2108,8 +2404,24 @@
         <translation>A sessão não é mais válida.</translation>
     </message>
     <message>
+        <source>Set by your server</source>
+        <translation>Definido pelo seu servidor</translation>
+    </message>
+    <message>
+        <source>Set your Seerr server's address first.</source>
+        <translation>Defina primeiro o endereço do seu servidor Seerr.</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Shared</source>
+        <translation>Compartilhado</translation>
+    </message>
+    <message>
+        <source>Shared by %1</source>
+        <translation>Compartilhado por %1</translation>
     </message>
     <message>
         <source>Shared lists won't show who owns them, and there's no Watchlist or Wrapped</source>
@@ -2176,6 +2488,10 @@
         <translation>Sair do Plex?</translation>
     </message>
     <message>
+        <source>Sign in to %1 in Settings &gt; Requests.</source>
+        <translation>Entre no %1 em Ajustes &gt; Solicitações.</translation>
+    </message>
+    <message>
         <source>Sign in to Plex first.</source>
         <translation>Entre no Plex primeiro.</translation>
     </message>
@@ -2188,12 +2504,24 @@
         <translation>Entre com sua conta Plex</translation>
     </message>
     <message>
+        <source>Sign out of %1? Requests disappear from Sashimi until you sign in again.</source>
+        <translation>Sair do %1? As solicitações somem do Sashimi até você entrar novamente.</translation>
+    </message>
+    <message>
+        <source>Sign-in expired</source>
+        <translation>Login expirado</translation>
+    </message>
+    <message>
         <source>Signed in as %1</source>
         <translation>Conectado como %1</translation>
     </message>
     <message>
         <source>Signed out of Plex.</source>
         <translation>Você saiu do Plex.</translation>
+    </message>
+    <message>
+        <source>Signing in...</source>
+        <translation>Entrando...</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2266,6 +2594,10 @@
     <message>
         <source>Start Over</source>
         <translation>Recomeçar</translation>
+    </message>
+    <message>
+        <source>Start with your Seerr server's address.</source>
+        <translation>Comece pelo endereço do seu servidor Seerr.</translation>
     </message>
     <message>
         <source>Starts in %1 min on %2</source>
@@ -2392,6 +2724,10 @@
         <translation>Tailandês</translation>
     </message>
     <message>
+        <source>That Plex account doesn't have access to %1.</source>
+        <translation>Essa conta Plex não tem acesso a %1.</translation>
+    </message>
+    <message>
         <source>That Quick Connect code is no longer valid. Start again to get a new one.</source>
         <translation>Esse código do Quick Connect não é mais válido. Comece de novo para obter um novo.</translation>
     </message>
@@ -2416,6 +2752,14 @@
         <translation>Esse conteúdo não está disponível</translation>
     </message>
     <message>
+        <source>That doesn't look like a server address.</source>
+        <translation>Isso não parece um endereço de servidor.</translation>
+    </message>
+    <message>
+        <source>That email and password didn't work.</source>
+        <translation>Esse e-mail e senha não funcionaram.</translation>
+    </message>
+    <message>
         <source>That server is no longer saved.</source>
         <translation>Esse servidor não está mais salvo.</translation>
     </message>
@@ -2438,6 +2782,14 @@
     <message>
         <source>The licence text could not be loaded.</source>
         <translation>Não foi possível carregar o texto da licença.</translation>
+    </message>
+    <message>
+        <source>The request server answered with an error (%1).</source>
+        <translation>O servidor de solicitações respondeu com um erro (%1).</translation>
+    </message>
+    <message>
+        <source>The request server sent something unexpected.</source>
+        <translation>O servidor de solicitações enviou algo inesperado.</translation>
     </message>
     <message>
         <source>The server could not sign you in right now. Try again in a moment.</source>
@@ -2474,6 +2826,10 @@
     <message>
         <source>The server refused the connection. Check the port, and that Jellyfin is running.</source>
         <translation>O servidor recusou a conexão. Verifique a porta e se o Jellyfin está em execução.</translation>
+    </message>
+    <message>
+        <source>The server signed in but didn't start a session. Check the server address.</source>
+        <translation>O servidor autenticou, mas não iniciou uma sessão. Verifique o endereço do servidor.</translation>
     </message>
     <message>
         <source>The server would not accept the sign-in. Check the server address, username and password.</source>
@@ -2580,6 +2936,10 @@
         <translation>Cache de transcodificação</translation>
     </message>
     <message>
+        <source>Trending</source>
+        <translation>Em alta</translation>
+    </message>
+    <message>
         <source>Try Again</source>
         <translation>Tentar novamente</translation>
     </message>
@@ -2632,6 +2992,14 @@
         <translation>Fluxo de áudio desconhecido</translation>
     </message>
     <message>
+        <source>Unknown request.</source>
+        <translation>Solicitação desconhecida.</translation>
+    </message>
+    <message>
+        <source>Unknown title</source>
+        <translation>Título desconhecido</translation>
+    </message>
+    <message>
         <source>Unknown video stream</source>
         <translation>Fluxo de vídeo desconhecido</translation>
     </message>
@@ -2652,6 +3020,14 @@
         <translation>Em breve</translation>
     </message>
     <message>
+        <source>Upcoming Movies</source>
+        <translation>Filmes em breve</translation>
+    </message>
+    <message>
+        <source>Upcoming Series</source>
+        <translation>Séries em breve</translation>
+    </message>
+    <message>
         <source>Updated</source>
         <translation>Atualizado</translation>
     </message>
@@ -2660,8 +3036,16 @@
         <translation>Usar avaliações de episódios</translation>
     </message>
     <message>
+        <source>Use a Seerr username instead</source>
+        <translation>Usar um nome de usuário do Seerr</translation>
+    </message>
+    <message>
         <source>Use for All Videos</source>
         <translation>Usar para todos os vídeos</translation>
+    </message>
+    <message>
+        <source>User %1</source>
+        <translation>Usuário %1</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2722,6 +3106,10 @@
     <message>
         <source>View Mode</source>
         <translation>Modo de exibição</translation>
+    </message>
+    <message>
+        <source>View Title</source>
+        <translation>Ver título</translation>
     </message>
     <message>
         <source>View, Sort &amp; Filter</source>
@@ -2796,8 +3184,32 @@
         <translation>Você pode adicioná-lo de volta entrando novamente.</translation>
     </message>
     <message>
+        <source>You can't do that to this request.</source>
+        <translation>Você não pode fazer isso com esta solicitação.</translation>
+    </message>
+    <message>
+        <source>You've used all %1 of your movie requests</source>
+        <translation>Você usou todas as %1 solicitações de filmes</translation>
+    </message>
+    <message>
+        <source>You've used all %1 of your season requests</source>
+        <translation>Você usou todas as %1 solicitações de temporadas</translation>
+    </message>
+    <message>
+        <source>Your Plex sign-in ended. Try again.</source>
+        <translation>Seu login do Plex terminou. Tente novamente.</translation>
+    </message>
+    <message>
         <source>Your Plex sign-in expired. Sign in again.</source>
         <translation>Seu login do Plex expirou. Entre novamente.</translation>
+    </message>
+    <message>
+        <source>Your Requests</source>
+        <translation>Suas solicitações</translation>
+    </message>
+    <message>
+        <source>Your Watchlist</source>
+        <translation>Sua lista para assistir</translation>
     </message>
     <message>
         <source>Your Watchlist stays as it is and stops syncing with Plex.</source>
@@ -2812,8 +3224,20 @@
         <translation>Sua sessão expirou. Entre novamente.</translation>
     </message>
     <message>
+        <source>Your sign-in to %1 expired. Press OK to sign in again.</source>
+        <translation>Seu login no %1 expirou. Pressione OK para entrar novamente.</translation>
+    </message>
+    <message>
+        <source>Your sign-in to %1 expired. Sign in again to see and make requests.</source>
+        <translation>Seu login no %1 expirou. Entre novamente para ver e fazer solicitações.</translation>
+    </message>
+    <message>
         <source>Your sign-in to this server expired. Sign in again.</source>
         <translation>Seu login neste servidor expirou. Entre novamente.</translation>
+    </message>
+    <message>
+        <source>Yours</source>
+        <translation>Seu</translation>
     </message>
     <message>
         <source>Zoom</source>
@@ -2848,6 +3272,14 @@
         <translation>agora</translation>
     </message>
     <message>
+        <source>resets over %1 days</source>
+        <translation>reinicia em %1 dias</translation>
+    </message>
+    <message>
+        <source>resets over 1 day</source>
+        <translation>reinicia em 1 dia</translation>
+    </message>
+    <message>
         <source>resolution</source>
         <translation>resolução</translation>
     </message>
@@ -2880,12 +3312,24 @@
         <translation>esta transmissão</translation>
     </message>
     <message>
+        <source>today</source>
+        <translation>hoje</translation>
+    </message>
+    <message>
         <source>video codec</source>
         <translation>codec de vídeo</translation>
     </message>
     <message>
         <source>viewer</source>
         <translation>espectador</translation>
+    </message>
+    <message>
+        <source>waiting for approval</source>
+        <translation>aguardando aprovação</translation>
+    </message>
+    <message>
+        <source>yesterday</source>
+        <translation>ontem</translation>
     </message>
     <message>
         <source>your server</source>
