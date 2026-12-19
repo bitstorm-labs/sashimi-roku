@@ -1,0 +1,46 @@
+import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/ServerPlugins.bs"
+
+' Settings > Server Plugins' calls, over Http.send against the active
+' Jellyfin server; every decision about the answers is ServerPlugins' (tested
+' off-device). Runs on SettingsScreen's own JellyfinApi task (pluginsTask).
+namespace ServerPluginsApi
+
+    ' The screen's state: { failed: true } when the server couldn't be asked
+    ' (never "not installed": an unreachable server says nothing about its
+    ' plugins), else { isAdmin, serverName, serverVersion, rows }.
+    function fetch(isAdmin as boolean, fallbackName as string) as object
+        ' The public endpoint, so the header reads the same for everyone.
+        info = Http.send("GET", "/System/Info/Public")
+        out = { isAdmin: isAdmin, serverName: ServerPlugins.serverName(info.data, fallbackName), serverVersion: ServerPlugins.serverVersion(info.data), rows: invalid }
+        if isAdmin
+            r = Http.send("GET", "/Plugins")
+            outcome = ServerPlugins.adminOutcome(r.code)
+            if outcome = "rows"
+                out.rows = ServerPlugins.adminRows(r.data)
+            else if outcome = "probe"
+                ' Admin rights removed since sign-in: probe like anyone else.
+                out.isAdmin = false
+                out.rows = probedRows()
+            end if
+        else
+            out.rows = probedRows()
+        end if
+        if out.rows = invalid then return { failed: true }
+        return out
+    end function
+
+    ' Every plugin with a route of its own; invalid if any probe failed, so a
+    ' flaky network can't masquerade as "not detected".
+    function probedRows() as dynamic
+        results = {}
+        for each p in ServerPlugins.catalog()
+            if p.probe = "" then continue for
+            res = ServerPlugins.probeResult(Http.send("GET", p.probe).code)
+            if res = "failed" then return invalid
+            results[p.id] = res
+        end for
+        return ServerPlugins.probedRows(results)
+    end function
+
+end namespace

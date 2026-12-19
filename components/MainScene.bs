@@ -88,6 +88,10 @@ sub init()
     m.sidebar.observeFieldScoped("descend", "onSidebarDescend")
     m.sidebar.observeFieldScoped("switchServer", "onSidebarSwitchServer")
 
+    ' Switch Server's dialog and its "More Plex servers" (no visuals).
+    m.serverSwitcher = createObject("roSGNode", "ServerSwitcher")
+    m.top.appendChild(m.serverSwitcher)
+
     ' Global toast overlay (always on top)
     m.toast = createObject("roSGNode", "ToastOverlay")
 
@@ -368,33 +372,11 @@ sub failDeepLink()
     m.global.toastMessage = { message: "That content isn't available" }
 end sub
 
-' Settings/home ask for a server switch via m.global.switchServerId.
+' Settings/home ask for a server switch via m.global.switchServerId. The
+' dialog (saved servers, then the Plex account's unsaved ones) is
+' ServerSwitcher's.
 sub showServerSwitchDialog()
-    m.svChoices = Servers.getAll()
-    dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Switch Server"
-    buttons = []
-    activeId = Servers.getActiveId()
-    for each s in m.svChoices
-        buttons.push(ServerKind.switchLabel(s, s.id = activeId))
-    end for
-    buttons.push("+ Add Server")
-    buttons.push("Cancel")
-    dialog.buttons = buttons
-    dialog.observeFieldScoped("buttonSelected", "onServerDialogButton")
-    m.top.getScene().dialog = dialog
-end sub
-
-sub onServerDialogButton()
-    dialog = m.top.getScene().dialog
-    if dialog = invalid then return
-    idx = dialog.buttonSelected
-    dialog.close = true
-    if idx < m.svChoices.count()
-        m.global.switchServerId = m.svChoices[idx].id
-    else if idx = m.svChoices.count()
-        m.global.switchServerId = "__add__"
-    end if
+    m.serverSwitcher.open = true
 end sub
 
 sub onSwitchServer()
@@ -489,6 +471,9 @@ end sub
 
 sub finishOpen(deepLink as boolean, detailItem as dynamic)
     enterMainUI()
+    ' The Plex account's unsaved servers, fetched before Switch Server first
+    ' opens (no Plex sign-in, no call).
+    m.serverSwitcher.warm = true
     if detailItem <> invalid then showDetailScreen(detailItem)
     if deepLink then processDeepLink()
 end sub

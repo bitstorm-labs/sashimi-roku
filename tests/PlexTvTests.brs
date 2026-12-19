@@ -12,6 +12,7 @@ sub main()
     testPreselect(t)
     testHeaders(t)
     testParseSparse(t)
+    testClearsSignIn(t)
     testParseUser(t)
     testIdentityMatches(t)
     testServerTag(t)
@@ -144,6 +145,19 @@ sub testParseSparse(t as object)
     eq(t, "missing presence ticked", PlexTv_preselect(list[0]), true)
     eq(t, "missing presence tag", PlexTv_serverTag(list[0]), "Shared")
     eq(t, "explicit false offline", PlexTv_parseResources([{ provides: "server", presence: false }])[0].online, false)
+end sub
+
+' A refused account token ends the sign-in only when someone asked for the
+' servers (the sign-in pick list); Switch Server's background fetch of the
+' account's unsaved servers must never sign the Roku out of Plex.
+sub testClearsSignIn(t as object)
+    eq(t, "user-initiated 401 clears", PlexTv_clearsSignIn(401, false), true)
+    eq(t, "user-initiated 403 clears", PlexTv_clearsSignIn(403, false), true)
+    eq(t, "background 401 keeps the sign-in", PlexTv_clearsSignIn(401, true), false)
+    eq(t, "background 403 keeps the sign-in", PlexTv_clearsSignIn(403, true), false)
+    eq(t, "an outage never clears", PlexTv_clearsSignIn(500, false), false)
+    eq(t, "a timeout never clears", PlexTv_clearsSignIn(0, false), false)
+    eq(t, "success never clears", PlexTv_clearsSignIn(200, false), false)
 end sub
 
 sub testParseUser(t as object)

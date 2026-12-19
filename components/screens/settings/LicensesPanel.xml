@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Settings > Licenses (Apple's LicensesView): the open-source components
+     bundled in the channel; OK on one shows its full licence text, one
+     paragraph block at a time (Licenses.bs). -->
+<component name="LicensesPanel" extends="Group">
+    <interface>
+        <field id="close" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <!-- Opaque: the Settings list must not show through. -->
+        <Rectangle width="1920" height="1080" color="#121215" />
+        <Label id="title" text="Licenses" color="#FFFFFF" translation="[560, 90]" width="1200">
+            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
+        </Label>
+        <!-- The text view scrolls inside this window (below the title). -->
+        <Group id="viewport" translation="[0, 0]" clippingRect="[0, 160, 1920, 920]">
+            <Group id="body" translation="[560, 170]" />
+        </Group>
+    </children>
+</component>

@@ -10,6 +10,7 @@ import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
 import "pkg:/source/utils/ListsApi.bs"
 import "pkg:/source/utils/WrappedApi.bs"
+import "pkg:/source/utils/ServerPluginsApi.bs"
 import "pkg:/components/tasks/PlexApi.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/DetailActions.bs"
@@ -198,6 +199,8 @@ sub processRequest()
         doLists(request)
     else if action = "wrapped"
         doWrapped(request)
+    else if action = "serverPlugins"
+        doServerPlugins(request)
     else
         #if DEBUG
             print "[API] Unknown action: " + action
@@ -2313,6 +2316,14 @@ sub doWrapped(request as object)
     year = 0
     if request.year <> invalid then year = request.year
     m.top.response = { action: "wrapped", key: request.key, year: year, view: WrappedApi.fetch(tz, year) }
+end sub
+
+' Settings > Server Plugins. The key comes back untouched so Settings can
+' drop an answer meant for another server, user or admin flag.
+sub doServerPlugins(request as object)
+    fallback = ""
+    if request.fallbackName <> invalid then fallback = request.fallbackName
+    m.top.response = { action: "serverPlugins", key: request.key, state: ServerPluginsApi.fetch(request.isAdmin = true, fallback) }
 end sub
 
 function isOkStatus(code as integer) as boolean

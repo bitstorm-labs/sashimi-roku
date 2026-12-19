@@ -128,6 +128,22 @@ namespace PlexTv
         return out
     end function
 
+    ' Whether plex.tv refusing the account token (401/403) on the resources
+    ' list ends the Plex sign-in. Only when someone asked for the servers
+    ' (the sign-in pick list, a re-auth): Switch Server's background fetch of
+    ' the account's unsaved servers just shows none, never signing the Roku
+    ' out of Plex behind the viewer's back.
+    function clearsSignIn(code as integer, background as boolean) as boolean
+        if background then return false
+        return code = 401 or code = 403
+    end function
+
+    ' Whether a plexResources request is a background fetch (PlexApi reads
+    ' this off the request it was sent; ServerSwitch.resourcesRequest sets it).
+    function requestIsBackground(request as dynamic) as boolean
+        return type(request) = "roAssociativeArray" and request.background = true
+    end function
+
     function userUrl() as string
         return "https://plex.tv/api/v2/user"
     end function

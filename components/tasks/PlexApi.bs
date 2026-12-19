@@ -69,7 +69,7 @@ namespace PlexApi
         else if request.action = "plexPinCheck"
             out = tvPinCheck(request)
         else if request.action = "plexResources"
-            out = tvResources()
+            out = tvResources(PlexTv.requestIsBackground(request))
         else if request.action = "plexResolve"
             out = tvResolve(request)
         end if
@@ -101,13 +101,15 @@ namespace PlexApi
     end function
 
     ' The account's servers as { name, machineId, accessToken, owned,
-    ' ownerName, online, connections }. A refused token ends the sign-in.
-    function tvResources() as object
+    ' ownerName, online, connections }. A refused token ends the sign-in,
+    ' except on a background fetch (PlexTv.clearsSignIn), which only reports
+    ' it as unauthorized.
+    function tvResources(background = false as boolean) as object
         tok = PlexAccount.token()
         if tok = "" then return { success: false, unauthorized: true, error: "Sign in to Plex first." }
         r = PlexHttp.sendTo("GET", PlexTv.resourcesUrl(), tok, 0)
         if r.code = 401 or r.code = 403
-            PlexAccount.clear()
+            if PlexTv.clearsSignIn(r.code, background) then PlexAccount.clear()
             return { success: false, unauthorized: true, error: "Your Plex sign-in expired. Sign in again." }
         end if
         if not r.ok then return { success: false, error: "Couldn't reach plex.tv. Try again." }

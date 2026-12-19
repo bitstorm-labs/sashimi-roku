@@ -1,0 +1,419 @@
+' Settings > Server Plugins (Apple's ServerPluginCatalog, #269): which of the
+' Jellyfin plugins Sashimi uses the connected server has; for admins their
+' version and Jellyfin status from GET /Plugins, for everyone else whether
+' the plugin's own route answers. Pure (no registry, no network) so
+' tests/ServerPluginsTests.brs runs it off-device; ServerPluginsApi does the
+' HTTP and SettingsScreen / ServerPluginsPanel draw it. Same vectors as
+' Apple's SashimiTests/ServerPluginsTests.swift.
+namespace ServerPlugins
+
+    ' Every plugin Sashimi uses, in the screen's order. Each is optional: the
+    ' app keeps a fallback for every one. providers are matched by install
+    ' GUID (dashless, as the server writes them), the name as a fallback;
+    ' probe is the route a non-admin can call ("" when there is none: Theme
+    ' Songs and the segment providers have no route of their own).
+    function catalog() as object
+        return [
+            {
+                id: "lists"
+                title: "Sashimi Lists"
+                purpose: "Shared lists, list owners, the Watchlist and Wrapped"
+                loss: "Shared lists won't show who owns them, and there's no Watchlist or Wrapped"
+                providers: [{ name: "Sashimi Lists", guid: "d95b448462cb487392c566a65b86b420" }]
+                probe: "/SashimiLists/Owners"
+            }
+            {
+                id: "channels"
+                title: "Channels"
+                purpose: "SashimiTV channels and the guide"
+                loss: "SashimiTV channels won't appear"
+                providers: [{ name: "Channels", guid: "7a3f1c925d644b089f216c8e5b0a4d73" }]
+                probe: "/VirtualChannels"
+            }
+            {
+                id: "continueWatching"
+                title: "Continue Watching"
+                purpose: "Server-ranked Continue Watching, Remove from row"
+                loss: "Continue Watching falls back to the app's own order"
+                providers: [{ name: "Continue Watching", guid: "a286cbd2ce2246adad0fd49491cce52a" }]
+                ' No userId: the caller's own row.
+                probe: "/ContinueWatching?limit=1"
+            }
+            {
+                id: "themeSongs"
+                title: "Theme Songs"
+                purpose: "Theme music on show and movie pages"
+                loss: "Show and movie pages stay silent"
+                providers: [{ name: "Theme Songs", guid: "d8d1d1a14d9e4d559a2e0a0a1f5b7c31" }]
+                probe: ""
+            }
+            {
+                ' Jellyfin's native /MediaSegments, which any of three
+                ' providers can fill.
+                id: "skipSegments"
+                title: "Skip segments"
+                purpose: "Skip Intro / Skip Credits buttons"
+                loss: "Skip Intro and Skip Credits won't appear"
+                providers: [
+                    { name: "Intro Skipper", guid: "c83d86bba1e04c35a113e2101cf4ee6b" }
+                    { name: "TheIntroDB", guid: "c9e41b9563e445e29db6b83df21ae5e7" }
+                    { name: "Segment Editor", guid: "ace21d44a4e54a85ae75acd2e24a9574" }
+                ]
+                probe: ""
+            }
+        ]
+    end function
+
+    ' ---------- Jellyfin's PluginStatus ----------
+
+    ' The server writes the enum's name; a server without the string-enum
+    ' converter sends its index instead. Returns "active", "restart",
+    ' "deleted", "disabled", "notSupported", "malfunctioned", "superseded"
+    ' (Jellyfin spells it "Superceded"), or the raw text for anything else.
+    function statusOf(raw as dynamic) as string
+        names = ["Active", "Restart", "Deleted", "Disabled", "NotSupported", "Malfunctioned", "Superceded"]
+        rawText = ""
+        if isNumber(raw)
+            n = Int(raw)
+            if n >= 0 and n < names.count() then rawText = names[n] else rawText = n.ToStr()
+        else
+            rawText = str(raw)
+        end if
+        l = LCase(rawText)
+        if l = "active" then return "active"
+        if l = "restart" then return "restart"
+        if l = "deleted" then return "deleted"
+        if l = "disabled" then return "disabled"
+        if l = "notsupported" then return "notSupported"
+        if l = "malfunctioned" then return "malfunctioned"
+        if l = "superceded" or l = "superseded" then return "superseded"
+        return "unknown:" + rawText
+    end function
+
+    ' When a plugin is listed twice (an update leaves the old copy
+    ' "Superceded" until the restart) the lowest rank wins.
+    function statusRank(status as string) as integer
+        order = ["active", "restart", "disabled", "notSupported", "malfunctioned", "deleted"]
+        for i = 0 to order.count() - 1
+            if order[i] = status then return i
+        end for
+        if status = "superseded" then return 7
+        return 6
+    end function
+
+    ' ---------- matching GET /Plugins ----------
+
+    ' Lower-case hex only, so dashed, braced and dashless GUIDs compare equal.
+    function normalizedGuid(guid as dynamic) as string
+        out = ""
+        s = LCase(str(guid))
+        for i = 1 to Len(s)
+            c = Mid(s, i, 1)
+            if (c >= "0" and c <= "9") or (c >= "a" and c <= "f") then out += c
+        end for
+        return out
+    end function
+
+    function normalizedName(name as dynamic) as string
+        out = ""
+        s = LCase(str(name))
+        for i = 1 to Len(s)
+            c = Mid(s, i, 1)
+            if (c >= "0" and c <= "9") or (c >= "a" and c <= "z") then out += c
+        end for
+        return out
+    end function
+
+    ' Jellyfin writes four-part .NET versions ("0.11.0.0"); the plugins are
+    ' released as three-part ones, so a trailing ".0" revision is dropped. A
+    ' real revision ("1.2.3.4") is kept. "" for none.
+    function displayVersion(version as dynamic) as string
+        v = str(version)
+        if v = "" then return ""
+        parts = v.Split(".")
+        if parts.count() <> 4 or parts[3] <> "0" then return v
+        return parts[0] + "." + parts[1] + "." + parts[2]
+    end function
+
+    ' The server's entry for a provider: by GUID, else by name; the best
+    ' status when it is listed more than once. invalid when absent.
+    function findInstalled(provider as object, installed as dynamic) as dynamic
+        if type(installed) <> "roArray" then return invalid
+        guid = normalizedGuid(provider.guid)
+        candidates = []
+        for each p in installed
+            if type(p) = "roAssociativeArray" and p.Id <> invalid and normalizedGuid(p.Id) = guid then candidates.push(p)
+        end for
+        if candidates.count() = 0
+            name = normalizedName(provider.name)
+            for each p in installed
+                if type(p) = "roAssociativeArray" and p.Name <> invalid and normalizedName(p.Name) = name then candidates.push(p)
+            end for
+        end if
+        best = invalid
+        for each p in candidates
+            if best = invalid or statusRank(statusOf(p.Status)) < statusRank(statusOf(best.Status)) then best = p
+        end for
+        return best
+    end function
+
+    ' ---------- badges ----------
+
+    ' A row's badge: { kind } with kind "status" (+ status), "providers"
+    ' (+ count: active segment providers), "notInstalled", and for
+    ' non-admins "detected", "notDetected" or "adminOnly" (no route to probe).
+    function badgeLabel(badge as object) as string
+        if badge.kind = "status"
+            s = badge.status
+            if s = "active" then return "Active"
+            if s = "restart" then return "Restart needed"
+            if s = "deleted" then return "Removed on restart"
+            if s = "disabled" then return "Disabled"
+            if s = "notSupported" then return "Not supported"
+            if s = "malfunctioned" then return "Failed to load"
+            if s = "superseded" then return "Superseded"
+            raw = Mid(s, Len("unknown:") + 1)
+            if raw = "" then return "Unknown"
+            return raw
+        end if
+        if badge.kind = "providers"
+            if badge.count = 1 then return "1 provider"
+            return badge.count.ToStr() + " providers"
+        end if
+        if badge.kind = "notInstalled" then return "Not installed"
+        if badge.kind = "detected" then return "Detected"
+        if badge.kind = "notDetected" then return "Not detected"
+        return "Only an admin can check this"
+    end function
+
+    ' "ok", "warning", "failure" or "neutral" (the Dashboard's tones).
+    function badgeTone(badge as object) as string
+        if badge.kind = "status"
+            s = badge.status
+            if s = "active" then return "ok"
+            if s = "restart" or s = "deleted" or s = "disabled" then return "warning"
+            if s = "notSupported" or s = "malfunctioned" then return "failure"
+            return "neutral"
+        end if
+        if badge.kind = "providers" or badge.kind = "detected" then return "ok"
+        return "neutral"
+    end function
+
+    ' The glyph before the label, Apple's ● ▲ ✕ ○ – in Inter's own
+    ' characters (SF Symbols have no Roku twin).
+    function badgeGlyph(badge as object) as string
+        if badge.kind = "adminOnly" then return Chr(8211)
+        if badge.kind = "notInstalled" or badge.kind = "notDetected" then return Chr(9675)
+        tone = badgeTone(badge)
+        if tone = "warning" then return Chr(9650)
+        if tone = "failure" then return Chr(10005)
+        return Chr(9679)
+    end function
+
+    function toneColor(tone as string) as string
+        if tone = "ok" then return "#7BD389FF"
+        if tone = "warning" then return "#F2B84BFF"
+        if tone = "failure" then return "#FF6B6BFF"
+        return "#8C8C8CFF"
+    end function
+
+    ' Rows a person should do something about; counted in the summary.
+    function needsAttention(badge as object) as boolean
+        tone = badgeTone(badge)
+        return tone = "warning" or tone = "failure"
+    end function
+
+    ' The plugin is on the server, whatever its state.
+    function isPresent(badge as object) as boolean
+        return badge.kind = "status" or badge.kind = "providers" or badge.kind = "detected"
+    end function
+
+    ' ---------- rows ----------
+
+    ' The text under the name: the purpose while it works, otherwise what the
+    ' app loses and what it is waiting on.
+    function rowDetail(plugin as object, badge as object) as string
+        loss = plugin.loss
+        if badge.kind = "notInstalled" or badge.kind = "notDetected" then return loss + " until this is installed"
+        if badge.kind = "status"
+            s = badge.status
+            if s = "restart" then return loss + " until Jellyfin restarts"
+            if s = "malfunctioned" then return loss + ": Jellyfin couldn't load it"
+            if s = "notSupported" then return loss + ": it doesn't support this Jellyfin version"
+            if s = "disabled" then return loss + " while it's disabled"
+            if s = "deleted" then return loss + " after the next restart"
+        end if
+        return plugin.purpose
+    end function
+
+    ' { id, title, version ("" for none), badge, detail, providerLine ("" for none) }
+    function makeRow(plugin as object, version as string, badge as object, providerLine = "" as string) as object
+        return { id: plugin.id, title: plugin.title, version: version, badge: badge, detail: rowDetail(plugin, badge), providerLine: providerLine }
+    end function
+
+    ' Admin rows from GET /Plugins (its parsed array).
+    function adminRows(installed as dynamic) as object
+        out = []
+        for each plugin in catalog()
+            if plugin.id = "skipSegments"
+                out.push(skipSegmentsRow(installed))
+                continue for
+            end if
+            found = findInstalled(plugin.providers[0], installed)
+            if found = invalid
+                out.push(makeRow(plugin, "", { kind: "notInstalled" }))
+            else
+                out.push(makeRow(plugin, displayVersion(found.Version), { kind: "status", status: statusOf(found.Status) }))
+            end if
+        end for
+        return out
+    end function
+
+    ' Skip segments counts as installed if any provider is: its badge counts
+    ' the active ones, and with none active takes the best provider's status.
+    function skipSegmentsRow(installed as dynamic) as object
+        plugin = catalogEntry("skipSegments")
+        parts = []
+        active = 0
+        best = invalid
+        for each provider in plugin.providers
+            found = findInstalled(provider, installed)
+            if found = invalid then continue for
+            v = displayVersion(found.Version)
+            if v = "" then parts.push(provider.name) else parts.push(provider.name + " " + v)
+            s = statusOf(found.Status)
+            if s = "active" then active++
+            if best = invalid or statusRank(s) < statusRank(best) then best = s
+        end for
+        badge = { kind: "notInstalled" }
+        if active > 0
+            badge = { kind: "providers", count: active }
+        else if best <> invalid
+            badge = { kind: "status", status: best }
+        end if
+        return makeRow(plugin, "", badge, parts.Join(" " + Chr(183) + " "))
+    end function
+
+    ' Non-admin rows from the probes: results maps a plugin id to
+    ' "detected" / "notDetected"; a plugin without one says only an admin
+    ' can check it.
+    function probedRows(results as object) as object
+        out = []
+        for each plugin in catalog()
+            r = results[plugin.id]
+            badge = { kind: "adminOnly" }
+            if r = "detected" then badge = { kind: "detected" }
+            if r = "notDetected" then badge = { kind: "notDetected" }
+            out.push(makeRow(plugin, "", badge))
+        end for
+        return out
+    end function
+
+    ' What a probe's status code says: 2xx, or a 403 that proves the route
+    ' is there, is "detected"; 404 "notDetected"; anything else (a timeout,
+    ' a 5xx) says nothing about the plugin: "failed".
+    function probeResult(code as integer) as string
+        if (code >= 200 and code < 300) or code = 403 then return "detected"
+        if code = 404 then return "notDetected"
+        return "failed"
+    end function
+
+    ' What an admin's GET /Plugins answer leads to: "rows" (2xx), "probe"
+    ' (403: the admin flag was stale, so ask like any other user) or "failed".
+    function adminOutcome(code as integer) as string
+        if code >= 200 and code < 300 then return "rows"
+        if code = 403 then return "probe"
+        return "failed"
+    end function
+
+    ' ---------- text ----------
+
+    ' The header's second line: "Media · Jellyfin 12.4.0", or the name alone.
+    function serverLine(nameText as string, versionNumber as string) as string
+        if versionNumber = "" then return nameText
+        return nameText + " " + Chr(183) + " Jellyfin " + versionNumber
+    end function
+
+    ' The Settings row's value: "5 of 5 found on Media", with
+    ' " · N need attention" when some do. Non-admins count only the plugins
+    ' they could check ("2 of 3 detected").
+    function summaryText(isAdmin as boolean, nameText as string, rows as object) as string
+        checkable = 0
+        found = 0
+        attention = 0
+        for each r in rows
+            if needsAttention(r.badge) then attention++
+            if r.badge.kind = "adminOnly" then continue for
+            checkable++
+            if isPresent(r.badge) then found++
+        end for
+        verb = " detected on "
+        if isAdmin then verb = " found on "
+        text = found.ToStr() + " of " + checkable.ToStr() + verb + nameText
+        if attention = 1
+            text += " " + Chr(183) + " 1 needs attention"
+        else if attention > 1
+            text += " " + Chr(183) + " " + attention.ToStr() + " need attention"
+        end if
+        return text
+    end function
+
+    ' The Settings row's value for a state: invalid (not asked yet) or
+    ' { loading }, { failed }, or a report { isAdmin, serverName, rows }.
+    function subtitle(state as dynamic, fallbackName as string) as string
+        if type(state) <> "roAssociativeArray" or state.loading = true then return "Checking " + fallbackName + Chr(8230)
+        if state.failed = true then return "Couldn't check " + fallbackName
+        return summaryText(state.isAdmin = true, state.serverName, state.rows)
+    end function
+
+    ' The header's name: the server's own (/System/Info/Public), else the
+    ' fallback.
+    function serverName(publicInfo as dynamic, fallbackName as string) as string
+        if type(publicInfo) = "roAssociativeArray" and str(publicInfo.ServerName) <> "" then return publicInfo.ServerName
+        return fallbackName
+    end function
+
+    function serverVersion(publicInfo as dynamic) as string
+        if type(publicInfo) = "roAssociativeArray" then return str(publicInfo.Version)
+        return ""
+    end function
+
+    ' The version column: admins only; a missing plugin shows a dash.
+    function versionText(row as object) as string
+        if row.version <> "" then return row.version
+        if row.badge.kind = "notInstalled" then return Chr(8212)
+        return ""
+    end function
+
+    function errorTitle(name as string) as string
+        return "Couldn't reach " + name
+    end function
+
+    function errorDetail() as string
+        return "Plugin status is unknown until it answers. Select to try again."
+    end function
+
+    function nonAdminFootnote() as string
+        return "Versions are visible to server admins."
+    end function
+
+    ' ---------- helpers ----------
+
+    function catalogEntry(id as string) as object
+        for each p in catalog()
+            if p.id = id then return p
+        end for
+        return invalid
+    end function
+
+    function str(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v
+        return ""
+    end function
+
+    function isNumber(v as dynamic) as boolean
+        t = type(v)
+        return t = "Integer" or t = "roInt" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble"
+    end function
+
+end namespace
