@@ -37,6 +37,7 @@ sub init()
     m.labelX = 118
 
     m.libraries = []
+    m.libGen = 0           ' refreshLibraries' generation (onLibraries drops older answers)
     m.items = []           ' [{id,kind,title,iconLocal?,iconUri?,libId?,libName?,collectionType?}]
     m.rows = []            ' [{group,hl,icon,label}]
     m.focusIndex = 0
@@ -120,8 +121,11 @@ end sub
 
 ' Fetch the library list for the active server (init + on every server change).
 sub refreshLibraries()
+    ' Each fetch is a new generation: an answer still in flight from the
+    ' server before a switch must not put its libraries back on the rail.
+    m.libGen = m.libGen + 1
     m.apiTask.control = "RUN"
-    m.apiTask.request = { action: "getLibraryViews" }
+    m.apiTask.request = { action: "getLibraryViews", context: m.libGen.ToStr() }
 end sub
 
 sub setAvatar()
@@ -165,6 +169,7 @@ end sub
 sub onLibraries()
     r = m.apiTask.response
     if r = invalid or r.action <> "getLibraryViews" or not r.success then return
+    if r.context <> m.libGen.ToStr() then return
     m.libraries = []
     for each lib in r.items
         ct = ""
