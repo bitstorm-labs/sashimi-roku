@@ -1558,8 +1558,10 @@ sub confirmDelete()
     if not DetailActions.canDeleteItem(Caps.forKind(titleKind()).deleteItem, m.item) then return
     m.deletePending = m.item.Id
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = Confirm.deleteItemTitle()
-    dialog.message = [Confirm.deleteItemMessage()]
+    item = m.item
+    if item.Type = invalid then item = { Name: m.item.Name, SeriesName: m.item.SeriesName, Type: m.itemType }
+    dialog.title = Confirm.deleteItemTitle(item)
+    dialog.message = [Confirm.deleteItemMessage(m.itemType)]
     dialog.buttons = Confirm.buttons("Delete")
     dialog.observeFieldScoped("buttonSelected", "onDeleteButton")
     m.top.getScene().dialog = dialog

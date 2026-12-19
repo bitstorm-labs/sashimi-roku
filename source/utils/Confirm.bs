@@ -22,13 +22,37 @@ namespace Confirm
         return buttonSelected = CONFIRM_INDEX
     end function
 
-    ' More > Delete, in Apple's words.
-    function deleteItemTitle() as string
-        return "Delete Item"
+    ' More > Delete. Jellyfin's DELETE /Items/{id} removes the media files
+    ' from disk, and on a series or season everything under it, so the dialog
+    ' names exactly what goes and says so (Apple's generic "Delete Item?" did
+    ' neither). A season or episode is named with its show: "Season 1" alone
+    ' could be any series.
+    function deleteItemTitle(item as dynamic) as string
+        name = deleteName(item)
+        if name = "" then return "Delete this item?"
+        return "Delete " + Chr(34) + name + Chr(34) + "?"
     end function
 
-    function deleteItemMessage() as string
-        return "Are you sure you want to delete this item? This cannot be undone."
+    function deleteItemMessage(itemType as dynamic) as string
+        if itemType = "Series" then return "This removes every season and episode of this show, and all their files, from the server. It cannot be undone."
+        if itemType = "Season" then return "This removes every episode in this season, and all their files, from the server. It cannot be undone."
+        return "This removes its files from the server and cannot be undone."
+    end function
+
+    function deleteName(item as dynamic) as string
+        if type(item) <> "roAssociativeArray" then return ""
+        name = text_(item.Name)
+        series = text_(item.SeriesName)
+        if (item.Type = "Season" or item.Type = "Episode") and series <> "" and series <> name
+            if name = "" then return series
+            return series + ": " + name
+        end if
+        return name
+    end function
+
+    function text_(v as dynamic) as string
+        if type(v) = "String" or type(v) = "roString" then return v.Trim()
+        return ""
     end function
 
     function removeServerTitle(serverLabel as string) as string
