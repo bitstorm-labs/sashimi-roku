@@ -49,13 +49,38 @@ namespace PlexApi
         if action = "getPlaybackInfo" then return plexDoGetPlaybackInfo(request)
         if action = "getPlaybackStream" then return plexDoGetPlaybackStream(request)
         if action = "stopEncoding" then return plexDoStopEncoding(request)
+        if action = "measureBandwidth" then return plexDoMeasureBandwidth()
         if action = "getIntroSegments" then return plexDoGetIntroSegments(request)
         if action = "reportStart" or action = "reportProgress" or action = "reportStopped" then return plexDoReport(request)
         ' markFavorite, removeFavorite and getPersonFilmography have no Plex
         ' twin (Caps hides their entry points): the unsupported answer below.
-        ' So has measureBandwidth (Jellyfin's BitrateTest route): Auto then
-        ' starts from its local/remote default.
         return unsupported(action)
+    end function
+
+    ' Auto's launch probe (MainScene.measureConnection): Jellyfin's timing
+    ' over a ranged read of a library file (PlexPlayback.probePart). Without
+    ' it every remote Plex stream started at the 4 Mbps default and, its
+    ' video re-encoded, never learned the link carried more. bitrate 0 (no
+    ' file found, no answer) leaves Auto on that default.
+    function plexDoMeasureBandwidth() as object
+        out = { success: true, action: "measureBandwidth", bitrate: 0 }
+        list = sections()
+        if list = invalid then return out
+        n = 0
+        for each section in list
+            if n >= 3 then exit for
+            n = n + 1
+            query = sizeQuery(5)
+            query.type = "1"
+            if PlexMap.txt(section.type) = "show" then query.type = "4"
+            c = PlexHttp.getJson("/library/sections/" + PlexMap.txt(section.key) + "/all", query)
+            key = PlexPlayback.probePart(c)
+            if key <> ""
+                out.bitrate = measureBps(PlexHttp.url(key, invalid))
+                return out
+            end if
+        end for
+        return out
     end function
 
     ' ---------- plex.tv (any active server) ----------
@@ -772,7 +797,7 @@ namespace PlexApi
         ' The cap: an explicit pick wins, else Auto from where the server is
         ' (no BitrateTest on Plex), held to what this link has sustained.
         wired = Throughput.isWired()
-        capBps = StreamQuality.linkCapBps(autoBitrateCapBps(), wired, Throughput.sustainedBps(PlexHttp.baseUrl(), wired))
+        capBps = StreamQuality.linkCapBps(autoBitrateCapBps(PlexHttp.baseUrl()), wired, Throughput.sustainedBps(PlexHttp.baseUrl(), wired))
         maxWidth = StreamQuality.autoMaxWidth(capBps)
         if request.maxBitrate <> invalid and request.maxBitrate > 0
             capBps = request.maxBitrate

@@ -14,6 +14,7 @@ sub main()
     testTimeline(t)
     testSegmentsWhole(t)
     testProfileExtra(t)
+    testProbePart(t)
     testParamCase(t)
     testTrackPut(t)
 
@@ -373,4 +374,28 @@ sub testTrackPut(t as object)
     eq(t, "subtitle change", p.subtitleStreamID, "6")
     eq(t, "subtitle off keeps saved", PlexPlayback_trackPut(md, 2, -1).DoesExist("subtitleStreamID"), false)
     eq(t, "no part", PlexPlayback_trackPut({}, 3, 6).audioStreamID, "3")
+end sub
+
+' Auto on a Plex server had no measurement (Plex has no BitrateTest route),
+' so it started every remote stream at the 4 Mbps default and, the video
+' being re-encoded, never learned better. The launch probe times a ranged
+' read of a library file instead: the first part big enough for the
+' largest sample, so the read never runs out of file.
+sub testProbePart(t as object)
+    big = PlexPlayback_probeFileMinBytes()
+    c = { Metadata: [
+        { Media: [{ Part: [{ key: "/library/parts/1/1/file.mkv", size: 1000 }] }] }
+        { Media: [] }
+        { Media: [{ Part: [{ key: "/library/parts/2/2/file.mkv", size: big }] }] }
+        { Media: [{ Part: [{ key: "/library/parts/3/3/file.mkv", size: big * 2 }] }] }
+    ] }
+    eq(t, "first big enough part", PlexPlayback_probePart(c), "/library/parts/2/2/file.mkv")
+    eq(t, "none big enough", PlexPlayback_probePart({ Metadata: [c.Metadata[0]] }), "")
+    eq(t, "no container", PlexPlayback_probePart(invalid), "")
+    eq(t, "size as string", PlexPlayback_probePart({ Metadata: [{ Media: [{ Part: [{ key: "/k", size: "20000000" }] }] }] }), "/k")
+    ' StreamQuality's 8 MB sample plus the 250 KB pilot.
+    eq(t, "min covers the largest sample", big > 8250000, true)
+    ' A file past 2 GB parses as a LongInteger.
+    eq(t, "long size", PlexPlayback_probePart({ Metadata: [{ Media: [{ Part: [ParseJSON("{""key"":""/l"",""size"":3000000000}")] }] }] }), "/l")
+    eq(t, "range header", PlexPlayback_rangeHeader(250000), "bytes=0-249999")
 end sub
