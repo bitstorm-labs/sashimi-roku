@@ -94,7 +94,8 @@ end sub
 sub testAutoCap(t as object)
     ' Unmeasured: conservative over the internet, high on the LAN.
     eq(t, "unmeasured remote", StreamQuality_autoCapBps(0, false), 4000000)
-    eq(t, "unmeasured local", StreamQuality_autoCapBps(0, true), 20000000)
+    ' The Auto ceiling at home, as on Apple and Android (B4).
+    eq(t, "unmeasured local", StreamQuality_autoCapBps(0, true), 100000000)
     ' Measured: 85%, wherever the server is.
     eq(t, "measured 10M", StreamQuality_autoCapBps(10000000, false), 8500000)
     eq(t, "measured 10M local", StreamQuality_autoCapBps(10000000, true), 8500000)

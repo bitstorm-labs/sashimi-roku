@@ -6,10 +6,13 @@ namespace StreamQuality
 
     const FLOOR_BPS = 720000
     const AUTO_CEILING_BPS = 100000000
-    ' Auto with nothing measured. A LAN server is fast until proven otherwise;
-    ' over the internet a high guess is what stalls, and the old 20 Mbps default
-    ' landed on exactly the links too slow to finish the probe.
-    const UNMEASURED_LOCAL_BPS = 20000000
+    ' Auto with nothing measured. A LAN server is fast until proven otherwise:
+    ' the Auto ceiling, as on Apple and Android (20 Mbps made a 4K remux
+    ' re-encode on its first play at home until the probe landed). Over the
+    ' internet a high guess is what stalls, and the old 20 Mbps default
+    ' landed on exactly the links too slow to finish the probe; 4 Mbps as on
+    ' Android (Apple's 20 is for unmetered links only, and Roku can't tell).
+    const UNMEASURED_LOCAL_BPS = 100000000
     const UNMEASURED_REMOTE_BPS = 4000000
     const PROBE_PILOT_BYTES = 250000
     const PROBE_MAX_BYTES = 8000000

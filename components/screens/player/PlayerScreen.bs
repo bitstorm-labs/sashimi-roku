@@ -917,7 +917,7 @@ sub onStreamReady(r as object)
     m.curSegment = invalid
     m.skippedSegments = {}
     hideSkipPill()
-    if m.item.Type <> invalid and m.item.Type = "Episode"
+    if SkipPill.wantsSegments(m.item.Type) and not isChannelMode()
         enqueue({ action: "getIntroSegments", itemId: m.item.Id })
     end if
 end sub
@@ -1223,10 +1223,11 @@ sub checkSegment(posSecs as dynamic)
         ' the segment automatically the first time we enter it. The guard means
         ' seeking back in shows the manual pill again but never re-yanks.
         isCredits = (LCase(active.segType) = "credits")
+        setting = SkipPill.autoSkipSetting(active.segType)
         autoSkip = false
-        if isCredits
+        if setting = "credits"
             autoSkip = AppSettings.autoSkipCredits()
-        else
+        else if setting = "intro"
             autoSkip = AppSettings.autoSkipIntro()
         end if
         segKey = active.segType + "_" + Int(active.startSec).toStr()

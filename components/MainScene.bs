@@ -927,7 +927,8 @@ end sub
 sub onBandwidthMeasured()
     if m.bwTask = invalid then return
     r = m.bwTask.response
-    ' A Plex server answers unsupported, with no bitrate.
+    ' No reading (bitrate 0: a failed probe, or a Plex library with no file
+    ' big enough to time) leaves Auto on its unmeasured default.
     if r <> invalid and r.action = "measureBandwidth" and r.bitrate <> invalid and r.bitrate > 0
         m.global.measuredBitrate = r.bitrate
         m.global.probedBitrate = r.bitrate
