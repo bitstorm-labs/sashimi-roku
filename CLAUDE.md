@@ -17,9 +17,12 @@ npm run dev       # package + sideload (needs ROKU_DEV_TARGET / ROKU_DEV_PASSWOR
 `npm test` transpiles and then runs `tests/*Tests.brs` off-device with the
 `@rokucommunity/brs` interpreter (`tests/run.js`). It covers **pure logic only**
 — today `source/utils/StreamQuality.bs` (quality tiers, step-down ladder, probe
-arithmetic, the device profile's audio codecs and channel cap, its HEVC
-VideoRangeType list and HLS video codecs, and adaptive Auto: the Wi-Fi
-ceiling, remembered link readings, the step-back-up decision) and `source/utils/Confirm.bs` (destructive-confirmation button
+arithmetic, the device profile's audio codecs and channel cap (DTS/TrueHD
+only where the device plays them), its H.264 bit depth / profile / level
+conditions, its HEVC VideoRangeType list and HLS video codecs, the static
+stream url's extension, and adaptive Auto: the Wi-Fi ceiling, remembered
+link readings standing in for a probe that got none, the step-back-up
+decision) and `source/utils/Confirm.bs` (destructive-confirmation button
 order: `StandardMessageDialog` focuses its first button, so Cancel goes first)
 and `source/utils/NextEpisode.bs` (the end-of-episode Up Next screen: next
 episode across seasons, countdown/Skip/Cancel state machine, screen text)
@@ -146,7 +149,11 @@ migration; `settingsSyncSeeded` lets a key added later seed once) and
 already closed still acts on (only the watch-state writes; never anything
 that would start the Video node again off-screen) and which position it
 remembers while a restart is pending (`trackedPosition`: the resume point,
-never the stopped node's 0). `source/utils/TaskGuard.bs` keeps the API tasks
+never the stopped node's 0), and the player's other pure decisions: its
+request queue (one waiting progress report, the newest; stream requests and
+encode stops ahead of the rest), a stream answer superseded by a newer
+request (not played, its encode stopped) and the trickplay resolution whose
+whole sheet fits the 2048 px texture limit. `source/utils/TaskGuard.bs` keeps the API tasks
 answering: a handler that throws still answers `success: false` with its
 action and context, and a task loop works on the request its field event
 carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
@@ -483,7 +490,9 @@ tile count: 3200x1800 sheets exceed the 2048x2048 max texture size on older
 Roku models.
 
 Read trickplay geometry from the item's own `Trickplay` metadata rather than
-assuming. It carries `Width`, `Height`, `TileWidth`, `TileHeight`,
+assuming. The player takes the widest resolution whose sheet fits 2048x2048
+(`PlayerSession.trickplayPick`) and scrubs on the timestamp alone when none
+does, so a server left on Jellyfin's 10x10 default shows no frames. It carries `Width`, `Height`, `TileWidth`, `TileHeight`,
 `ThumbnailCount` and `Interval` per item.
 
 ## Fix what you find
