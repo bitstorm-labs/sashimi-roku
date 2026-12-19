@@ -453,8 +453,9 @@ namespace PlexMap
             end if
             ' allLeaves ignores sort=random (it always answers in air order,
             ' so Shuffle on a show played its first episode every time): the
-            ' whole list is read and the pick made here (randomPick), as the
-            ' Apple app does. pickRandom is how many to pick.
+            ' pick is made here, as the Apple app does. pickRandom is how many
+            ' to pick; the task counts the list (a size-0 page, containerTotal)
+            ' and reads only the picked positions (randomIndexes).
             if leaf and sortKeyOf(r) = "random"
                 query.Delete("X-Plex-Container-Start")
                 query.Delete("X-Plex-Container-Size")
@@ -581,6 +582,24 @@ namespace PlexMap
             i = i + 1
         end while
         return out
+    end function
+
+    ' The list's full length from a paged answer (totalSize; Plex sends it
+    ' when asked for a page, even of size 0), or -1 when it did not say.
+    function containerTotal(container as dynamic) as integer
+        c = aa(container)
+        if isNum(c.totalSize) then return Int(c.totalSize)
+        return -1
+    end function
+
+    ' n distinct positions in [0, total), in random order. draws as in
+    ' randomPick.
+    function randomIndexes(total as integer, n as integer, draws = invalid as dynamic) as object
+        positions = []
+        for i = 0 to total - 1
+            positions.Push(i)
+        end for
+        return randomPick(positions, n, draws)
     end function
 
     ' Continue Watching: what has a resume point, at most limit of it. Plex

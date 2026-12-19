@@ -31,6 +31,7 @@ sub main()
     testResumeRow(t)
     testOverfetch(t)
     testShowOnDeck(t)
+    testRandomIndexes(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -613,4 +614,18 @@ sub testShowOnDeck(t as object)
     eq(t, "on deck series", d.SeriesId, "11")
     eq(t, "no on deck", PlexMap_showOnDeck({ ratingKey: "11", type: "show" }), invalid)
     eq(t, "invalid", PlexMap_showOnDeck(invalid), invalid)
+end sub
+
+sub testRandomIndexes(t as object)
+    ' A show's shuffle reads only the picked positions of its episode list.
+    eq(t, "index by draw", PlexMap_randomIndexes(10, 1, [0.55])[0], 5)
+    eq(t, "last index", PlexMap_randomIndexes(10, 1, [0.999])[0], 9)
+    two = PlexMap_randomIndexes(3, 2, [0.0, 0.0])
+    eq(t, "distinct indexes", two[0].ToStr() + two[1].ToStr(), "01")
+    eq(t, "none of nothing", PlexMap_randomIndexes(0, 1).Count(), 0)
+    eq(t, "capped at total", PlexMap_randomIndexes(2, 5).Count(), 2)
+    ' Plex says the length of a paged list in totalSize, even for size 0.
+    eq(t, "total from page", PlexMap_containerTotal({ size: 0, totalSize: 734 }), 734)
+    eq(t, "no total", PlexMap_containerTotal({ size: 0 }), -1)
+    eq(t, "invalid total", PlexMap_containerTotal(invalid), -1)
 end sub

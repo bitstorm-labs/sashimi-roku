@@ -29,6 +29,12 @@ sub testNeedsWarning(t as object)
     eq(t, "upper-case scheme", PlainHttp_needsWarning("HTTP://jellyfin.example.com"), true)
     eq(t, "cgnat is not local", PlainHttp_needsWarning("http://100.64.1.2:8096"), true)
     eq(t, "172.32 is public", PlainHttp_needsWarning("http://172.32.0.1:8096"), true)
+    ' The host is where the password goes, not what the address hides
+    ' it behind.
+    eq(t, "user info hides host", PlainHttp_needsWarning("http://u:p@jellyfin.example.com"), true)
+    eq(t, "fragment .local", PlainHttp_needsWarning("http://jellyfin.example.com#.local"), true)
+    eq(t, "query .local", PlainHttp_needsWarning("http://jellyfin.example.com?.local"), true)
+    eq(t, "numeric address", PlainHttp_needsWarning("http://134744072:8096"), true)
     ' https anywhere: no warning
     eq(t, "https public", PlainHttp_needsWarning("https://jellyfin.example.com"), false)
     ' the local network: no warning

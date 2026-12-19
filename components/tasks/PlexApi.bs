@@ -372,10 +372,9 @@ namespace PlexApi
             return { success: true, action: "getItems", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         end if
         if q.pickRandom <> invalid
-            all = itemsAt(q.path, q.query)
-            if all = invalid then return failed
-            picked = PlexMap.randomPick(all, q.pickRandom)
-            return { success: true, action: "getItems", items: picked, totalRecordCount: all.Count(), startIndex: 0, context: ctx }
+            picked = randomItems(q, q.pickRandom)
+            if picked = invalid then return failed
+            return { success: true, action: "getItems", items: picked.items, totalRecordCount: picked.total, startIndex: 0, context: ctx }
         end if
         if request.regularFirst = true and Right(q.path, 9) = "allLeaves"
             page = regularFirstPage(PlexMap.txt(request.parentId), q, request.isPlayed, startIndex, size)
@@ -389,6 +388,35 @@ namespace PlexApi
         if c = invalid then return failed
         mapped = PlexMap.items(c)
         return { success: true, action: "getItems", items: mapped.Items, totalRecordCount: mapped.TotalRecordCount, startIndex: startIndex, context: ctx }
+    end function
+
+    ' n random entries of an unsortable list (a show's allLeaves): its length
+    ' from a size-0 page, then one single-item page per pick, so a long show
+    ' costs n + 1 small answers instead of every episode's metadata. A server
+    ' that leaves totalSize out gets the whole list read and picked from.
+    ' { items, total }, or invalid when Plex did not answer.
+    function randomItems(q as object, n as integer) as dynamic
+        query = {}
+        query.Append(q.query)
+        query["X-Plex-Container-Start"] = "0"
+        query["X-Plex-Container-Size"] = "0"
+        c = PlexHttp.getJson(q.path, query)
+        if c = invalid then return invalid
+        total = PlexMap.containerTotal(c)
+        if total < 0
+            all = itemsAt(q.path, q.query)
+            if all = invalid then return invalid
+            return { items: PlexMap.randomPick(all, n), total: all.Count() }
+        end if
+        out = []
+        for each at in PlexMap.randomIndexes(total, n)
+            query["X-Plex-Container-Start"] = at.ToStr()
+            query["X-Plex-Container-Size"] = "1"
+            got = itemsAt(q.path, query)
+            if got = invalid then return invalid
+            out.Append(got)
+        end for
+        return { items: out, total: total }
     end function
 
     ' A show's episodes with the specials last (the Jellyfin handler's
