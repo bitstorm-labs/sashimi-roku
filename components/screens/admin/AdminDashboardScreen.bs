@@ -3,6 +3,7 @@ import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' Dashboard (sashimi design 2026-10-18, layout A).
 '
@@ -412,11 +413,8 @@ sub renderHeader()
     if rate <> "" then chips.push(tr("%1 out").Replace("%1", rate))
     x = 1830
     for i = chips.count() - 1 to 0 step -1
-        ' The character-count width, unless the drawn text needs more (a
-        ' translation with wider glyphs would otherwise be cut off).
-        w = Len(chips[i]) * 13 + 48
-        measured = textWidth(chips[i], "Inter-Bold", 24) + 48
-        if measured > w then w = measured
+        ' Sized from the drawn text; past the cap it ellipsizes.
+        w = Measure.clamp(textWidth(chips[i], "Inter-Bold", 24), 48, 0, 420)
         x -= w
         g = CreateObject("roSGNode", "Group")
         g.translation = [x, 64]

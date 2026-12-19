@@ -3,6 +3,7 @@ import "pkg:/source/utils/Fades.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/Measure.bs"
 
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
@@ -298,21 +299,18 @@ end sub
 
 ' Width of a Label's TEXT.
 '
-' boundingRect() reports 0 for a node the render thread has not laid out yet —
-' the same hazard reflowHeroText floors its heights against — and a 0 here would
-' stack the next segment of the meta row on top of this one. Fall back to a
-' rough advance-width estimate instead: all three labels measured by
-' layoutMetaRow are Inter-Medium 22, whose glyphs advance ~12px.
+' boundingRect() reports 0 for a node the render thread has not laid out yet --
+' the same hazard reflowHeroText floors its heights against -- and a 0 here would
+' stack the next segment of the meta row on top of this one. Then the text is
+' measured in the label's font on a detached probe (Measure.width), which
+' reports at once; a character-count guess was wrong for translated text.
 '
-' Callers must not give these labels an explicit `width` in XML — a Label with
+' Callers must not give these labels an explicit `width` in XML -- a Label with
 ' a width set reports the FIELD width here, not the text's.
 function labelWidth(label as object) as integer
     w = Int(label.boundingRect().width)
     if w > 0 then return w
-    ' ~13px is a digit's advance at this size, and digits are the widest glyphs
-    ' in "6.6" / "54%" — so the estimate errs high, leaving a small gap rather
-    ' than an overlap.
-    return Len(label.text) * 13
+    return Measure.width(label.text, label.font)
 end function
 
 ' Lay the metadata row out left to right: [TMDB logo] [rating] [tomato]

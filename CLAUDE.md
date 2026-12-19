@@ -230,6 +230,18 @@ There is no English file.
   escapes, drops unused entries and refreshes the regional copies.
   `tests/I18nTests.brs` runs once per locale against the staged files, so a
   file Roku couldn't read fails there too.
+- Size anything that holds text from the drawn text, never from its
+  character count ("52 + Len * 13" fitted English and clipped German):
+  `source/utils/Measure.bs` measures in the label's font on a detached probe
+  Label (no render pass needed), and `Measure.clamp` caps it so a very long
+  translation ellipsizes instead of pushing a row off screen. Settings rows
+  share their width between title and value with `Measure.split`.
+- To see a language without changing the Roku's language,
+  `scripts/package-locale.sh de_DE` builds `out/sashimi-roku-de_DE.zip` with
+  that file copied into the English locale folders, then sideload it. tr()
+  can't be pointed at another locale at run time (no API sets it and the
+  built-in can't be replaced), so a registry override isn't possible. Never
+  ship that zip.
 
 ## Claude Code helpers
 

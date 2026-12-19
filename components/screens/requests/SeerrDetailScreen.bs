@@ -3,6 +3,7 @@ import "pkg:/source/utils/SeerrSeasons.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' A Seerr title's request page. The rules (the main button, the season plan,
 ' the quota line) are Seerr.bs / SeerrSeasons.bs; this draws them. Focus is
@@ -169,7 +170,7 @@ sub drawButtons()
     x = 0
     for i = 0 to m.buttons.count() - 1
         b = m.buttons[i]
-        w = 120 + Len(b.label) * 16
+        w = Measure.clamp(Measure.width(b.label, font("pkg:/fonts/Inter-Bold.ttf", 28)), 120, 0, 600)
         isOn = focused and i = m.btnIdx
         bg = CreateObject("roSGNode", "Poster")
         bg.translation = [x, 0]

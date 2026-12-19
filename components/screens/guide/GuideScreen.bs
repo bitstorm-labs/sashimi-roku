@@ -3,6 +3,7 @@ import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Reminders.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 ' The Stations guide: channels down, time across.
 '
 ' Focus is managed by hand rather than by a RowList. The cells are not uniform —
@@ -597,11 +598,8 @@ sub buildChips()
         text = group.createChild("Label")
         text.text = label
         text.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 21)
-        ' The character-count width, unless the drawn text needs more (a
-        ' translation with wider glyphs would otherwise be cut off).
-        w = 34 + Len(label) * 13
-        measured = 34 + Int(text.boundingRect().width + 0.5)
-        if measured > w then w = measured
+        ' Sized from the drawn label; past the cap it ellipsizes.
+        w = Measure.fit(text, 34, 0, 360)
         bg.width = w
         bg.height = 44
         text.width = w

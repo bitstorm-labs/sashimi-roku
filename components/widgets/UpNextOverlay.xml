@@ -86,7 +86,7 @@
         </Group>
 
         <Animation id="sweepAnim" duration="10" easeFunction="linear">
-            <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[64.0, 280.0]" fieldToInterp="playFill.width" />
+            <FloatFieldInterpolator id="sweepInterp" key="[0.0, 1.0]" keyValue="[64.0, 280.0]" fieldToInterp="playFill.width" />
         </Animation>
         <Animation id="fadeAnim" duration="0.4" easeFunction="outQuad">
             <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="root.opacity" />

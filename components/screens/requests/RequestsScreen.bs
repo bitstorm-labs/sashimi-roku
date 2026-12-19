@@ -1,6 +1,7 @@
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' The Requests page. Rules: Seerr.bs; wire: SeerrTask. Three tabs:
 '   Discover - Seerr web's Discover rows (Recent Requests if permitted,
@@ -422,7 +423,10 @@ end sub
 
 ' One chip; returns its width.
 function drawChip(parent as object, x as integer, text as string, isFocused as boolean, isSelected as boolean) as integer
-    w = 48 + Len(text) * 15
+    chipFont = CreateObject("roSGNode", "Font")
+    chipFont.uri = "pkg:/fonts/Inter-Bold.ttf"
+    chipFont.size = 24
+    w = Measure.clamp(Measure.width(text, chipFont), 48, 0, 420)
     bg = CreateObject("roSGNode", "Poster")
     bg.translation = [x, 0]
     bg.width = w

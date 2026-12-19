@@ -17,6 +17,7 @@ import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/TrackMemory.bs"
 import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -1526,7 +1527,11 @@ sub restyleButtons()
             b.bg.blendColor = "#FFFFFFFF"
             b.icon.blendColor = "#141414FF"
             m.osdBtnName.text = b.label
-            m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - 120, OSD_BTN_SIZE + 10]
+            ' Centred under its circle, as wide as the drawn name (a longer
+            ' translation than 240 px still centres; past 480 it ellipsizes).
+            nameW = Measure.clamp(Measure.width(b.label, m.osdBtnName.font), 0, 240, 480)
+            m.osdBtnName.width = nameW
+            m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - Int(nameW / 2), OSD_BTN_SIZE + 10]
             named = true
         else
             b.bg.width = OSD_BTN_SIZE

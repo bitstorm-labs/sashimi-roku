@@ -17,6 +17,7 @@ import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/ServerPlugins.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -203,7 +204,7 @@ end sub
 sub setPluginsState(state as object)
     m.pluginsState = state
     for i = 0 to m.items.count() - 1
-        if m.items[i].kind = "serverPlugins" and i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if m.items[i].kind = "serverPlugins" and i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
     if m.pluginsPanel <> invalid then m.pluginsPanel.state = state
 end sub
@@ -253,7 +254,7 @@ end sub
 
 sub refreshValues()
     for i = 0 to m.items.count() - 1
-        if i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
 end sub
 
@@ -381,7 +382,7 @@ end sub
 
 sub onSeerrChanged()
     for i = 0 to m.items.count() - 1
-        if m.items[i].kind = "seerr" and i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+        if m.items[i].kind = "seerr" and i < m.rows.count() then setRowValue(i, currentValueLabel(m.items[i]))
     end for
 end sub
 
@@ -441,7 +442,6 @@ sub buildRows()
         title.text = item.title
         title.translation = [28, 0]
         title.height = m.rowH
-        title.width = 460
         title.vertAlign = "center"
         if item.kind = "signout"
             title.color = "#FF5555"
@@ -456,25 +456,16 @@ sub buildRows()
 
         value = CreateObject("roSGNode", "Label")
         value.text = currentValueLabel(item)
-        ' Wide enough for "Random Show, Next Episode"; right-aligned, so the
-        ' short values sit where they always did.
-        value.translation = [m.rowW - 428, 0]
         value.height = m.rowH
-        value.width = 400
         value.vertAlign = "center"
         value.horizAlign = "right"
         value.color = "#BFBFBF"
-        if item.kind = "serverPlugins"
-            ' "5 of 5 found on <server> · 1 needs attention" needs more
-            ' room than a picker value; the title is short.
-            value.translation = [240, 0]
-            value.width = m.rowW - 268
-        end if
         vf = CreateObject("roSGNode", "Font")
         vf.uri = "pkg:/fonts/Inter-Medium.ttf"
         vf.size = 24
         value.font = vf
         row.appendChild(value)
+        fitRow(title, value)
 
         rowPitch = m.rowH + m.rowSpacing
         if item.footer <> invalid
@@ -494,11 +485,28 @@ sub buildRows()
         end if
 
         m.rowsGroup.appendChild(row)
-        m.rows.push({ bg: bg, group: row, value: value })
+        m.rows.push({ bg: bg, group: row, title: title, value: value })
         y += rowPitch
     end for
 
     updateFocus()
+end sub
+
+' A row's title and value share its width from their drawn text: a long
+' translated title or value takes the room the other doesn't use, and
+' ellipsizes only when both are long (Measure.split).
+sub fitRow(title as object, value as object)
+    room = m.rowW - 56
+    widths = Measure.split(Measure.width(title.text, title.font), Measure.width(value.text, value.font), room, 24)
+    title.width = widths.title
+    value.width = widths.value
+    value.translation = [28 + room - widths.value, 0]
+end sub
+
+sub setRowValue(i as integer, text as string)
+    if i < 0 or i >= m.rows.count() then return
+    m.rows[i].value.text = text
+    fitRow(m.rows[i].title, m.rows[i].value)
 end sub
 
 sub onFocusGained()
@@ -562,7 +570,7 @@ sub activateRow(index as integer)
             if SettingsSyncLocal.enabled() then SettingsSyncLocal.requestSync()
         end if
         SettingsSyncLocal.recordChange(item.key)
-        m.rows[index].value.text = currentValueLabel(item)
+        setRowValue(index, currentValueLabel(item))
     else if item.kind = "picker"
         idx = (pickerIndex(item) + 1) mod item.options.count()
         AppSettings.write(item.key, item.options[idx].value)
@@ -570,7 +578,7 @@ sub activateRow(index as integer)
         ' A new default is the newer decision, so it replaces a mode picked in
         ' the player earlier this session (same rule as the Apple client).
         if item.key = "defaultViewMode" then m.global.sessionViewMode = ""
-        m.rows[index].value.text = currentValueLabel(item)
+        setRowValue(index, currentValueLabel(item))
     else if item.kind = "servers"
         openServersManager()
     else if item.kind = "homerows"

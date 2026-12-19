@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 ' Focusable capsule button row (tvOS ActionButtons). A real focusable node so
 ' the detail screen can hand focus back to it from the RowList — a plain Group
 ' can't hold focus, which is why m.top.setFocus() left focus stuck in the list.
@@ -21,7 +22,14 @@ sub onDefsChanged()
     x = 0
     for i = 0 to defs.count() - 1
         d = defs[i]
-        bw = 52 + Len(d.label) * 13
+        lbl = CreateObject("roSGNode", "Label")
+        lbl.text = d.label
+        f = CreateObject("roSGNode", "Font")
+        f.uri = "pkg:/fonts/Inter-Medium.ttf"
+        f.size = 24
+        lbl.font = f
+        ' Sized from the drawn label; a very long translation ellipsizes.
+        bw = Measure.fit(lbl, 52, 0, 560)
         cell = CreateObject("roSGNode", "Group")
         cell.translation = [x, 0]
 
@@ -30,16 +38,10 @@ sub onDefsChanged()
         bg.height = 52
         cell.appendChild(bg)
 
-        lbl = CreateObject("roSGNode", "Label")
-        lbl.text = d.label
         lbl.width = bw
         lbl.height = 52
         lbl.horizAlign = "center"
         lbl.vertAlign = "center"
-        f = CreateObject("roSGNode", "Font")
-        f.uri = "pkg:/fonts/Inter-Medium.ttf"
-        f.size = 24
-        lbl.font = f
         cell.appendChild(lbl)
 
         m.row.appendChild(cell)

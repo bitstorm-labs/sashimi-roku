@@ -1,4 +1,5 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
 sub init()
     ' Ring art is baked per accent colour; the screen is rebuilt on a server
     ' switch, so the kind cannot change under this item.
@@ -125,15 +126,18 @@ sub applyListMarks(content as object)
     ' Requests page) rides the same capsule, sized to its word and tinted.
     pill = ""
     if not m.isCircular and content.doesExist("pillText") and content.pillText <> invalid then pill = content.pillText
+    ' Both badges are sized from their drawn word, right-aligned at the
+    ' card's edge (202); a word too long for the card ellipsizes.
     m.newBadgeLabel.text = tr("NEW")
     m.newBadge.uri = "pkg:/images/badge_capsule.9.png"
     m.newBadge.blendColor = "#FFFFFFFF"
-    m.newBadge.width = 62
-    m.newBadgeLabel.width = 62
-    m.newBadge.translation = [140, 8]
-    m.newBadgeLabel.translation = [140, 8]
+    w = Measure.clamp(Measure.width(m.newBadgeLabel.text, m.newBadgeLabel.font), 24, 62, 190)
+    m.newBadge.width = w
+    m.newBadgeLabel.width = w
+    m.newBadge.translation = [202 - w, 8]
+    m.newBadgeLabel.translation = [202 - w, 8]
     if pill <> ""
-        w = 24 + Len(pill) * 10
+        w = Measure.clamp(Measure.width(pill, m.newBadgeLabel.font), 24, 0, 190)
         m.newBadgeLabel.text = pill
         m.newBadge.width = w
         m.newBadgeLabel.width = w

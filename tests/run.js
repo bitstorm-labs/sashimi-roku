@@ -60,7 +60,8 @@ const suites = {
     'ServerSwitchTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/PlexTv.brs', 'out/source/utils/ServerSwitch.brs'],
     'LibraryViewTests.brs': ['out/source/utils/LibraryView.brs'],
     'HomeLoadTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/HomeLoad.brs', 'out/source/utils/Quality.brs'],
-    'I18nTests.brs': ['out/source/utils/I18n.brs']
+    'I18nTests.brs': ['out/source/utils/I18n.brs'],
+    'MeasureTests.brs': ['out/source/utils/Measure.brs']
 };
 
 // Every module may format its text with I18n (templates, dates), so every

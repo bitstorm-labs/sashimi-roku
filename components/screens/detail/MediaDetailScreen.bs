@@ -24,6 +24,7 @@ import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' tvOS MediaDetailView parity with a Roku-native focus model:
 '  - Fixed header (backdrop/logo/title/meta/ratings/badges/overview)
@@ -1243,7 +1244,10 @@ sub buildTags(item as object)
     end if
     tx = 0
     for each t in tags
-        bw = 24 + Len(t) * 10
+        tagFont = CreateObject("roSGNode", "Font")
+        tagFont.uri = "pkg:/fonts/Inter-Medium.ttf"
+        tagFont.size = 17
+        bw = Measure.clamp(Measure.width(t, tagFont), 24, 0, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
         bg.width = bw
@@ -1349,7 +1353,10 @@ end sub
 
 ' One white capsule chip on the badges line at x; returns the next x.
 function addTextBadge(text as string, x as integer) as integer
-    bw = 22 + Len(text) * 10
+    badgeFont = CreateObject("roSGNode", "Font")
+    badgeFont.uri = "pkg:/fonts/Inter-Bold.ttf"
+    badgeFont.size = 15
+    bw = Measure.clamp(Measure.width(text, badgeFont), 22, 0, 300)
     bg = CreateObject("roSGNode", "Poster")
     bg.uri = "pkg:/images/badge_r6.9.png"
     bg.width = bw

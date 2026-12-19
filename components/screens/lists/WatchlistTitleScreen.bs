@@ -2,6 +2,7 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/Entities.bs"
+import "pkg:/source/utils/Measure.bs"
 
 ' The Watchlist's title page (Watchlist v2). It draws what it was opened with
 ' at once, asks the plugin for the rest, and never requests anything on its
@@ -214,7 +215,10 @@ sub buildTags(tags as object)
     end while
     tx = 0
     for each t in tags
-        bw = 24 + Len(t) * 10
+        tagFont = CreateObject("roSGNode", "Font")
+        tagFont.uri = "pkg:/fonts/Inter-Medium.ttf"
+        tagFont.size = 17
+        bw = Measure.clamp(Measure.width(t, tagFont), 24, 0, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
         bg.width = bw

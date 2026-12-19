@@ -17,7 +17,8 @@
             <!-- 560 clipped every toast past ~34 characters mid-word, e.g.
                  "Couldn't update. Check your connec...". Widened (and kept
                  centred: (1920-900)/2 = 510) so the copy that ships is the
-                 copy that is read. -->
+                 copy that is read. A longer (translated) message wraps to
+                 up to three lines and the box grows (ToastOverlay.bs). -->
             <Label
                 id="toastLabel"
                 text=""
@@ -25,6 +26,8 @@
                 color="#FFFFFF"
                 width="860"
                 height="80"
+                wrap="true"
+                maxLines="3"
                 horizAlign="center"
                 vertAlign="center"
                 translation="[20, 0]"
