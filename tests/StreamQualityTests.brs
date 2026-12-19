@@ -308,6 +308,12 @@ sub testAudioProfile(t as object)
         eq(t, "unknown values still play", h[0].IsRequired or h[1].IsRequired or h[2].IsRequired, false)
     end if
     eq(t, "4K device level", StreamQuality_h264Conditions(51)[2].Value, "51")
+    ' The level offered: 5.1, else 4.2 (many HD Rokus), 4.1 only when the
+    ' device says neither, so a level-4.2 file still direct-plays there.
+    eq(t, "decodes 5.1", StreamQuality_h264MaxLevel(true, false), 51)
+    eq(t, "5.1 wins over 4.2", StreamQuality_h264MaxLevel(true, true), 51)
+    eq(t, "HD Roku with 4.2", StreamQuality_h264MaxLevel(false, true), 42)
+    eq(t, "neither: 4.1", StreamQuality_h264MaxLevel(false, false), 41)
 
     ' The last-resort direct-play url's extension: Jellyfin's Container can be
     ' ffprobe's comma list, which is no path.

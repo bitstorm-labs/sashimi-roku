@@ -18,7 +18,7 @@ npm run dev       # package + sideload (needs ROKU_DEV_TARGET / ROKU_DEV_PASSWOR
 `@rokucommunity/brs` interpreter (`tests/run.js`). It covers **pure logic only**
 — today `source/utils/StreamQuality.bs` (quality tiers, step-down ladder, probe
 arithmetic, the device profile's audio codecs and channel cap (DTS/TrueHD
-only where the device plays them), its H.264 bit depth / profile / level
+only where the device plays them), its H.264 bit depth / profile / level (5.1, else 4.2, else 4.1)
 conditions, its HEVC VideoRangeType list and HLS video codecs, the static
 stream url's extension, and adaptive Auto: the Wi-Fi ceiling, remembered
 link readings standing in for a probe that got none, the step-back-up
