@@ -22,11 +22,29 @@ namespace PlayerSession
     ' `pendingStartSecs` >= 0) the Video node has been stopped and may read 0,
     ' and Back during that "Loading..." reported 0 and reset the server's
     ' bookmark. The new stream starts at the pending second, so that is where
-    ' the viewer is until it plays.
-    function trackedPosition(videoPos as dynamic, pendingStartSecs as integer) as float
+    ' the viewer is until it plays. That holds past the moment its content is
+    ' set (`awaitSecs`, the PlayStart it was given): the new node can read 0
+    ' before it seeks there, so a 0 still means the resume point.
+    function trackedPosition(videoPos as dynamic, pendingStartSecs as integer, awaitSecs = -1 as integer) as float
         if pendingStartSecs >= 0 then return pendingStartSecs
-        if videoPos = invalid then return 0
-        return videoPos
+        at = 0.0
+        if isNumber(videoPos) then at = videoPos
+        if awaitSecs > 0 and at <= 0 then return awaitSecs
+        return at
+    end function
+
+    ' The PlayStart still being waited for after this position, or -1. The
+    ' first non-zero position is the new stream playing (at or near its
+    ' start point), from then on the node's own position counts.
+    function awaitAfter(videoPos as dynamic, awaitSecs as integer) as integer
+        if awaitSecs <= 0 then return -1
+        if isNumber(videoPos) and videoPos > 0 then return -1
+        return awaitSecs
+    end function
+
+    function isNumber(v as dynamic) as boolean
+        t = type(v)
+        return t = "Integer" or t = "roInt" or t = "roInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger"
     end function
 
 end namespace

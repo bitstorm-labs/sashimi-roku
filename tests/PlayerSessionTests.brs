@@ -51,4 +51,13 @@ sub testPositionDuringRestart(t as object)
     eq(t, "restart at the start", PlayerSession_trackedPosition(0, 0), 0.0)
     eq(t, "playing: the node's position", PlayerSession_trackedPosition(1925.5, -1), 1925.5)
     eq(t, "no position yet", PlayerSession_trackedPosition(invalid, -1), 0.0)
+
+    ' The new stream's content is set (pending cleared, PlayStart 1920
+    ' awaited): its node can read 0 before it seeks, and that is still 1920.
+    eq(t, "new node before its seek", PlayerSession_trackedPosition(0, -1, 1920), 1920.0)
+    eq(t, "still waiting after a 0", PlayerSession_awaitAfter(0, 1920), 1920)
+    eq(t, "first real position counts", PlayerSession_trackedPosition(1920.4, -1, 1920), 1920.4)
+    eq(t, "and ends the wait", PlayerSession_awaitAfter(1920.4, 1920), -1)
+    eq(t, "nothing awaited", PlayerSession_awaitAfter(0, -1), -1)
+    eq(t, "restart at the start awaits nothing", PlayerSession_trackedPosition(0, -1, 0), 0.0)
 end sub

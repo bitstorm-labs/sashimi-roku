@@ -229,6 +229,7 @@ sub init()
     m.rebufferTimes = []
     m.lastJumpAt = 0
     m.pendingStartSecs = -1
+    m.awaitStartSecs = -1
 
     m.chapters = []           ' [{name, startSec}] from item Chapters
     m.chapterTicksBuilt = false
@@ -886,6 +887,8 @@ sub onStreamReady(r as object)
     if m.pendingStartSecs >= 0
         ' restart after a track/quality change — resume where we were
         if m.pendingStartSecs > 0 then content.PlayStart = m.pendingStartSecs
+        ' Until the new node reads past 0, it is still at that point.
+        m.awaitStartSecs = m.pendingStartSecs
         m.pendingStartSecs = -1
     else if isChannelMode()
         ' Join the channel where it already is. This branch has to come before
@@ -1195,7 +1198,8 @@ sub onDuration()
 end sub
 
 sub onPosition()
-    m.lastPosition = PlayerSession.trackedPosition(m.video.position, m.pendingStartSecs)
+    m.lastPosition = PlayerSession.trackedPosition(m.video.position, m.pendingStartSecs, m.awaitStartSecs)
+    m.awaitStartSecs = PlayerSession.awaitAfter(m.video.position, m.awaitStartSecs)
     if m.osdVisible and not m.seeking then updateScrubber()
     checkSegment(m.video.position)
 end sub
@@ -2447,6 +2451,7 @@ sub playEpisode(nextEp as object)
     m.rebufferTimes = []
     resetAdaptive()
     m.pendingStartSecs = -1
+    m.awaitStartSecs = -1
     ' Runtime comes from the next episode's own PlaybackInfo; a stale value
     ' would place the chapter ticks and scrubber against the wrong length.
     m.runTimeTicks = 0
@@ -2549,6 +2554,7 @@ sub replayFinished()
     m.lastPosition = 0
     m.top.playAction = "play"
     m.pendingStartSecs = -1
+    m.awaitStartSecs = -1
     m.statusLabel.visible = true
     m.statusLabel.text = tr("Loading...")
     requestStream(m.item)
