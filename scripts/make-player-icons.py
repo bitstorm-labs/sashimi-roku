@@ -1,5 +1,6 @@
-"""Draws the player's transport icons (images/osd_ic_*.png) and the scrubber's
-capsule (images/scrub_capsule.9.png). White on transparent, so the player tints
+"""Draws the player's transport icons (images/osd_ic_*.png), the scrubber's
+capsule (images/scrub_capsule.9.png) and the dim under the transport
+(images/player_scrim_bottom.png). White on transparent, so the player tints
 them with blendColor (dark on the focused white circle).
 
     uv run --with pillow python scripts/make-player-icons.py
@@ -110,6 +111,21 @@ def scrub_capsule():
     out.save(os.path.join(OUT, "scrub_capsule.9.png"))
 
 
-for f in (play, pause, restart, subs, audio, chapters, quality, view_mode, scrub_capsule):
+def scrim_bottom():
+    """The dim under the transport (as tvOS darkens below its transport bar):
+    440px tall from y 640, clear at its top, ~60% black behind the buttons
+    (~240px down) and 85% at the screen's bottom edge. Eased so it has no
+    visible start line."""
+    h = 440
+    im = Image.new("RGBA", (8, h), (0, 0, 0, 0))
+    for y in range(h):
+        t = y / (h - 1)
+        ease = t * t * (3 - 2 * t)          # smoothstep
+        a = int(255 * 0.85 * min(1.0, (0.5 * t + 0.5 * ease) ** 0.6))
+        for x in range(8):
+            im.putpixel((x, y), (0, 0, 0, a))
+    im.save(os.path.join(OUT, "player_scrim_bottom.png"))
+
+for f in (play, pause, restart, subs, audio, chapters, quality, view_mode, scrub_capsule, scrim_bottom):
     f()
 print("ok")
