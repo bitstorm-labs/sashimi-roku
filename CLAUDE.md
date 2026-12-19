@@ -153,6 +153,15 @@ asked and with what login, and Apple's cards -- one per title across servers
 Movies then TV Shows then other, the active server's copy first, "N servers",
 and what OK does (`openAction`: never a switch on one press -- another
 Jellyfin server's copy opens pinned, another Plex server's asks first).
+`source/utils/ServerPlugins.bs` is Settings > Server Plugins (Apple's
+ServerPluginCatalog vectors: Jellyfin's PluginStatus by name or index, GUID
+then name matching, the four-part version trimmed, the skip-segment roll-up,
+probe status codes, the "5 of 5 found on <server>" value);
+`source/utils/Licenses.bs` is Settings > Licenses (what the package bundles,
+`licenses/*.txt`, and the screen-sized paragraph blocks -- its suite reads the
+texts out of the staged package); `source/utils/ServerSwitch.bs` is Switch
+Server's "More Plex servers" (the account's unsaved servers, their labels,
+the dialog's rows, when plex.tv is asked and whose answer is kept).
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a

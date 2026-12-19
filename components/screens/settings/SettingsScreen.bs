@@ -16,6 +16,7 @@ import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/ServerPlugins.bs"
 
 ' tvOS Settings parity: card rows (maxWidth 800), focus = accent fill + scale.
 ' Pickers cycle values on OK (TV-simple equivalent of tvOS picker subscreens).
@@ -91,6 +92,9 @@ sub init()
         ' Never synced itself (WORK-106); on by default.
         { key: SettingsSyncLocal.ENABLED_KEY, title: "Sync Settings Across Devices", kind: "toggle", default: "true", footer: "Playback, display and Home rows follow you to every Sashimi app signed in as you on this server." },
         { key: "", title: "Servers", kind: "servers" },
+        ' Which of the plugins Sashimi uses this server has; admins also see
+        ' versions and status. Not on Plex, which has none of them.
+        { key: "", title: "Server Plugins", kind: "serverPlugins" },
         ' One Plex sign-in, shared by the Plex servers and Requests; shown
         ' while there is one (shownItems).
         { key: "", title: "Plex account", kind: "plexAccount" },
@@ -114,6 +118,7 @@ sub init()
         { key: "playThemeSongs", title: "Play Theme Songs", kind: "toggle", default: "true" },
         { key: "playHeroTrailers", title: "Play Trailers on Detail Screens", kind: "toggle", default: "true" },
         { key: "", title: "Version", kind: "info", value: m.versionText },
+        { key: "", title: "Licenses", kind: "licenses" },
         { key: "", title: "Sign Out", kind: "signout" }
     ]
 
@@ -143,6 +148,106 @@ sub init()
     m.global.observeFieldScoped("seerrUser", "onSeerrChanged")
     ' Another device's settings synced in while this screen is up.
     m.global.observeFieldScoped("settingsSyncVersion", "refreshValues")
+    ' Server Plugins: read once as Settings opens, for the row's value; the
+    ' page itself only adds Refresh. The admin flag can land after this
+    ' screen is up, and it changes the answer.
+    m.pluginsState = invalid
+    m.pluginsKey = ""
+    m.pluginsPanel = invalid
+    m.licensesPanel = invalid
+    m.pluginsTask = m.top.findNode("pluginsTask")
+    m.pluginsTask.observeFieldScoped("response", "onPluginsResponse")
+    m.pluginsTask.control = "RUN"
+    loadPlugins(false)
+    m.global.observeFieldScoped("isAdministrator", "onAdministratorChanged")
+end sub
+
+' ---------- Server Plugins ----------
+
+' Server, user and admin flag: a change in any of them changes the answer.
+function pluginsKey() as string
+    admin = "user"
+    if m.global.isAdministrator = true then admin = "admin"
+    return m.global.serverUrl + "|" + m.global.userId + "|" + admin
+end function
+
+' Apple names the saved server; a Jellyfin entry's saved name is its address,
+' so this says "your server" until the server tells its own name.
+function pluginsFallbackName() as string
+    return "your server"
+end function
+
+' Once per server/user/admin flag unless forced (Refresh, Retry).
+sub loadPlugins(force as boolean)
+    if not m.can.serverPlugins then return
+    key = pluginsKey()
+    if not force and key = m.pluginsKey and m.pluginsState <> invalid and m.pluginsState.failed <> true then return
+    m.pluginsKey = key
+    setPluginsState({ loading: true })
+    m.pluginsTask.request = { action: "serverPlugins", key: key, isAdmin: m.global.isAdministrator = true, fallbackName: pluginsFallbackName() }
+end sub
+
+sub onAdministratorChanged()
+    if pluginsKey() <> m.pluginsKey then loadPlugins(false)
+end sub
+
+sub onPluginsResponse()
+    r = m.pluginsTask.response
+    if r = invalid or r.action <> "serverPlugins" then return
+    ' A Refresh or an admin change started another ask meanwhile.
+    if r.key <> m.pluginsKey then return
+    setPluginsState(r.state)
+end sub
+
+sub setPluginsState(state as object)
+    m.pluginsState = state
+    for i = 0 to m.items.count() - 1
+        if m.items[i].kind = "serverPlugins" and i < m.rows.count() then m.rows[i].value.text = currentValueLabel(m.items[i])
+    end for
+    if m.pluginsPanel <> invalid then m.pluginsPanel.state = state
+end sub
+
+sub openServerPlugins()
+    panel = CreateObject("roSGNode", "ServerPluginsPanel")
+    panel.fallbackName = pluginsFallbackName()
+    if m.pluginsState <> invalid then panel.state = m.pluginsState
+    panel.observeFieldScoped("refresh", "onPluginsRefresh")
+    panel.observeFieldScoped("close", "onPluginsClose")
+    m.top.appendChild(panel)
+    m.pluginsPanel = panel
+    panel.setFocus(true)
+    ' An earlier failure is asked again on the way in.
+    loadPlugins(false)
+end sub
+
+sub onPluginsRefresh()
+    loadPlugins(true)
+end sub
+
+sub onPluginsClose()
+    if m.pluginsPanel = invalid then return
+    m.top.removeChild(m.pluginsPanel)
+    m.pluginsPanel = invalid
+    m.top.setFocus(true)
+    updateFocus()
+end sub
+
+' ---------- Licenses ----------
+
+sub openLicenses()
+    panel = CreateObject("roSGNode", "LicensesPanel")
+    panel.observeFieldScoped("close", "onLicensesClose")
+    m.top.appendChild(panel)
+    m.licensesPanel = panel
+    panel.setFocus(true)
+end sub
+
+sub onLicensesClose()
+    if m.licensesPanel = invalid then return
+    m.top.removeChild(m.licensesPanel)
+    m.licensesPanel = invalid
+    m.top.setFocus(true)
+    updateFocus()
 end sub
 
 sub refreshValues()
@@ -180,6 +285,7 @@ function shownItems() as object
     for each it in m.allItems
         if it.key = SettingsSyncLocal.ENABLED_KEY and not m.can.settingsSync then continue for
         if it.kind = "plexAccount" and not PlexAccount.signedIn() then continue for
+        if it.kind = "serverPlugins" and not m.can.serverPlugins then continue for
         out.push(it)
     end for
     return out
@@ -299,6 +405,8 @@ function currentValueLabel(item as object) as string
             if active <> invalid then return ServerKind.displayName(active) + " (Plex) " + Chr(8250)
         end if
         return ""
+    else if item.kind = "serverPlugins"
+        return ServerPlugins.subtitle(m.pluginsState, pluginsFallbackName())
     else if item.kind = "seerr"
         name = ""
         if m.global.seerrUser <> invalid and m.global.seerrUser.name <> invalid then name = m.global.seerrUser.name
@@ -355,6 +463,12 @@ sub buildRows()
         value.vertAlign = "center"
         value.horizAlign = "right"
         value.color = "#BFBFBF"
+        if item.kind = "serverPlugins"
+            ' "5 of 5 found on <server> · 1 needs attention" needs more
+            ' room than a picker value; the title is short.
+            value.translation = [240, 0]
+            value.width = m.rowW - 268
+        end if
         vf = CreateObject("roSGNode", "Font")
         vf.uri = "pkg:/fonts/Inter-Medium.ttf"
         vf.size = 24
@@ -460,6 +574,10 @@ sub activateRow(index as integer)
         openServersManager()
     else if item.kind = "homerows"
         openHomeRowsEditor()
+    else if item.kind = "serverPlugins"
+        openServerPlugins()
+    else if item.kind = "licenses"
+        openLicenses()
     else if item.kind = "seerr"
         m.top.openSeerr = true
     else if item.kind = "plex"

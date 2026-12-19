@@ -1,0 +1,179 @@
+import "pkg:/source/utils/ServerPlugins.bs"
+import "pkg:/source/utils/Theme.bs"
+
+' Focus walks the Refresh button (index -1) and the rows below it (0..);
+' rows do nothing on OK except the error row, which retries. Everything fits
+' on one screen, so there is no scrolling.
+sub init()
+    m.body = m.top.findNode("body")
+    m.serverLine = m.top.findNode("serverLine")
+    m.refreshBg = m.top.findNode("refreshBg")
+    m.refreshLabel = m.top.findNode("refreshLabel")
+    m.width = 1200
+    m.cards = []
+    m.kinds = []
+    m.focus = 0
+    m.top.observeField("focusedChild", "updateFocus")
+    render()
+end sub
+
+function font(uri as string, size as integer) as object
+    f = CreateObject("roSGNode", "Font")
+    f.uri = uri
+    f.size = size
+    return f
+end function
+
+function label(text as string, x as integer, y as integer, w as integer, h as integer, f as object, color as string) as object
+    l = CreateObject("roSGNode", "Label")
+    l.text = text
+    l.translation = [x, y]
+    l.width = w
+    if h > 0 then l.height = h
+    l.font = f
+    l.color = color
+    return l
+end function
+
+sub render()
+    while m.body.getChildCount() > 0
+        m.body.removeChildIndex(0)
+    end while
+    m.cards = []
+    m.kinds = []
+    state = m.top.state
+    m.serverLine.text = ""
+    if type(state) <> "roAssociativeArray" or state.loading = true or state.count() = 0
+        ' Apple's "Asking the server..." message, focusable so focus has a
+        ' home on the page while it loads.
+        addMessageCard("Asking the server" + Chr(8230))
+    else if state.failed = true
+        addErrorCard()
+    else
+        m.serverLine.text = ServerPlugins.serverLine(state.serverName, state.serverVersion)
+        y = 0
+        for each row in state.rows
+            y = addRowCard(row, state.isAdmin = true, y)
+        end for
+        if state.isAdmin <> true
+            m.body.appendChild(label(ServerPlugins.nonAdminFootnote(), 8, y + 4, m.width, 0, font("pkg:/fonts/Inter-Medium.ttf", 20), "#8C8C8C"))
+        end if
+    end if
+    if m.focus >= m.cards.count() then m.focus = 0
+    updateFocus()
+end sub
+
+sub addMessageCard(text as string)
+    card = CreateObject("roSGNode", "Group")
+    bg = CreateObject("roSGNode", "Poster")
+    bg.uri = "pkg:/images/card_r16.9.png"
+    bg.width = m.width
+    bg.height = 100
+    card.appendChild(bg)
+    card.appendChild(label(text, 28, 0, m.width - 56, 100, font("pkg:/fonts/Inter-Medium.ttf", 26), "#BFBFBF"))
+    card.getChild(1).vertAlign = "center"
+    m.body.appendChild(card)
+    m.cards.push({ bg: bg, detail: invalid })
+    m.kinds.push("message")
+end sub
+
+sub addErrorCard()
+    card = CreateObject("roSGNode", "Group")
+    bg = CreateObject("roSGNode", "Poster")
+    bg.uri = "pkg:/images/card_r16.9.png"
+    bg.width = m.width
+    bg.height = 120
+    card.appendChild(bg)
+    card.appendChild(label(Chr(9650), 28, 0, 40, 120, font("pkg:/fonts/Inter-Bold.ttf", 30), ServerPlugins.toneColor("warning")))
+    card.getChild(1).vertAlign = "center"
+    card.appendChild(label(ServerPlugins.errorTitle(m.top.fallbackName), 84, 24, 900, 0, font("pkg:/fonts/Inter-Bold.ttf", 28), "#FFFFFF"))
+    detail = label(ServerPlugins.errorDetail(), 84, 66, 900, 0, font("pkg:/fonts/Inter-Medium.ttf", 22), "#8C8C8C")
+    card.appendChild(detail)
+    retry = label("Retry", m.width - 180, 0, 152, 120, font("pkg:/fonts/Inter-Bold.ttf", 24), "#FFFFFF")
+    retry.horizAlign = "right"
+    retry.vertAlign = "center"
+    card.appendChild(retry)
+    m.body.appendChild(card)
+    m.cards.push({ bg: bg, detail: detail })
+    m.kinds.push("error")
+end sub
+
+' One plugin: name, version (admins), badge, then what it powers or what
+' breaks, and for skip segments the providers. Returns the next row's y.
+function addRowCard(row as object, isAdmin as boolean, y as integer) as integer
+    h = 116
+    if row.providerLine <> "" then h += 34
+    card = CreateObject("roSGNode", "Group")
+    card.translation = [0, y]
+    bg = CreateObject("roSGNode", "Poster")
+    bg.uri = "pkg:/images/card_r16.9.png"
+    bg.width = m.width
+    bg.height = h
+    card.appendChild(bg)
+    card.appendChild(label(row.title, 28, 18, 560, 0, font("pkg:/fonts/Inter-Bold.ttf", 28), "#FFFFFF"))
+    badgeX = 640
+    if isAdmin
+        card.appendChild(label(ServerPlugins.versionText(row), 640, 22, 150, 0, font("pkg:/fonts/Inter-Medium.ttf", 24), "#BFBFBF"))
+        badgeX = 820
+    end if
+    tone = ServerPlugins.badgeTone(row.badge)
+    card.appendChild(label(ServerPlugins.badgeGlyph(row.badge), badgeX, 24, 30, 0, font("pkg:/fonts/Inter-Bold.ttf", 20), ServerPlugins.toneColor(tone)))
+    labelColor = "#FFFFFF"
+    if tone = "neutral" then labelColor = "#BFBFBF"
+    card.appendChild(label(ServerPlugins.badgeLabel(row.badge), badgeX + 34, 22, m.width - badgeX - 34 - 28, 0, font("pkg:/fonts/Inter-Medium.ttf", 24), labelColor))
+    detail = label(row.detail, 28, 68, m.width - 56, 0, font("pkg:/fonts/Inter-Medium.ttf", 22), "#8C8C8C")
+    card.appendChild(detail)
+    if row.providerLine <> ""
+        card.appendChild(label(row.providerLine, 52, 104, m.width - 80, 0, font("pkg:/fonts/Inter-Medium.ttf", 20), "#BFBFBF"))
+    end if
+    m.body.appendChild(card)
+    m.cards.push({ bg: bg, detail: detail })
+    m.kinds.push("row")
+    return y + h + 14
+end function
+
+sub updateFocus()
+    hasFocus = m.top.isInFocusChain()
+    for i = 0 to m.cards.count() - 1
+        c = m.cards[i]
+        if hasFocus and i = m.focus
+            c.bg.uri = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
+            if c.detail <> invalid then c.detail.color = "#FFFFFFD9"
+        else
+            c.bg.uri = "pkg:/images/card_r16.9.png"
+            if c.detail <> invalid then c.detail.color = "#8C8C8C"
+        end if
+    end for
+    if hasFocus and m.focus = -1
+        m.refreshBg.uri = Theme.image("pkg:/images/btn_white_focus.9.png", m.global.serverKind)
+        m.refreshLabel.color = "#000000"
+    else
+        m.refreshBg.uri = "pkg:/images/btn_dark.9.png"
+        m.refreshLabel.color = "#BFBFBF"
+    end if
+end sub
+
+function busy() as boolean
+    s = m.top.state
+    return type(s) <> "roAssociativeArray" or s.loading = true or s.count() = 0
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return true
+    if key = "back"
+        m.top.close = true
+    else if key = "up"
+        if m.focus > -1 then m.focus--
+        updateFocus()
+    else if key = "down"
+        if m.focus < m.cards.count() - 1 then m.focus++
+        updateFocus()
+    else if key = "right" and m.focus = -1
+        ' Refresh sits at the top right: nothing further right.
+    else if key = "OK"
+        ' Not disabled while busy (that would drop focus mid-press): a press
+        ' then does nothing.
+        if (m.focus = -1 or (m.focus >= 0 and m.kinds[m.focus] = "error")) and not busy() then m.top.refresh = true
+    end if
+    return true
+end function

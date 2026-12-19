@@ -170,7 +170,9 @@ dashboard.
 - **LAN discovery** with Jellyfin's standard UDP 7359 probe, or enter an
   address by hand.
 - **Multi-server.** Add several servers and switch from the sidebar or
-  *Settings → Servers*.
+  *Settings → Servers*. Signed in to Plex, Switch Server also lists the
+  account's other Plex servers under **More Plex servers**; picking one adds
+  it and switches to it.
 - **Deep linking** through Roku's ECP. `movie`, `episode`, `series` (resolved
   to your next unwatched episode) and similar types start playback at once.
   `season` opens its detail screen.
@@ -229,6 +231,7 @@ password.
 | Setting | Default | Notes |
 |---|---|---|
 | **Servers** | — | Add, switch between, or remove servers. `*` removes the highlighted one. |
+| **Server Plugins** | — | Jellyfin only. Which of the plugins Sashimi uses (Sashimi Lists, Channels, Continue Watching, Theme Songs, skip-segment providers) the server has, and what each powers. Administrators also see each plugin's version and status (Active, Restart needed, Failed to load...); everyone else sees Detected / Not detected where the plugin has a route to check. Refresh asks again. |
 | **Server Dashboard** | — | Jellyfin administrators only. See Features. |
 | **Home & Side Menu** | — | LEFT/RIGHT reorder, OK shows/hides on Home, * shows/hides in the side menu, Back saves. Visit Home once first so your libraries are known. |
 | **Maximum Bitrate** | Auto | Auto, or cap at 4K (80 Mbps), 1080p (20), 720p (8), 480p (4), 720p (2), 480p (1) or 360p (720 kbps). From 20 Mbps down each also caps resolution. Auto measures your connection and adapts; see Playback. |
@@ -249,6 +252,7 @@ password.
 | **Play Theme Songs** | On | A show's theme song on its detail screens (needs `theme.mp3` files, e.g. from the Theme Songs plugin). |
 | **Play Trailers on Detail Screens** | On | The hero trailer described under Detail screens. |
 | **Version** | — | Read-only. |
+| **Licenses** | — | The open-source components bundled in the channel (the Inter typeface, BrighterScript's runtime library) with their full licence texts. |
 | **Sign Out** | — | Clears stored credentials and asks the server to revoke the token. |
 
 ## Troubleshooting

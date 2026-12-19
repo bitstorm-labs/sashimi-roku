@@ -1,0 +1,128 @@
+import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/Servers.bs"
+import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/PlexAccount.bs"
+import "pkg:/source/utils/ServerSwitch.bs"
+
+sub init()
+    ' plex.tv's last answer: { accountId, choices, answeredAt | failedAt }.
+    m.cache = invalid
+    m.askedFor = invalid
+    m.rows = []
+    m.adding = invalid
+    m.addGen = 0
+    m.task = invalid
+end sub
+
+function epochS() as integer
+    return CreateObject("roDateTime").AsSeconds()
+end function
+
+function apiTask() as object
+    if m.task = invalid
+        m.task = CreateObject("roSGNode", "JellyfinApi")
+        m.task.observeFieldScoped("response", "onResponse")
+        m.task.control = "RUN"
+    end if
+    return m.task
+end function
+
+sub onWarm()
+    ask(false)
+end sub
+
+' One plex.tv question at a time; the answer is for the next open.
+sub ask(force as boolean)
+    if m.askedFor <> invalid then return
+    if not ServerSwitch.shouldAsk(m.cache, PlexAccount.id(), PlexAccount.signedIn(), epochS(), force) then return
+    m.askedFor = PlexAccount.id()
+    apiTask().request = { action: "plexResources", timeoutMs: 15000 }
+end sub
+
+sub onOpen()
+    activeId = Servers.getActiveId()
+    more = ServerSwitch.unsaved(ServerSwitch.cachedFor(m.cache, PlexAccount.id(), PlexAccount.signedIn()), Servers.getAll(), PlexAccount.id())
+    m.rows = ServerSwitch.dialogRows(Servers.getAll(), activeId, more)
+    labels = []
+    for each r in m.rows
+        labels.push(r.label)
+    end for
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Switch Server"
+    dialog.buttons = labels
+    dialog.observeFieldScoped("buttonSelected", "onButton")
+    m.top.getScene().dialog = dialog
+    ask(true)
+end sub
+
+sub onButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    idx = dialog.buttonSelected
+    if idx = invalid or idx < 0 or idx >= m.rows.count() then return
+    row = m.rows[idx]
+    ' The "More Plex servers" heading only labels the rows under it.
+    if row.kind = "heading" then return
+    dialog.close = true
+    if row.kind = "saved"
+        m.global.switchServerId = row.id
+    else if row.kind = "add"
+        m.global.switchServerId = "__add__"
+    else if row.kind = "plex"
+        add(row.choice)
+    end if
+end sub
+
+' Adds the picked server and switches to it, once one of its addresses
+' answers. One saved meanwhile (added elsewhere) is just switched to.
+sub add(choice as object)
+    saved = ServerKind.findPlex(Servers.getAll(), choice.machineId, PlexAccount.id())
+    if saved <> invalid
+        m.global.switchServerId = saved.id
+        return
+    end if
+    m.addGen++
+    m.adding = { choice: choice, gen: m.addGen }
+    progress = createObject("roSGNode", "StandardProgressDialog")
+    if progress <> invalid
+        progress.title = ServerSwitch.connectingText(ServerKind.text(choice.name))
+        progress.observeFieldScoped("wasClosed", "onProgressClosed")
+        m.top.getScene().dialog = progress
+    end if
+    apiTask().request = { action: "plexResolve", machineId: choice.machineId, connections: choice.connections, context: m.addGen }
+end sub
+
+' Back on the progress dialog gives up on the add; its answer is dropped.
+sub onProgressClosed()
+    if m.adding <> invalid and m.adding.closing <> true then m.adding = invalid
+end sub
+
+sub closeProgress()
+    dialog = m.top.getScene().dialog
+    if dialog <> invalid and dialog.subtype() = "StandardProgressDialog" then dialog.close = true
+end sub
+
+sub onResponse()
+    r = m.task.response
+    if r = invalid then return
+    if r.action = "plexResources"
+        asked = ""
+        if m.askedFor <> invalid then asked = m.askedFor
+        m.askedFor = invalid
+        m.cache = ServerSwitch.afterAnswer(r, ServerSwitch.answerAccount(r, asked), PlexAccount.id(), epochS())
+    else if r.action = "plexResolve"
+        pending = m.adding
+        if pending = invalid or r.context <> pending.gen then return
+        pending.closing = true
+        closeProgress()
+        m.adding = invalid
+        uri = ""
+        if r.uri <> invalid then uri = r.uri
+        if uri = ""
+            m.global.toastMessage = { message: ServerSwitch.couldntReachText(ServerKind.text(pending.choice.name)) }
+            return
+        end if
+        id = Servers.addPlex([ServerSwitch.entryFor(pending.choice, uri)], PlexAccount.id(), PlexAccount.username())
+        if id <> "" then m.global.switchServerId = id
+    end if
+end sub

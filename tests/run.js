@@ -6,6 +6,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const root = path.resolve(__dirname, '..');
 const brs = path.join(root, 'node_modules', '.bin', 'brs');
@@ -52,8 +53,14 @@ const suites = {
     'WrappedTests.brs': ['out/source/utils/Wrapped.brs'],
     'TrackMemoryTests.brs': ['out/source/utils/LanguagePrefs.brs', 'out/source/utils/TrackMemory.brs'],
     'SearchServersTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Quality.brs', 'out/source/utils/Filmography.brs', 'out/source/utils/SearchServers.brs'],
-    'PlainHttpTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/Confirm.brs', 'out/source/utils/PlainHttp.brs']
+    'PlainHttpTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/Confirm.brs', 'out/source/utils/PlainHttp.brs'],
+    'ServerPluginsTests.brs': ['out/source/utils/ServerPlugins.brs'],
+    'LicensesTests.brs': ['out/source/utils/Licenses.brs'],
+    'ServerSwitchTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/ServerSwitch.brs']
 };
+
+// Suites that ReadAsciiFile a pkg: path.
+const readsPackage = new Set(['LicensesTests.brs']);
 
 // SASHIMI_TEST_MODULE swaps in another build of the module under test, to
 // check that the tests fail against code they are meant to catch. With more
@@ -85,7 +92,19 @@ for (const [test, modules] of Object.entries(suites)) {
             process.exit(1);
         }
     }
-    const run = spawnSync(brs, [...files, path.join(__dirname, test)], { encoding: 'utf8', cwd: __dirname });
+    // A suite that reads a bundled file resolves pkg: inside the staged
+    // package (bsc's out/), which also proves the package carries it. The
+    // root holds only out/licenses: given out/ itself, brs would also load
+    // every XML component and warn about each Task.
+    let rootArgs = [];
+    let pkgRoot = null;
+    if (readsPackage.has(test)) {
+        pkgRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sashimi-pkg-'));
+        fs.symlinkSync(path.join(root, 'out', 'licenses'), path.join(pkgRoot, 'licenses'));
+        rootArgs = ['--root', pkgRoot];
+    }
+    const run = spawnSync(brs, [...rootArgs, ...files, path.join(__dirname, test)], { encoding: 'utf8', cwd: __dirname });
+    if (pkgRoot) fs.rmSync(pkgRoot, { recursive: true, force: true });
     const output = `${run.stdout || ''}${run.stderr || ''}`;
     process.stdout.write(output);
     // The interpreter exits 0 even when a script errors, so the suite must

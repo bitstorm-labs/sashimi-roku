@@ -1,0 +1,85 @@
+' Settings > Licenses (Apple's LicensesView): the open-source components
+' bundled in the channel, each with its full licence text from licenses/,
+' shown one paragraph at a time. Pure so tests/LicensesTests.brs can run it;
+' LicensesPanel reads the files and draws it. tests/licenses.js checks every
+' resource below exists in the package and splits into screen-sized blocks.
+namespace Licenses
+
+    const SOURCE_URL = "https://github.com/bitstorm-labs/sashimi-roku"
+
+    ' The most source lines one block holds, so even a long paragraph fits
+    ' on the screen (the remote scrolls by moving between blocks).
+    const MAX_LINES_PER_BLOCK = 20
+
+    ' What the package actually carries: the Inter typeface (fonts/) and
+    ' BrighterScript's runtime library, which bsc writes into every build as
+    ' source/bslib.brs. Build tools (bsc, roku-deploy, brs) are not bundled.
+    function bundled() as object
+        return [
+            { name: "Inter", licence: "OFL-1.1", resource: "pkg:/licenses/Inter.txt" }
+            { name: "bslib", licence: "MIT", resource: "pkg:/licenses/bslib.txt" }
+        ]
+    end function
+
+    function notice() as string
+        return "Sashimi's source code is available at " + SOURCE_URL + ". The open-source components below are bundled in the channel; select one to read its licence."
+    end function
+
+    function unreadable() as string
+        return "The licence text could not be loaded."
+    end function
+
+    ' The text's blank-line-separated paragraphs, trimmed, empty ones dropped,
+    ' each at most MAX_LINES_PER_BLOCK lines (a longer one is cut into
+    ' consecutive blocks). Line breaks inside a paragraph are kept.
+    function paragraphs(text as dynamic) as object
+        out = []
+        if type(text) <> "String" and type(text) <> "roString" then return out
+        normalized = text.Replace(Chr(13) + Chr(10), Chr(10))
+        current = []
+        for each line in splitLines(normalized)
+            if line.Trim() = ""
+                flushBlocks(current, out)
+                current = []
+            else
+                current.push(line)
+            end if
+        end for
+        flushBlocks(current, out)
+        return out
+    end function
+
+    sub flushBlocks(lines as object, out as object)
+        start = 0
+        while start < lines.count()
+            last = start + MAX_LINES_PER_BLOCK - 1
+            if last > lines.count() - 1 then last = lines.count() - 1
+            block = []
+            for i = start to last
+                block.push(lines[i])
+            end for
+            joined = block.Join(Chr(10)).Trim()
+            if joined <> "" then out.push(joined)
+            start = last + 1
+        end while
+    end sub
+
+    ' Every line, empty ones included (Split's handling of repeated
+    ' delimiters is not relied on).
+    function splitLines(s as string) as object
+        out = []
+        cursor = 1
+        nl = Chr(10)
+        while true
+            at = Instr(cursor, s, nl)
+            if at = 0
+                out.push(Mid(s, cursor))
+                exit while
+            end if
+            out.push(Mid(s, cursor, at - cursor))
+            cursor = at + 1
+        end while
+        return out
+    end function
+
+end namespace

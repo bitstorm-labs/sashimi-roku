@@ -35,5 +35,7 @@
         <JellyfinApi id="apiTask" />
         <!-- The Watchlist's state for the Plex row; one request at a time. -->
         <JellyfinApi id="wlTask" />
+        <!-- Settings > Server Plugins; one request at a time. -->
+        <JellyfinApi id="pluginsTask" />
     </children>
 </component>

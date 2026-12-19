@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Switch Server (MainScene's dialog): the saved servers, then the signed-in
+     Plex account's servers that aren't saved yet under "More Plex servers";
+     picking one of those adds it and switches to it (ServerSwitch.bs). No
+     visuals of its own: it shows the scene's dialog. -->
+<component name="ServerSwitcher" extends="Group">
+    <interface>
+        <!-- Show the dialog (and ask plex.tv again for next time). -->
+        <field id="open" type="boolean" alwaysNotify="true" onChange="onOpen" />
+        <!-- Ask plex.tv now unless the last answer is under a minute old, so
+             the first open already has the rows (an open dialog isn't
+             rebuilt when plex.tv answers). -->
+        <field id="warm" type="boolean" alwaysNotify="true" onChange="onWarm" />
+    </interface>
+</component>

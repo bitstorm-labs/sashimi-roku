@@ -1,0 +1,144 @@
+import "pkg:/source/utils/ServerKind.bs"
+
+' Switch Server's "More Plex servers" (Apple's ServerSwitcherModel and
+' ServerSwitcherActions, #958): the signed-in Plex account's servers that
+' aren't saved on this Roku yet, listed under the saved ones so one can be
+' added and switched to from the dialog. Pure (no registry, no network) so
+' tests/ServerSwitchTests.brs runs it; ServerSwitcher asks plex.tv and adds.
+namespace ServerSwitch
+
+    ' plex.tv's last answer is reused for a minute, and a failure is not
+    ' retried for 30 s (offline), as on Apple.
+    const FRESH_S = 60
+    const FAILED_BACKOFF_S = 30
+
+    ' The heading over the account's unsaved servers: shared ones and the
+    ' account's own, so it stays neutral.
+    function morePlexServers() as string
+        return "More Plex servers"
+    end function
+
+    ' A dialog has no section headers: a row that does nothing stands in.
+    function headingRow() as string
+        return Chr(9472) + " " + morePlexServers() + " " + Chr(9472)
+    end function
+
+    ' The choices (PlexTv.parseResources) this account has not saved yet:
+    ' saved means a Plex entry with the same machine id for the same account.
+    function unsaved(choices as dynamic, saved as dynamic, accountId as string) as object
+        out = []
+        if type(choices) <> "roArray" then return out
+        list = []
+        if type(saved) = "roArray" then list = saved
+        for each c in choices
+            if type(c) <> "roAssociativeArray" then continue for
+            if ServerKind.findPlex(list, c.machineId, accountId) = invalid then out.push(c)
+        end for
+        return out
+    end function
+
+    ' "Server · sharer" for a server the account reaches but hasn't saved;
+    ' "Server · Your server" when the account owns it; "(offline)" while
+    ' plex.tv says it is.
+    function choiceLabel(choice as object) as string
+        who = ""
+        if choice.owned = true
+            who = "Your server"
+        else if ServerKind.text(choice.ownerName) <> ""
+            who = choice.ownerName
+        end if
+        name = ServerKind.text(choice.name)
+        base = name
+        if who <> "" then base = name + " " + Chr(183) + " " + who
+        if choice.online <> true then base = base + " (offline)"
+        return base
+    end function
+
+    ' The dialog's rows in order, each { label, kind } with kind "saved"
+    ' (+ id), "heading", "plex" (+ choice), "add" or "cancel". The heading and
+    ' its rows only when there is something to add.
+    function dialogRows(saved as dynamic, activeId as string, more as dynamic) as object
+        rows = []
+        if type(saved) = "roArray"
+            for each s in saved
+                rows.push({ label: ServerKind.switchLabel(s, s.id = activeId), kind: "saved", id: s.id })
+            end for
+        end if
+        if type(more) = "roArray" and more.count() > 0
+            rows.push({ label: headingRow(), kind: "heading" })
+            for each c in more
+                rows.push({ label: choiceLabel(c), kind: "plex", choice: c })
+            end for
+        end if
+        rows.push({ label: "+ Add Server", kind: "add" })
+        rows.push({ label: "Cancel", kind: "cancel" })
+        return rows
+    end function
+
+    ' The cached answer's choices for this account only (another account's
+    ' servers are never shown); empty without a Plex sign-in.
+    function cachedFor(cache as dynamic, accountId as string, signedIn as boolean) as object
+        if not signedIn or accountId = "" then return []
+        if type(cache) <> "roAssociativeArray" or cache.accountId <> accountId then return []
+        if type(cache.choices) <> "roArray" then return []
+        return cache.choices
+    end function
+
+    ' Whether to ask plex.tv now: never without a sign-in; not while a fresh
+    ' answer for this account is under a minute old, or its last try failed
+    ' under 30 s ago. force (the dialog opening) skips the freshness wait,
+    ' not the failure backoff.
+    function shouldAsk(cache as dynamic, accountId as string, signedIn as boolean, nowS as integer, force as boolean) as boolean
+        if not signedIn then return false
+        if type(cache) <> "roAssociativeArray" then return true
+        if cache.accountId <> accountId then return true
+        if cache.failedAt <> invalid and nowS - cache.failedAt < FAILED_BACKOFF_S then return false
+        if force then return true
+        if cache.answeredAt <> invalid and nowS - cache.answeredAt < FRESH_S then return false
+        return true
+    end function
+
+    ' The cache after plex.tv answered (PlexApi.tvResources' response) for
+    ' the account that asked. A failure keeps no rows; an answer for an
+    ' account that has since signed out or changed is dropped.
+    function afterAnswer(response as dynamic, askedFor as string, currentAccountId as string, nowS as integer) as object
+        if type(response) <> "roAssociativeArray" or response.success <> true
+            return { accountId: askedFor, choices: [], failedAt: nowS }
+        end if
+        if askedFor <> currentAccountId or currentAccountId = "" then return { accountId: "", choices: [] }
+        choices = []
+        if type(response.servers) = "roArray" then choices = response.servers
+        return { accountId: askedFor, choices: choices, answeredAt: nowS }
+    end function
+
+    ' Which account an answer belongs to: its own accountId (plex.tv fills a
+    ' missing one), else the one asked about.
+    function answerAccount(response as dynamic, askedFor as string) as string
+        if type(response) = "roAssociativeArray" and ServerKind.text(response.accountId) <> "" then return response.accountId
+        return askedFor
+    end function
+
+    ' The entry Servers.addPlex saves for a picked choice that answered at uri.
+    function entryFor(choice as object, uri as string) as object
+        return {
+            name: choice.name
+            machineId: choice.machineId
+            token: choice.accessToken
+            accessToken: choice.accessToken
+            connections: choice.connections
+            owned: choice.owned
+            ownerName: choice.ownerName
+            uri: uri
+        }
+    end function
+
+    function connectingText(name as string) as string
+        return "Connecting to " + name + Chr(8230)
+    end function
+
+    ' Apple's PlexPickerText.couldntReach for one server.
+    function couldntReachText(name as string) as string
+        return "Couldn't reach " + name + ". Check that it's on and try again."
+    end function
+
+end namespace
