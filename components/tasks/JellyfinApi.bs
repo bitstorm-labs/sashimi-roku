@@ -17,6 +17,7 @@ import "pkg:/components/tasks/PlexApi.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/DetailActions.bs"
 import "pkg:/source/utils/Quality.bs"
+import "pkg:/source/utils/TaskGuard.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -29,20 +30,25 @@ sub taskLoop()
 
     ' Process initial request if already set
     if m.top.request <> invalid
-        processRequest()
+        answerRequest(m.top.request)
     end if
 
-    ' Wait for new requests
+    ' Wait for new requests: each event carries its own request (TaskGuard.requestOf).
     while true
         msg = wait(0, port)
-        if msg <> invalid
-            processRequest()
-        end if
+        request = TaskGuard.requestOf(msg)
+        if request <> invalid then answerRequest(request)
     end while
 end sub
 
-sub processRequest()
-    request = m.top.request
+' A handler that throws still answers (TaskGuard.call): an uncaught error
+' ended this thread and left every screen on its spinner.
+sub answerRequest(request as object)
+    failed = TaskGuard.call(processRequest, request, genericFailureMessage())
+    if failed <> invalid then m.top.response = failed
+end sub
+
+sub processRequest(request as object)
     if request = invalid then return
 
     ' Per-request server and timeout (see Http.baseUrl). Reset on EVERY request:

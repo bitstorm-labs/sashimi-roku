@@ -1056,6 +1056,10 @@
         <translation>Não foi possível salvar. Verifique sua conexão.</translation>
     </message>
     <message>
+        <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
+        <translation>Não foi possível salvar o servidor neste Roku. Remova um servidor que você não usa mais e tente novamente.</translation>
+    </message>
+    <message>
         <source>Couldn't search right now. Check your connection and try again.</source>
         <translation>Não foi possível pesquisar agora. Verifique sua conexão e tente novamente.</translation>
     </message>

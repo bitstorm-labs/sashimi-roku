@@ -17,4 +17,16 @@ namespace PlayerSession
         return action = "reportStopped" or action = "markPlayed"
     end function
 
+    ' The position the player remembers (the stop report and a retry resume
+    ' from it). While a restart is pending (a track, quality or step change:
+    ' `pendingStartSecs` >= 0) the Video node has been stopped and may read 0,
+    ' and Back during that "Loading..." reported 0 and reset the server's
+    ' bookmark. The new stream starts at the pending second, so that is where
+    ' the viewer is until it plays.
+    function trackedPosition(videoPos as dynamic, pendingStartSecs as integer) as float
+        if pendingStartSecs >= 0 then return pendingStartSecs
+        if videoPos = invalid then return 0
+        return videoPos
+    end function
+
 end namespace

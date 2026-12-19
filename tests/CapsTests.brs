@@ -21,6 +21,7 @@ sub main()
     testRoutePlexTv(t)
     testSignInServer(t)
     testSignOutSessions(t)
+    testExpireEntry(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -245,4 +246,18 @@ sub testSignOutSessions(t as object)
     out = ServerKind_signOutSessions([], "https://d.example.com", "td", "jellyfin")
     eq(t, "active but unsaved", out.count(), 1)
     eq(t, "nothing saved", ServerKind_signOutSessions(invalid, "", "", "jellyfin").count(), 0)
+end sub
+
+' A rejected login loses every token activate() would restore; for Plex that
+' is the server's accessToken (the account token goes too).
+sub testExpireEntry(t as object)
+    plex = { kind: "plex", token: "account", accessToken: "server" }
+    ServerKind_expireEntry(plex)
+    eq(t, "plex server token dropped", plex.accessToken, "")
+    eq(t, "plex account token dropped", plex.token, "")
+    jf = { url: "https://a", token: "t" }
+    ServerKind_expireEntry(jf)
+    eq(t, "jellyfin token dropped", jf.token, "")
+    eq(t, "jellyfin has no accessToken", jf.accessToken, invalid)
+    ServerKind_expireEntry(invalid)
 end sub

@@ -142,7 +142,14 @@ migration; `settingsSyncSeeded` lets a key added later seed once) and
 `SettingsSyncLocal.recordChange(key)` (or `recordKeys`) after writing it.
 `source/utils/PlayerSession.bs` decides which API answers a player that has
 already closed still acts on (only the watch-state writes; never anything
-that would start the Video node again off-screen).
+that would start the Video node again off-screen) and which position it
+remembers while a restart is pending (`trackedPosition`: the resume point,
+never the stopped node's 0). `source/utils/TaskGuard.bs` keeps the API tasks
+answering: a handler that throws still answers `success: false` with its
+action and context, and a task loop works on the request its field event
+carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
+reaper stops when a screen is retired: every task node under it, whatever its
+id (`tests/tasks.js` fails on a Task component it doesn't list).
 `source/utils/TrackMemory.bs` is Apple's PlaybackTrackMemory: the player's
 subtitle/audio picks by content, kept per item and per series (Plex keys
 scoped by server), 12 h lifetime, 20 entries, matched into another episode's

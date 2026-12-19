@@ -1089,8 +1089,12 @@ namespace Seerr
 
     ' The list after `action` succeeded on request `id`: approved / declined
     ' rows take the new state until the reload lands (a row the Pending filter
-    ' no longer matches leaves), cancelled / deleted rows leave.
+    ' no longer matches leaves), cancelled / deleted rows leave. `invalid`
+    ' when there is no list: SeerrTask bumps seerrVersion before it answers,
+    ' so the Requests tab has usually dropped its rows for a reload already,
+    ' and a for-each over invalid stopped the channel.
     function afterAction(list as object, id as integer, action as string, filter as string, nowSecs as integer, tzOffset as integer) as object
+        if type(list) <> "roArray" then return invalid
         out = []
         for each r in list
             if r.id <> id

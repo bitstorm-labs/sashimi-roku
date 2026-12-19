@@ -321,6 +321,12 @@ sub finishAdding()
         entries.push(e)
     end for
     id = Servers.addPlex(entries, PlexAccount.id(), PlexAccount.username())
+    if id = ""
+        m.stage = "list"
+        showError(tr("Couldn't save the server on this Roku. Remove a server you no longer use, then try again."))
+        render()
+        return
+    end if
     m.top.added = id
 end sub
 

@@ -1056,6 +1056,10 @@
         <translation>Impossible d’enregistrer. Vérifiez votre connexion.</translation>
     </message>
     <message>
+        <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
+        <translation>Impossible d'enregistrer le serveur sur ce Roku. Supprimez un serveur que vous n'utilisez plus, puis réessayez.</translation>
+    </message>
+    <message>
         <source>Couldn't search right now. Check your connection and try again.</source>
         <translation>Impossible de rechercher pour le moment. Vérifiez votre connexion et réessayez.</translation>
     </message>

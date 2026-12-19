@@ -1195,7 +1195,7 @@ sub onDuration()
 end sub
 
 sub onPosition()
-    m.lastPosition = m.video.position
+    m.lastPosition = PlayerSession.trackedPosition(m.video.position, m.pendingStartSecs)
     if m.osdVisible and not m.seeking then updateScrubber()
     checkSegment(m.video.position)
 end sub

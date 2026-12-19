@@ -322,6 +322,10 @@ sub testActions(t as object)
     eq(t, "deleted leaves", after.count() = 1 and after[0].id = 3, true)
     after = Seerr_afterAction([pending], 1, "cancel", "all", now, 0)
     eq(t, "cancelled leaves", after.count(), 0)
+    ' The task bumps seerrVersion before it answers, so the Requests tab has
+    ' already dropped its rows for a reload when the answer lands: patching
+    ' nothing must not stop the channel, and the reload shows the result.
+    eq(t, "rows reloading: nothing to patch", Seerr_afterAction(invalid, 3, "approve", "all", now, 0) = invalid, true)
 end sub
 
 sub testListControls(t as object)

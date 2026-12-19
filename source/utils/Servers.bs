@@ -12,9 +12,10 @@ namespace Servers
         return list
     end function
 
-    sub saveAll(list as object)
-        Registry.writeJson("servers", "list", list)
-    end sub
+    ' False when the registry refused the list (see Registry.write).
+    function saveAll(list as object) as boolean
+        return Registry.writeJson("servers", "list", list)
+    end function
 
     function getActiveId() as string
         v = Registry.read("servers", "activeId")
@@ -41,7 +42,8 @@ namespace Servers
 
     ' Append the CURRENT Registry auth (just written by a login) as a server
     ' entry and mark it active. Duplicates (same url+user) update in place.
-    sub addFromCurrentAuth()
+    ' False when the list could not be saved.
+    function addFromCurrentAuth() as boolean
         list = getAll()
         url = Registry.getServerUrl()
         userId = Registry.getUserId()
@@ -58,9 +60,9 @@ namespace Servers
         entry.token = Registry.getAuthToken()
         entry.userId = userId
         entry.userName = Registry.getUserName()
-        saveAll(list)
-        Registry.write("servers", "activeId", entry.id)
-    end sub
+        if not saveAll(list) then return false
+        return Registry.write("servers", "activeId", entry.id)
+    end function
 
     ' Make a saved server the active one: rewrite the single-auth keys.
     ' Returns the entry (invalid if unknown).
@@ -94,7 +96,8 @@ namespace Servers
 
     ' Add (or refresh) the Plex servers one account can reach. Each entry is
     ' keyed by machineId + account, so signing in twice updates in place.
-    ' Returns the id of the first entry ("" when there were none).
+    ' Returns the id of the first entry ("" when there were none, or when the
+    ' list could not be saved).
     function addPlex(entries as object, accountId as string, userName as string) as string
         list = getAll()
         firstId = ""
@@ -119,7 +122,7 @@ namespace Servers
             entry.ownerName = e.ownerName
             if firstId = "" then firstId = entry.id
         end for
-        saveAll(list)
+        if not saveAll(list) then return ""
         return firstId
     end function
 
@@ -170,12 +173,13 @@ namespace Servers
 
     ' A saved login the server has rejected (401/403). The entry stays -- its
     ' url and user name prefill the re-auth form, as on Apple -- but its token
-    ' is dropped, so neither a relaunch nor a later switch can restore it into
-    ' the same dead end (#163).
+    ' (both of a Plex entry's: ServerKind.expireEntry) is dropped, so neither
+    ' a relaunch nor a later switch can restore it into the same dead end
+    ' (#163).
     sub expire(id as string)
         list = getAll()
         for each s in list
-            if s.id = id then s.token = ""
+            if s.id = id then ServerKind.expireEntry(s)
         end for
         saveAll(list)
     end sub
