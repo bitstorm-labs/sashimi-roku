@@ -45,8 +45,10 @@ end sub
 ' A handler that throws still answers (TaskGuard.call): an uncaught error
 ' ended this thread and left every screen on its spinner.
 sub answerRequest(request as object)
+    m.top.busy = true
     failed = TaskGuard.call(processRequest, request, genericFailureMessage())
     if failed <> invalid then m.top.response = failed
+    m.top.busy = false
 end sub
 
 sub processRequest(request as object)

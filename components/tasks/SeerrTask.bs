@@ -32,13 +32,20 @@ end sub
 sub taskLoop()
     port = CreateObject("roMessagePort")
     m.top.observeFieldScoped("request", port)
-    if m.top.request <> invalid then processRequest(m.top.request)
+    if m.top.request <> invalid then answerRequest(m.top.request)
     while true
         msg = wait(0, port)
         ' The event's own request (TaskGuard.requestOf), never a re-read.
         r = TaskGuard.requestOf(msg)
-        if r <> invalid then processRequest(r)
+        if r <> invalid then answerRequest(r)
     end while
+end sub
+
+' busy brackets the answer for MainScene's reaper (ScreenTasks.reapDue).
+sub answerRequest(r as dynamic)
+    m.top.busy = true
+    processRequest(r)
+    m.top.busy = false
 end sub
 
 sub processRequest(r as dynamic)

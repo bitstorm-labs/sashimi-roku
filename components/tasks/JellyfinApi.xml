@@ -3,5 +3,8 @@
     <interface>
         <field id="request" type="assocarray" alwaysNotify="true" />
         <field id="response" type="assocarray" alwaysNotify="true" />
+        <!-- True while a request is being answered: MainScene's reaper waits
+             for it to drop before stopping a retired screen's task. -->
+        <field id="busy" type="boolean" value="false" />
     </interface>
 </component>

@@ -8,6 +8,32 @@
 ' components/tasks is listed here.
 namespace ScreenTasks
 
+    ' A retired screen's tasks are stopped once they have been idle (their
+    ' `busy` field false) for two reaper ticks in a row, but never sooner
+    ' than FLOOR ticks (a last request is set in the same tick as the screen
+    ' closes) and no later than CAP ticks. A fixed 5 s killed a final
+    ' progress/stop report or mark-played still waiting on a slow server
+    ' (Http waits up to 30 s), leaving resume points and Continue Watching
+    ' stale. Two ticks, because between one answer and the screen's next
+    ' queued request a task is briefly idle.
+    const REAP_FLOOR_TICKS = 5
+    const REAP_CAP_TICKS = 90
+    const REAP_IDLE_TICKS = 2
+
+    function reapDue(elapsedTicks as integer, idleTicks as integer) as boolean
+        if elapsedTicks >= REAP_CAP_TICKS then return true
+        return elapsedTicks >= REAP_FLOOR_TICKS and idleTicks >= REAP_IDLE_TICKS
+    end function
+
+    ' Whether any of `tasks` is answering a request (a node without the
+    ' field counts as idle).
+    function anyBusy(tasks as object) as boolean
+        for each task in tasks
+            if task.busy = true then return true
+        end for
+        return false
+    end function
+
     function taskTypes() as object
         return { JellyfinApi: true, SeerrTask: true, ServerDiscoveryTask: true, SettingsSyncTask: true, RemoteControlTask: true }
     end function

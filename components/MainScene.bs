@@ -1632,10 +1632,12 @@ end sub
 ' The stop is deferred rather than immediate because screens fire a last
 ' request on their way out (the player sets reportStopped in the same tick as
 ' done, and the task only picks the field up on the next one) and stopping a
-' task kills whatever it is holding, in flight or queued.
+' task kills whatever it is holding, in flight or queued. It also waits for
+' the tasks to go idle (ScreenTasks.reapDue): a final report still waiting
+' on a slow server is let finish.
 sub retireScreen(screen as object)
     if screen = invalid then return
-    m.pendingReap.push({ screen: screen, ticks: 5 })
+    m.pendingReap.push({ screen: screen, elapsed: 0, idle: 0 })
     ' Only on the empty -> non-empty edge: "start" restarts a running timer, so
     ' a fast run of navigations would keep pushing the tick out.
     if m.pendingReap.count() = 1 then m.reapTimer.control = "start"
@@ -1644,13 +1646,19 @@ end sub
 sub onReapTick()
     remaining = []
     for each pending in m.pendingReap
-        pending.ticks = pending.ticks - 1
-        if pending.ticks > 0
-            remaining.push(pending)
+        pending.elapsed = pending.elapsed + 1
+        tasks = ScreenTasks.tasksIn(pending.screen)
+        if ScreenTasks.anyBusy(tasks)
+            pending.idle = 0
         else
-            for each task in ScreenTasks.tasksIn(pending.screen)
+            pending.idle = pending.idle + 1
+        end if
+        if ScreenTasks.reapDue(pending.elapsed, pending.idle)
+            for each task in tasks
                 task.control = "stop"
             end for
+        else
+            remaining.push(pending)
         end if
     end for
     m.pendingReap = remaining
