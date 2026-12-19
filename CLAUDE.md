@@ -323,6 +323,13 @@ track, "Finishes at" and subtitle lines rendered cyan for months this way.
 `tests/colors.js` (part of `npm test`) fails on any 8-digit colour that only
 makes sense alpha-first.
 
+**The system dialog font has no box-drawing characters.** A
+`StandardMessageDialog` title, message or button draws its text in Roku's own
+font, not Inter: Switch Server's "─ More Plex servers ─" heading showed two
+empty boxes. Em dashes, bullets and curly quotes render there.
+`tests/glyphs.js` (part of `npm test`) fails on any U+2500-U+257F character
+in code, literal or `Chr()`.
+
 **A fully opaque Rectangle inside a MaskGroup draws unmasked** (seen on a
 low-end Roku: the skip pill's purple fill poked out square past its capsule
 at opacity 1.0, and was clipped at 0.99 and 0.55). Keep masked fills below

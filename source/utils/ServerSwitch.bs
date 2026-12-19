@@ -19,8 +19,10 @@ namespace ServerSwitch
     end function
 
     ' A dialog has no section headers: a row that does nothing stands in.
+    ' Em dashes, which the system dialog font has (the saved rows already
+    ' use one); its box-drawing "─" drew as empty boxes (tests/glyphs.js).
     function headingRow() as string
-        return Chr(9472) + " " + morePlexServers() + " " + Chr(9472)
+        return Chr(8212) + " " + morePlexServers() + " " + Chr(8212)
     end function
 
     ' The choices (PlexTv.parseResources) this account has not saved yet:
