@@ -126,7 +126,10 @@ sub testAfterAnswer(t as object)
     eq(t, "failure shows no rows", bad.choices.count(), 0)
     eq(t, "failure stamped", bad.failedAt, 700)
     eq(t, "failure backs off", ServerSwitch_shouldAsk(bad, "acct", true, 710, true), false)
-    eq(t, "answer's own account", ServerSwitch_answerAccount({ accountId: "filled" }, ""), "filled")
+    ' plex.tv refusing the token in the background: no rows, nothing else.
+    refused = ServerSwitch_afterAnswer({ success: false, unauthorized: true }, "acct", "acct", 800)
+    eq(t, "refused token shows no rows", ServerSwitch_cachedFor(refused, "acct", true).count(), 0)
+        eq(t, "answer's own account", ServerSwitch_answerAccount({ accountId: "filled" }, ""), "filled")
     eq(t, "asked-for account", ServerSwitch_answerAccount({ success: false }, "acct"), "acct")
 end sub
 

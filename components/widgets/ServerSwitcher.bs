@@ -36,7 +36,9 @@ sub ask(force as boolean)
     if m.askedFor <> invalid then return
     if not ServerSwitch.shouldAsk(m.cache, PlexAccount.id(), PlexAccount.signedIn(), epochS(), force) then return
     m.askedFor = PlexAccount.id()
-    apiTask().request = { action: "plexResources", timeoutMs: 15000 }
+    ' background: a refused token shows no extra rows here; it never signs
+    ' the Roku out of Plex (only the sign-in screens may).
+    apiTask().request = { action: "plexResources", timeoutMs: 15000, background: true }
 end sub
 
 sub onOpen()
@@ -109,6 +111,9 @@ sub onResponse()
         asked = ""
         if m.askedFor <> invalid then asked = m.askedFor
         m.askedFor = invalid
+        #if DEBUG
+            if r.unauthorized = true then print "[ServerSwitcher] plex.tv refused the account token; no More Plex servers"
+        #end if
         m.cache = ServerSwitch.afterAnswer(r, ServerSwitch.answerAccount(r, asked), PlexAccount.id(), epochS())
     else if r.action = "plexResolve"
         pending = m.adding
