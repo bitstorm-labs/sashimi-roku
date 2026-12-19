@@ -1,0 +1,114 @@
+import "pkg:/source/utils/LibraryView.bs"
+import "pkg:/source/utils/Theme.bs"
+
+const PAD = 24
+const COVER_W = 96
+const BADGE = 29
+
+sub init()
+    m.rowBg = m.top.findNode("rowBg")
+    m.coverMask = m.top.findNode("coverMask")
+    m.cover = m.top.findNode("cover")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.metaLabel = m.top.findNode("metaLabel")
+    m.overviewLabel = m.top.findNode("overviewLabel")
+    m.yearLabel = m.top.findNode("yearLabel")
+    m.watchedBadge = m.top.findNode("watchedBadge")
+    m.focusBg = Theme.image("pkg:/images/card_r16_focus.9.png", m.global.serverKind)
+    m.initialized = true
+end sub
+
+' The grid recycles cells, and the same component draws both modes: every
+' node's text, visibility and place is set on every item.
+sub onItemContentChanged()
+    if m.initialized = invalid then return
+    content = m.top.itemContent
+    if content = invalid then return
+
+    rowMode = ""
+    if content.doesExist("rowMode") then rowMode = content.rowMode
+    info = (LibraryView.fromKey(rowMode) = "infoList")
+    if info then size = LibraryView.layout("infoList", false).itemSize else size = LibraryView.layout("list", false).itemSize
+    m.w = size[0]
+    m.h = size[1]
+    m.rowBg.width = m.w
+    m.rowBg.height = m.h
+    played = content.doesExist("played") and content.played = true
+    edgeX = m.w - PAD
+    if played
+        m.watchedBadge.visible = true
+        m.watchedBadge.translation = [edgeX - BADGE, (m.h - BADGE) / 2]
+        edgeX = edgeX - BADGE - 16
+    else
+        m.watchedBadge.visible = false
+    end if
+
+    title = ""
+    if content.shortDescriptionLine1 <> invalid then title = content.shortDescriptionLine1
+    m.titleLabel.text = title
+
+    if info
+        m.coverMask.visible = true
+        uri = ""
+        if content.HDPosterUrl <> invalid then uri = content.HDPosterUrl
+        m.cover.uri = uri
+        textX = PAD + COVER_W + 24
+        textW = edgeX - textX
+        m.titleLabel.translation = [textX, 16]
+        m.titleLabel.width = textW
+        m.titleLabel.height = 0
+        m.titleLabel.vertAlign = "top"
+
+        meta = ""
+        if content.doesExist("infoLine") and content.infoLine <> invalid then meta = content.infoLine
+        m.metaLabel.text = meta
+        m.metaLabel.visible = (meta <> "")
+        m.metaLabel.translation = [textX, 56]
+        m.metaLabel.width = textW
+
+        overview = ""
+        if content.description <> invalid then overview = content.description
+        m.overviewLabel.text = overview
+        m.overviewLabel.visible = (overview <> "")
+        ' The plot moves up into the meta line's place when there is none.
+        if meta <> "" then m.overviewLabel.translation = [textX, 90] else m.overviewLabel.translation = [textX, 56]
+        m.overviewLabel.width = textW
+        m.yearLabel.visible = false
+        m.yearLabel.text = ""
+    else
+        m.coverMask.visible = false
+        m.cover.uri = ""
+        m.metaLabel.visible = false
+        m.metaLabel.text = ""
+        m.overviewLabel.visible = false
+        m.overviewLabel.text = ""
+
+        year = ""
+        if content.shortDescriptionLine2 <> invalid then year = content.shortDescriptionLine2
+        m.yearLabel.text = year
+        m.yearLabel.visible = (year <> "")
+        m.yearLabel.height = m.h
+        m.yearLabel.translation = [edgeX - 100, 0]
+        if year <> "" then edgeX = edgeX - 100 - 16
+
+        m.titleLabel.translation = [PAD, 0]
+        m.titleLabel.width = edgeX - PAD
+        m.titleLabel.height = m.h
+        m.titleLabel.vertAlign = "center"
+    end if
+
+    onFocusChanged()
+end sub
+
+sub onFocusChanged()
+    if m.initialized = invalid then return
+    fp = m.top.focusPercent
+    if not m.top.gridHasFocus then fp = 0.0
+    if fp > 0.5
+        m.rowBg.uri = m.focusBg
+        m.titleLabel.color = "#FFFFFFFF"
+    else
+        m.rowBg.uri = "pkg:/images/card_r16.9.png"
+        m.titleLabel.color = "#DDDDDDFF"
+    end if
+end sub

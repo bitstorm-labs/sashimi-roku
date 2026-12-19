@@ -1,7 +1,10 @@
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/ImageUrl.bs"
+import "pkg:/source/utils/LibraryView.bs"
 import "pkg:/source/utils/Quality.bs"
+import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Theme.bs"
 
@@ -44,9 +47,13 @@ sub init()
     m.reqQueue = []             ' serialized API requests (avoid coalescing)
     m.reqActive = false
     m.refreshFocusIndex = -1    ' grid index to restore after a watch-state refresh
+    ' This library's view mode (#140), read from the registry once the
+    ' library is known. The grid node itself is swapped per mode, see
+    ' applyViewLayout.
+    m.viewMode = "poster"
+    m.gridComponent = "GridItem"
 
-    m.posterGrid.observeFieldScoped("itemSelected", "onItemSelected")
-    m.posterGrid.observeFieldScoped("itemFocused", "onItemFocused")
+    observeGrid(m.posterGrid)
 
     ' Build alphabet bar: leading "#" (digits/symbols) then A-Z (27 entries).
     alphaContent = CreateObject("roSGNode", "ContentNode")
@@ -202,11 +209,9 @@ sub onLibraryDataChanged()
     m.canShuffle = (ct = "movies" or ct = "tvshows")
     m.shuffleBtn.visible = m.canShuffle
     m.headerTitle.text = YT.cleanTitle(m.libraryName)
-    ' YouTube libraries: circular 200x200 channel cards (tvOS parity)
-    if m.isYouTube
-        m.posterGrid.itemSize = [240, 300]
-        m.posterGrid.itemSpacing = [30, 50]
-    end if
+    m.viewMode = LibraryView.fromKey(Registry.read(LibraryView.section(), viewStoreKey()))
+    ' YouTube libraries' Poster mode: circular 200x200 channel cards (tvOS parity)
+    applyViewLayout()
     loadItems(0)
 end sub
 
@@ -315,15 +320,19 @@ sub onItemsLoaded(response as object)
         end if
         child.shortDescriptionLine2 = subtitle
 
-        itemId = ""
-        if item.Id <> invalid then itemId = item.Id
-        if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-            if m.isYouTube
-                child.HDPosterUrl = ImageUrl.primary(itemId, 400, ImageUrl.primaryTag(item))
-            else
-                child.HDPosterUrl = ImageUrl.primary(itemId, 210, ImageUrl.primaryTag(item))
-            end if
-        end if
+        ' Every mode's art url is worked out once here, so switching modes
+        ' only re-points HDPosterUrl instead of re-reading every item's JSON.
+        child.addFields({
+            posterUrl: artUrl(item, "poster")
+            wideUrl: artUrl(item, "thumbnails")
+            coverUrl: artUrl(item, "infoList")
+            rowMode: m.viewMode
+            infoLine: LibraryView.infoLine(item)
+            played: LibraryView.played(item)
+            progress: LibraryView.progress(item)
+        })
+        child.description = Entities.decode(item.Overview)
+        child.HDPosterUrl = modeUrl(child)
 
         child.addFields({ itemJson: "", isCircular: false })
         child.isCircular = m.isYouTube
@@ -384,6 +393,109 @@ end sub
 sub hideStatus()
     m.statusLabel.visible = false
     m.retryBtn.visible = false
+end sub
+
+' ---------- View modes (#140) ----------
+
+function viewStoreKey() as string
+    return LibraryView.storeKey(m.global.userId, m.libraryId)
+end function
+
+' The url of the art a mode draws for an item, at the size it is drawn
+' (LibraryView.layout's imageWidth); "" for none.
+function artUrl(item as object, mode as string) as string
+    itemId = ""
+    if item.Id <> invalid then itemId = item.Id
+    if itemId = "" then return ""
+    choice = LibraryView.imageChoice(item, mode)
+    w = LibraryView.layout(mode, m.isYouTube).imageWidth
+    if choice.imageType = "Thumb" then return ImageUrl.thumb(itemId, w, ImageUrl.tagOf(item, "Thumb"))
+    if choice.imageType = "Backdrop" then return ImageUrl.backdrop(itemId, w, ImageUrl.backdropTag(item))
+    if choice.imageType = "Primary" then return ImageUrl.primary(itemId, w, ImageUrl.primaryTag(item))
+    return ""
+end function
+
+function modeUrl(child as object) as string
+    if m.viewMode = "thumbnails" then return child.wideUrl
+    if m.viewMode = "infoList" then return child.coverUrl
+    if m.viewMode = "list" then return ""
+    return child.posterUrl
+end function
+
+' Sizes the grid for the current mode. A MarkupGrid's itemComponentName is
+' only read when it builds its cells, so a mode that draws a different
+' component gets a new grid node in the old one's place (same z-order,
+' under the jump bar) rather than a renamed one.
+sub applyViewLayout()
+    g = LibraryView.layout(m.viewMode, m.isYouTube)
+    if g.component <> m.gridComponent
+        old = m.posterGrid
+        old.unobserveFieldScoped("itemSelected")
+        old.unobserveFieldScoped("itemFocused")
+        grid = CreateObject("roSGNode", "MarkupGrid")
+        grid.id = "posterGrid"
+        grid.translation = old.translation
+        grid.vertFocusAnimationStyle = "fixedFocus"
+        grid.drawFocusFeedback = false
+        grid.itemComponentName = g.component
+        grid.visible = old.visible
+        parent = old.getParent()
+        for i = 0 to parent.getChildCount() - 1
+            if parent.getChild(i).isSameNode(old)
+                parent.replaceChild(grid, i)
+                exit for
+            end if
+        end for
+        m.posterGrid = grid
+        m.gridComponent = g.component
+        observeGrid(grid)
+    end if
+    m.posterGrid.itemSize = g.itemSize
+    m.posterGrid.itemSpacing = g.itemSpacing
+    m.posterGrid.numColumns = g.numColumns
+    m.posterGrid.numRows = g.numRows
+end sub
+
+sub observeGrid(grid as object)
+    grid.observeFieldScoped("itemSelected", "onItemSelected")
+    grid.observeFieldScoped("itemFocused", "onItemFocused")
+end sub
+
+sub showViewDialog()
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "View"
+    dialog.buttons = LibraryView.menuButtons(m.viewMode)
+    dialog.observeFieldScoped("buttonSelected", "onViewButton")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onViewButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    picked = LibraryView.pick(dialog.buttonSelected)
+    dialog.close = true
+    if picked <> "" and picked <> m.viewMode then setViewMode(picked)
+    focusContent()
+end sub
+
+' Switches the layout in place: same items, same pages, focus kept on the
+' same title (Apple keeps the loaded items too; only the cells change).
+sub setViewMode(mode as string)
+    m.viewMode = mode
+    storeKey = viewStoreKey()
+    if storeKey <> "" then Registry.write(LibraryView.section(), storeKey, mode)
+    focusIndex = m.posterGrid.itemFocused
+    if m.artworkReleased then focusIndex = m.releasedFocusIndex
+    applyViewLayout()
+    if m.gridContent = invalid then return
+    for i = 0 to m.gridContent.getChildCount() - 1
+        child = m.gridContent.getChild(i)
+        child.rowMode = mode
+        child.HDPosterUrl = modeUrl(child)
+    end for
+    m.artworkReleased = false
+    m.posterGrid.content = m.gridContent
+    if focusIndex > 0 and focusIndex < m.loadedItems then m.posterGrid.jumpToItem = focusIndex
 end sub
 
 sub onItemFocused()
@@ -534,8 +646,9 @@ end sub
 ' StandardMessageDialog style as before).
 sub showSortFilterDialog()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Sort & Filter"
-    dialog.buttons = ["Sort...", "Filter...", "Cancel"]
+    dialog.title = "View, Sort & Filter"
+    ' View first, like the View pill that leads Apple's library header.
+    dialog.buttons = [LibraryView.menuButton(m.viewMode), "Sort...", "Filter...", "Cancel"]
     dialog.observeFieldScoped("buttonSelected", "onSortFilterButton")
     m.top.getScene().dialog = dialog
 end sub
@@ -546,8 +659,10 @@ sub onSortFilterButton()
     index = dialog.buttonSelected
     dialog.close = true
     if index = 0
-        showSortDialog()
+        showViewDialog()
     else if index = 1
+        showSortDialog()
+    else if index = 2
         showFilterDialog()
     else
         focusContent()

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- A library row for the Info List and List view modes (#140), Apple's
+     LibraryItemRow at its tvOS scale. Info List (176 high): a 96x144 cover,
+     the title, "2016 · 1h 56m · 7.9" and two lines of plot. List (72 high):
+     the title, its year on the right and a watched check. The content's
+     rowMode says which; the size comes from LibraryView.layout. -->
+<component name="LibraryRowItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onItemContentChanged" />
+        <field id="focusPercent" type="float" onChange="onFocusChanged" />
+        <field id="gridHasFocus" type="boolean" value="true" onChange="onFocusChanged" />
+    </interface>
+    <children>
+        <Poster id="rowBg" uri="pkg:/images/card_r16.9.png" width="1590" height="72" />
+        <MaskGroup id="coverMask" maskUri="pkg:/images/poster_mask_r12.png"
+                   maskSize="[96, 144]" translation="[24, 16]" visible="false">
+            <Rectangle id="coverBg" width="96" height="144" color="#1F1F24" opacity="0.99" />
+            <Poster id="cover" width="96" height="144" loadWidth="96" loadHeight="144"
+                    loadDisplayMode="scaleToZoom" />
+        </MaskGroup>
+        <Label id="titleLabel" text="" color="#FFFFFF" maxLines="1" translation="[24, 0]">
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
+        </Label>
+        <Label id="metaLabel" text="" color="#AAAAAA" maxLines="1" visible="false">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+        <Label id="overviewLabel" text="" color="#AAAAAA" wrap="true" maxLines="2" visible="false">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+        <Label id="yearLabel" text="" color="#AAAAAA" horizAlign="right" vertAlign="center" width="100" visible="false">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+        <Poster id="watchedBadge" uri="pkg:/images/watched_circle.png" width="29" height="29" visible="false" />
+    </children>
+</component>

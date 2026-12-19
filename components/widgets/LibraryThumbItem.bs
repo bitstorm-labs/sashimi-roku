@@ -1,0 +1,65 @@
+import "pkg:/source/utils/Theme.bs"
+
+sub init()
+    kind = m.global.serverKind
+    m.focusRing = m.top.findNode("focusRing")
+    m.focusRing.uri = Theme.image("pkg:/images/focus_ring_r16.9.png", kind)
+    m.cardMask = m.top.findNode("cardMask")
+    m.image = m.top.findNode("image")
+    m.placeholderLabel = m.top.findNode("placeholderLabel")
+    m.dimOverlay = m.top.findNode("dimOverlay")
+    m.progressTrack = m.top.findNode("progressTrack")
+    m.progressFill = m.top.findNode("progressFill")
+    m.progressFill.color = Theme.accent(kind)
+    m.watchedBadge = m.top.findNode("watchedBadge")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.initialized = true
+end sub
+
+' The grid recycles cells: every field below is set on every item, or a
+' reused cell keeps the last title's art, check or progress.
+sub onItemContentChanged()
+    if m.initialized = invalid then return
+    content = m.top.itemContent
+    if content = invalid then return
+
+    title = ""
+    if content.shortDescriptionLine1 <> invalid then title = content.shortDescriptionLine1
+    m.titleLabel.text = title
+
+    uri = ""
+    if content.HDPosterUrl <> invalid then uri = content.HDPosterUrl
+    m.image.uri = uri
+    m.image.visible = (uri <> "")
+    if uri = "" then m.placeholderLabel.text = title else m.placeholderLabel.text = ""
+
+    played = content.doesExist("played") and content.played = true
+    m.watchedBadge.visible = played
+
+    p = 0.0
+    if content.doesExist("progress") and content.progress <> invalid then p = content.progress
+    showBar = (p > 0 and not played)
+    m.progressTrack.visible = showBar
+    m.progressFill.visible = showBar
+    if showBar then m.progressFill.width = Int(345 * p) else m.progressFill.width = 0
+
+    onFocusChanged()
+end sub
+
+sub onFocusChanged()
+    if m.initialized = invalid then return
+    fp = m.top.focusPercent
+    if not m.top.gridHasFocus then fp = 0.0
+    scale = 1.0 + (fp * 0.05)
+    m.cardMask.scale = [scale, scale]
+    m.focusRing.scale = [scale, scale]
+    m.focusRing.opacity = fp * 0.9
+    m.dimOverlay.opacity = 0.3 - (fp * 0.3)
+    if fp > 0.5
+        m.titleLabel.color = "0xFFFFFFFF"
+        m.titleLabel.repeatCount = -1
+    else
+        m.titleLabel.color = "0xAAAAAAFF"
+        m.titleLabel.repeatCount = 0
+    end if
+end sub
