@@ -36,6 +36,14 @@
         <translation>%1エピソード</translation>
     </message>
     <message>
+        <source>%1 is no longer shared with you.</source>
+        <translation>%1はあなたと共有されなくなりました。</translation>
+    </message>
+    <message>
+        <source>%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?</source>
+        <translation>%1はホームネットワーク上になく、httpsも使用していないため、パスワードが暗号化されずに送信されます。それでもサインインしますか？</translation>
+    </message>
+    <message>
         <source>%1 min</source>
         <translation>%1分</translation>
     </message>
@@ -68,6 +76,10 @@
         <translation>%1分</translation>
     </message>
     <message>
+        <source>(active)</source>
+        <translation>（使用中）</translation>
+    </message>
+    <message>
         <source>(error code %1)</source>
         <translation>（エラーコード%1）</translation>
     </message>
@@ -98,6 +110,14 @@
     <message>
         <source>Add to List</source>
         <translation>リストに追加</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>追加中…</translation>
+    </message>
+    <message>
+        <source>Approved - signing in...</source>
+        <translation>承認されました - サインイン中...</translation>
     </message>
     <message>
         <source>Apr</source>
@@ -144,6 +164,10 @@
         <translation>8月</translation>
     </message>
     <message>
+        <source>Authentication failed. Check your username and password.</source>
+        <translation>認証に失敗しました。ユーザ名とパスワードを確認してください。</translation>
+    </message>
+    <message>
         <source>Auto</source>
         <translation>自動</translation>
     </message>
@@ -158,6 +182,10 @@
     <message>
         <source>Can't play this item</source>
         <translation>この項目は再生できません</translation>
+    </message>
+    <message>
+        <source>Can't reach a server at that address. Check the address and that you're on the same network.</source>
+        <translation>そのアドレスのサーバに接続できません。アドレスと、同じネットワークに接続していることを確認してください。</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -184,12 +212,24 @@
         <translation>さらに1台のサーバを確認中...</translation>
     </message>
     <message>
+        <source>Checking server...</source>
+        <translation>サーバを確認中...</translation>
+    </message>
+    <message>
         <source>Chinese</source>
         <translation>中国語</translation>
     </message>
     <message>
         <source>Choose a Server</source>
         <translation>サーバを選択</translation>
+    </message>
+    <message>
+        <source>Choose the kind of server you watch from.</source>
+        <translation>視聴に使うサーバの種類を選択してください。</translation>
+    </message>
+    <message>
+        <source>Choose your Plex servers</source>
+        <translation>Plexサーバを選択</translation>
     </message>
     <message>
         <source>Close</source>
@@ -204,6 +244,22 @@
         <translation>指揮</translation>
     </message>
     <message>
+        <source>Connect</source>
+        <translation>接続</translation>
+    </message>
+    <message>
+        <source>Connect to your Jellyfin server</source>
+        <translation>Jellyfinサーバに接続</translation>
+    </message>
+    <message>
+        <source>Connecting… %1s</source>
+        <translation>接続中… %1秒</translation>
+    </message>
+    <message>
+        <source>Connection Error</source>
+        <translation>接続エラー</translation>
+    </message>
+    <message>
         <source>Continuing</source>
         <translation>放送中</translation>
     </message>
@@ -212,12 +268,40 @@
         <translation>変換済み</translation>
     </message>
     <message>
+        <source>Could not load item.</source>
+        <translation>項目を読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>Could not load items.</source>
+        <translation>項目を読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>Could not reach the server. Check the address and that the server is running.</source>
+        <translation>サーバに接続できませんでした。アドレスと、サーバが実行中かどうかを確認してください。</translation>
+    </message>
+    <message>
+        <source>Could not reach your server.</source>
+        <translation>サーバに接続できませんでした。</translation>
+    </message>
+    <message>
+        <source>Could not start Quick Connect on this server.</source>
+        <translation>このサーバでQuick Connectを開始できませんでした。</translation>
+    </message>
+    <message>
         <source>Couldn't add it. Check your connection.</source>
         <translation>追加できませんでした。接続を確認してください。</translation>
     </message>
     <message>
         <source>Couldn't create the list. Check your connection.</source>
         <translation>リストを作成できませんでした。接続を確認してください。</translation>
+    </message>
+    <message>
+        <source>Couldn't load the episodes. Go back and try again.</source>
+        <translation>エピソードを読み込めませんでした。戻ってもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Couldn't load the seasons. Go back and try again.</source>
+        <translation>シーズンを読み込めませんでした。戻ってもう一度お試しください。</translation>
     </message>
     <message>
         <source>Couldn't load the trailer. Check your connection.</source>
@@ -240,8 +324,20 @@
         <translation>リストを読み込めませんでした。接続を確認してください。</translation>
     </message>
     <message>
+        <source>Couldn't reach plex.tv. Try again.</source>
+        <translation>plex.tvに接続できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
         <source>Couldn't reach the server. Try again.</source>
         <translation>サーバに接続できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Couldn't search right now. Check your connection and try again.</source>
+        <translation>現在検索できません。接続を確認して、もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Couldn't start Plex sign-in. Try again.</source>
+        <translation>Plexのサインインを開始できませんでした。もう一度お試しください。</translation>
     </message>
     <message>
         <source>Couldn't update. Check your connection.</source>
@@ -280,8 +376,20 @@
         <translation>削除</translation>
     </message>
     <message>
+        <source>Delete "%1"?</source>
+        <translation>「%1」を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Delete this item?</source>
+        <translation>この項目を削除しますか？</translation>
+    </message>
+    <message>
         <source>Director</source>
         <translation>監督</translation>
+    </message>
+    <message>
+        <source>Discover Servers</source>
+        <translation>サーバを検索</translation>
     </message>
     <message>
         <source>Dutch</source>
@@ -306,6 +414,10 @@
     <message>
         <source>English</source>
         <translation>英語</translation>
+    </message>
+    <message>
+        <source>Enter your server address first.</source>
+        <translation>先にサーバのアドレスを入力してください。</translation>
     </message>
     <message>
         <source>Episodes</source>
@@ -372,6 +484,10 @@
         <translation>ドイツ語</translation>
     </message>
     <message>
+        <source>Getting a code…</source>
+        <translation>コードを取得中…</translation>
+    </message>
+    <message>
         <source>Go to Season</source>
         <translation>シーズンへ移動</translation>
     </message>
@@ -408,6 +524,10 @@
         <translation>インドネシア語</translation>
     </message>
     <message>
+        <source>It's your only server, so you'll be signed out.</source>
+        <translation>唯一のサーバのため、サインアウトされます。</translation>
+    </message>
+    <message>
         <source>Italian</source>
         <translation>イタリア語</translation>
     </message>
@@ -426,6 +546,10 @@
     <message>
         <source>Japanese</source>
         <translation>日本語</translation>
+    </message>
+    <message>
+        <source>Jellyfin Server</source>
+        <translation>Jellyfinサーバ</translation>
     </message>
     <message>
         <source>Jul</source>
@@ -450,6 +574,10 @@
     <message>
         <source>Lists are private until you make them public.</source>
         <translation>リストは公開するまで非公開です。</translation>
+    </message>
+    <message>
+        <source>Loading your servers…</source>
+        <translation>サーバを読み込み中…</translation>
     </message>
     <message>
         <source>Loading...</source>
@@ -552,6 +680,10 @@
         <translation>次のエピソードは利用できません。後でもう一度お試しいただくか、もう一度再生してください。</translation>
     </message>
     <message>
+        <source>No Plex servers on this account.</source>
+        <translation>このアカウントにはPlexサーバがありません。</translation>
+    </message>
+    <message>
         <source>No episodes to play</source>
         <translation>再生できるエピソードがありません</translation>
     </message>
@@ -568,8 +700,20 @@
         <translation>お使いのサーバには、この人物が出演する他の映画や番組はありません。</translation>
     </message>
     <message>
+        <source>No servers found. Enter your server address manually.</source>
+        <translation>サーバが見つかりません。サーバのアドレスを手動で入力してください。</translation>
+    </message>
+    <message>
         <source>Norwegian</source>
         <translation>ノルウェー語</translation>
+    </message>
+    <message>
+        <source>Not signed in. Use an https address to keep your password private.</source>
+        <translation>サインインしていません。パスワードを保護するため、httpsのアドレスを使用してください。</translation>
+    </message>
+    <message>
+        <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
+        <translation>そのアドレスでJellyfinサーバが応答しませんでした。アドレスとポートを確認してください。</translation>
     </message>
     <message>
         <source>Nov</source>
@@ -596,6 +740,14 @@
         <translation>オフ</translation>
     </message>
     <message>
+        <source>On your phone or computer, go to plex.tv/link and enter:</source>
+        <translation>スマートフォンまたはコンピュータでplex.tv/linkにアクセスし、次のコードを入力:</translation>
+    </message>
+    <message>
+        <source>On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:</source>
+        <translation>スマートフォンまたはコンピュータでJellyfinにサインインし、ユーザメニューからQuick Connectを開いて、このコードを入力してください:</translation>
+    </message>
+    <message>
         <source>Only an administrator can refresh metadata.</source>
         <translation>メタデータを更新できるのは管理者のみです。</translation>
     </message>
@@ -614,6 +766,14 @@
     <message>
         <source>PAUSED</source>
         <translation>一時停止中</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>パスワード</translation>
+    </message>
+    <message>
+        <source>Password: ****</source>
+        <translation>パスワード: ****</translation>
     </message>
     <message>
         <source>Path not available</source>
@@ -648,12 +808,32 @@
         <translation>再生が停止しました</translation>
     </message>
     <message>
+        <source>Please enter a server address.</source>
+        <translation>サーバのアドレスを入力してください。</translation>
+    </message>
+    <message>
+        <source>Please enter a username.</source>
+        <translation>ユーザ名を入力してください。</translation>
+    </message>
+    <message>
         <source>Polish</source>
         <translation>ポーランド語</translation>
     </message>
     <message>
         <source>Portuguese</source>
         <translation>ポルトガル語</translation>
+    </message>
+    <message>
+        <source>Press Back to cancel</source>
+        <translation>「戻る」でキャンセル</translation>
+    </message>
+    <message>
+        <source>Press Select to get a new code (Back cancels)</source>
+        <translation>「選択」で新しいコードを取得（「戻る」でキャンセル）</translation>
+    </message>
+    <message>
+        <source>Press Select to try again, or Back to leave.</source>
+        <translation>「選択」で再試行、「戻る」で終了します。</translation>
     </message>
     <message>
         <source>Producer</source>
@@ -668,6 +848,22 @@
         <translation>接続に合わせて画質を下げました</translation>
     </message>
     <message>
+        <source>Quick Connect</source>
+        <translation>Quick Connect</translation>
+    </message>
+    <message>
+        <source>Quick Connect cancelled.</source>
+        <translation>Quick Connectをキャンセルしました。</translation>
+    </message>
+    <message>
+        <source>Quick Connect sign-in failed. Try again.</source>
+        <translation>Quick Connectでのサインインに失敗しました。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Quick Connect timed out. Try again.</source>
+        <translation>Quick Connectがタイムアウトしました。もう一度お試しください。</translation>
+    </message>
+    <message>
         <source>Raising quality for your connection...</source>
         <translation>接続に合わせて画質を改善中...</translation>
     </message>
@@ -676,8 +872,24 @@
         <translation>メタデータを更新</translation>
     </message>
     <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1を削除しますか？</translation>
+    </message>
+    <message>
         <source>Remove from Favorites</source>
         <translation>お気に入りから削除</translation>
+    </message>
+    <message>
+        <source>Remove it from this Roku, or press Back to keep it.</source>
+        <translation>このRokuから削除するか、「戻る」を押して残してください。</translation>
+    </message>
+    <message>
+        <source>Remove this server?</source>
+        <translation>このサーバを削除しますか？</translation>
     </message>
     <message>
         <source>Replay</source>
@@ -686,6 +898,10 @@
     <message>
         <source>Request Missing Seasons</source>
         <translation>未取得のシーズンをリクエスト</translation>
+    </message>
+    <message>
+        <source>Requesting a code...</source>
+        <translation>コードを要求中...</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -716,12 +932,20 @@
         <translation>S%1E%2</translation>
     </message>
     <message>
+        <source>Sashimi will switch to another saved server. You can add this one back by signing in again.</source>
+        <translation>Sashimiは保存済みの別のサーバに切り替わります。もう一度サインインすると、このサーバを再度追加できます。</translation>
+    </message>
+    <message>
         <source>Sat</source>
         <translation>土</translation>
     </message>
     <message>
         <source>Saturday</source>
         <translation>土曜日</translation>
+    </message>
+    <message>
+        <source>Searching for servers...</source>
+        <translation>サーバを検索中...</translation>
     </message>
     <message>
         <source>Season</source>
@@ -744,6 +968,14 @@
         <translation>シーズン</translation>
     </message>
     <message>
+        <source>Select a Server</source>
+        <translation>サーバを選択</translation>
+    </message>
+    <message>
+        <source>Select to tick, then Add</source>
+        <translation>選択してチェックし、「追加」を押す</translation>
+    </message>
+    <message>
         <source>Sep</source>
         <translation>9月</translation>
     </message>
@@ -760,12 +992,52 @@
         <translation>サーバ</translation>
     </message>
     <message>
+        <source>Server Address</source>
+        <translation>サーバのアドレス</translation>
+    </message>
+    <message>
+        <source>Server address, then sign in</source>
+        <translation>サーバのアドレスを入力してサインイン</translation>
+    </message>
+    <message>
+        <source>Server: %1</source>
+        <translation>サーバ: %1</translation>
+    </message>
+    <message>
+        <source>Session is no longer valid.</source>
+        <translation>セッションは無効になりました。</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>表示</translation>
     </message>
     <message>
         <source>Shuffle</source>
         <translation>シャッフル</translation>
+    </message>
+    <message>
+        <source>Sign In Anyway</source>
+        <translation>このままサインイン</translation>
+    </message>
+    <message>
+        <source>Sign In with Quick Connect</source>
+        <translation>Quick Connectでサインイン</translation>
+    </message>
+    <message>
+        <source>Sign in to Plex first.</source>
+        <translation>先にPlexにサインインしてください。</translation>
+    </message>
+    <message>
+        <source>Sign in with Plex</source>
+        <translation>Plexでサインイン</translation>
+    </message>
+    <message>
+        <source>Sign in with your Plex account</source>
+        <translation>Plexアカウントでサインイン</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>%1としてサインイン中</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -786,6 +1058,10 @@
     <message>
         <source>Skip Recap</source>
         <translation>あらすじをスキップ</translation>
+    </message>
+    <message>
+        <source>Something went wrong. Try again.</source>
+        <translation>問題が発生しました。もう一度お試しください。</translation>
     </message>
     <message>
         <source>Spanish</source>
@@ -856,8 +1132,64 @@
         <translation>タイ語</translation>
     </message>
     <message>
+        <source>That Quick Connect code is no longer valid. Start again to get a new one.</source>
+        <translation>そのQuick Connectコードは無効になりました。もう一度やり直して新しいコードを取得してください。</translation>
+    </message>
+    <message>
+        <source>That address answered, but not as a Jellyfin server.</source>
+        <translation>そのアドレスは応答しましたが、Jellyfinサーバではありません。</translation>
+    </message>
+    <message>
+        <source>That address redirects somewhere else. Enter the address the server answers on directly.</source>
+        <translation>そのアドレスは別の場所にリダイレクトされます。サーバが直接応答するアドレスを入力してください。</translation>
+    </message>
+    <message>
+        <source>That code expired. Try Quick Connect again for a new one.</source>
+        <translation>コードの有効期限が切れました。もう一度Quick Connectを試して新しいコードを取得してください。</translation>
+    </message>
+    <message>
+        <source>That server would not accept the connection. Check the address.</source>
+        <translation>そのサーバは接続を受け付けませんでした。アドレスを確認してください。</translation>
+    </message>
+    <message>
+        <source>The Plex code expired. Try again.</source>
+        <translation>Plexのコードの有効期限が切れました。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The server could not sign you in right now. Try again in a moment.</source>
+        <translation>サーバは現在サインインできません。しばらくしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The server did not respond in time.</source>
+        <translation>サーバが時間内に応答しませんでした。</translation>
+    </message>
+    <message>
+        <source>The server didn't answer within 12 seconds. It may be down or busy. Try again.</source>
+        <translation>サーバが12秒以内に応答しませんでした。停止中か混雑している可能性があります。もう一度お試しください。</translation>
+    </message>
+    <message>
         <source>The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works.</source>
         <translation>サーバから再生可能なストリームが返されませんでした。ファイルがないか、サーバが混み合っている可能性があります。再試行するとうまくいくことがよくあります。</translation>
+    </message>
+    <message>
+        <source>The server is there but not answering properly right now. Try again in a moment.</source>
+        <translation>サーバは見つかりましたが、現在正しく応答していません。しばらくしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The server redirected sign-in to another address. Check the server address.</source>
+        <translation>サーバがサインインを別のアドレスにリダイレクトしました。サーバのアドレスを確認してください。</translation>
+    </message>
+    <message>
+        <source>The server refused the connection. Check the port, and that Jellyfin is running.</source>
+        <translation>サーバが接続を拒否しました。ポートと、Jellyfinが実行中であることを確認してください。</translation>
+    </message>
+    <message>
+        <source>The server would not accept the sign-in. Check the server address, username and password.</source>
+        <translation>サーバがサインインを受け付けませんでした。サーバのアドレス、ユーザ名、パスワードを確認してください。</translation>
+    </message>
+    <message>
+        <source>The server's security certificate was rejected. Check whether the address should start with http:// or https://.</source>
+        <translation>サーバのセキュリティ証明書が拒否されました。アドレスの先頭がhttp://とhttps://のどちらであるべきか確認してください。</translation>
     </message>
     <message>
         <source>The video stopped loading. This is usually a slow or interrupted connection to the server.</source>
@@ -870,6 +1202,18 @@
     <message>
         <source>This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network.</source>
         <translation>このPlexサーバでホームネットワーク外からストリーミングするには、Plex PassまたはRemote Watch Passが必要です。</translation>
+    </message>
+    <message>
+        <source>This removes every episode in this season, and all their files, from the server. It cannot be undone.</source>
+        <translation>このシーズンのすべてのエピソードとそのファイルがサーバから削除されます。この操作は取り消せません。</translation>
+    </message>
+    <message>
+        <source>This removes every season and episode of this show, and all their files, from the server. It cannot be undone.</source>
+        <translation>この番組のすべてのシーズンとエピソード、およびそのファイルがサーバから削除されます。この操作は取り消せません。</translation>
+    </message>
+    <message>
+        <source>This removes its files from the server and cannot be undone.</source>
+        <translation>ファイルがサーバから削除されます。この操作は取り消せません。</translation>
     </message>
     <message>
         <source>This server doesn't allow you to delete this.</source>
@@ -940,6 +1284,10 @@
         <translation>この項目を再生できません。</translation>
     </message>
     <message>
+        <source>Unencrypted connection</source>
+        <translation>暗号化されていない接続</translation>
+    </message>
+    <message>
         <source>Unknown</source>
         <translation>不明</translation>
     </message>
@@ -960,6 +1308,14 @@
         <translation>すべてのビデオに使用</translation>
     </message>
     <message>
+        <source>Username</source>
+        <translation>ユーザ名</translation>
+    </message>
+    <message>
+        <source>Username: %1</source>
+        <translation>ユーザ名: %1</translation>
+    </message>
+    <message>
         <source>Video %1: %2</source>
         <translation>ビデオ%1: %2</translation>
     </message>
@@ -976,6 +1332,14 @@
         <translation>表示モード</translation>
     </message>
     <message>
+        <source>Waiting for approval...</source>
+        <translation>承認待ち...</translation>
+    </message>
+    <message>
+        <source>Waiting for you to enter the code… (Back cancels)</source>
+        <translation>コードの入力を待っています…（戻るでキャンセル）</translation>
+    </message>
+    <message>
         <source>Watched</source>
         <translation>視聴済み</translation>
     </message>
@@ -988,8 +1352,32 @@
         <translation>水曜日</translation>
     </message>
     <message>
+        <source>Welcome to Sashimi</source>
+        <translation>Sashimiへようこそ</translation>
+    </message>
+    <message>
         <source>Writer</source>
         <translation>脚本</translation>
+    </message>
+    <message>
+        <source>Wrong username or password.</source>
+        <translation>ユーザ名またはパスワードが違います。</translation>
+    </message>
+    <message>
+        <source>You can add it back by signing in again.</source>
+        <translation>もう一度サインインすると再び追加できます。</translation>
+    </message>
+    <message>
+        <source>Your Plex sign-in expired. Sign in again.</source>
+        <translation>Plexのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Your session has expired. Please sign in again.</source>
+        <translation>セッションの有効期限が切れました。もう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Your sign-in to this server expired. Sign in again.</source>
+        <translation>このサーバのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
     </message>
     <message>
         <source>audio channels</source>
@@ -1008,8 +1396,16 @@
         <translation>コンテナ</translation>
     </message>
     <message>
+        <source>e.g. %1</source>
+        <translation>例: %1</translation>
+    </message>
+    <message>
         <source>resolution</source>
         <translation>解像度</translation>
+    </message>
+    <message>
+        <source>shared</source>
+        <translation>共有</translation>
     </message>
     <message>
         <source>starts in %1</source>

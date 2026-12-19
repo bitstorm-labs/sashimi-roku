@@ -15,7 +15,7 @@
     </interface>
     <children>
         <Rectangle width="1920" height="1080" color="#101420FF" />
-        <Label id="titleLabel" text="Sign in with Plex" color="#FFFFFFFF" translation="[120, 84]">
+        <Label id="titleLabel" text="" color="#FFFFFFFF" translation="[120, 84]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="60" />
         </Label>
         <Label id="subLabel" text="" color="#AAAAAAFF" width="1680" translation="[120, 172]">

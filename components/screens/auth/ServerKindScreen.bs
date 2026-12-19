@@ -11,9 +11,11 @@ sub init()
     m.idx = 0
     m.cards = m.top.findNode("cards")
     m.cancelBtn = m.top.findNode("cancelBtn")
+    m.top.findNode("welcomeLabel").text = tr("Welcome to Sashimi")
+    m.top.findNode("chooseLabel").text = tr("Choose the kind of server you watch from.")
     m.items = [
-        { kind: "jellyfin", title: "Jellyfin", sub: "Server address, then sign in", x: 120 }
-        { kind: "plex", title: "Plex", sub: "Sign in with your Plex account", x: 900 }
+        { kind: "jellyfin", title: "Jellyfin", sub: tr("Server address, then sign in"), x: 120 }
+        { kind: "plex", title: "Plex", sub: tr("Sign in with your Plex account"), x: 900 }
     ]
     draw()
 end sub
@@ -75,7 +77,7 @@ sub draw()
         if m.idx = 2 then bg.color = "#FFFFFFFF" else bg.color = "#1C2233FF"
         m.cancelBtn.appendChild(bg)
         if m.idx = 2 then fg = "#000000FF" else fg = "#FFFFFFFF"
-        l = label("Cancel", 0, 0, 360, 80, font("pkg:/fonts/Inter-Bold.ttf", 30), fg)
+        l = label(tr("Cancel"), 0, 0, 360, 80, font("pkg:/fonts/Inter-Bold.ttf", 30), fg)
         l.horizAlign = "center"
         m.cancelBtn.appendChild(l)
     end if

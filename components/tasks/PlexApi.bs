@@ -16,7 +16,7 @@ namespace PlexApi
 
     ' How long one server address gets to answer /identity, and all of a
     ' server's addresses together: with the server off, Home still says
-    ' "Could not reach your server." well inside cert 3.2's 15 s.
+    ' tr("Could not reach your server.") well inside cert 3.2's 15 s.
     const PROBE_TIMEOUT_MS = 3000
     const RESOLVE_BUDGET_MS = 6000
     const SECTIONS_TTL_S = 60
@@ -83,7 +83,7 @@ namespace PlexApi
         r = PlexHttp.sendTo("POST", Seerr.plexPinUrl(""), "", 0)
         pin = invalid
         if r.ok then pin = Seerr.plexPin(r.data)
-        if pin = invalid then return { success: false, error: "Couldn't start Plex sign-in. Try again." }
+        if pin = invalid then return { success: false, error: tr("Couldn't start Plex sign-in. Try again.") }
         return { success: true, pinId: pin.id, code: pin.code }
     end function
 
@@ -107,13 +107,13 @@ namespace PlexApi
     ' it as unauthorized.
     function tvResources(background = false as boolean) as object
         tok = PlexAccount.token()
-        if tok = "" then return { success: false, unauthorized: true, error: "Sign in to Plex first." }
+        if tok = "" then return { success: false, unauthorized: true, error: tr("Sign in to Plex first.") }
         r = PlexHttp.sendTo("GET", PlexTv.resourcesUrl(), tok, 0)
         if r.code = 401 or r.code = 403
             if PlexTv.clearsSignIn(r.code, background) then PlexAccount.clear()
-            return { success: false, unauthorized: true, error: "Your Plex sign-in expired. Sign in again." }
+            return { success: false, unauthorized: true, error: tr("Your Plex sign-in expired. Sign in again.") }
         end if
-        if not r.ok then return { success: false, error: "Couldn't reach plex.tv. Try again." }
+        if not r.ok then return { success: false, error: tr("Couldn't reach plex.tv. Try again.") }
         if PlexAccount.id() = ""
             user = PlexHttp.fetchUser(tok)
             if user <> invalid then PlexAccount.save(tok, user.username, user.id)
@@ -241,8 +241,8 @@ namespace PlexApi
         end if
         code = 0
         if meta.statusCode <> invalid then code = meta.statusCode
-        msg = "Could not reach your server."
-        if code = 401 or code = 403 then msg = "Your session has expired. Please sign in again."
+        msg = tr("Could not reach your server.")
+        if code = 401 or code = 403 then msg = tr("Your session has expired. Please sign in again.")
         return { success: false, action: "getLibraryViews", error: msg, statusCode: code }
     end function
 
@@ -383,7 +383,7 @@ namespace PlexApi
         q = PlexMap.itemsQuery(request)
         startIndex = opt(request, "startIndex", 0)
         size = opt(request, "limit", 50)
-        failed = { success: false, action: "getItems", error: "Could not load items.", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
+        failed = { success: false, action: "getItems", error: tr("Could not load items."), items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         if q.path = ""
             return { success: true, action: "getItems", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         end if
@@ -528,7 +528,7 @@ namespace PlexApi
     function plexDoGetItem(request as object) as object
         ctx = opt(request, "context", "")
         md = metadataOf(PlexMap.txt(request.itemId), { includeMarkers: "1", includeExtras: "1", includeChapters: "1" })
-        if md = invalid then return { success: false, action: "getItem", error: "Could not load item.", context: ctx }
+        if md = invalid then return { success: false, action: "getItem", error: tr("Could not load item."), context: ctx }
         it = PlexMap.item(md)
         it.LocalTrailerCount = PlexMap.trailers(md.Extras).Items.Count()
         return { success: true, action: "getItem", item: it, context: ctx }
@@ -537,7 +537,7 @@ namespace PlexApi
     function plexDoGetSeasons(request as object) as object
         seriesId = request.seriesId
         found = itemsAt("/library/metadata/" + PlexMap.txt(seriesId) + "/children", invalid)
-        if found = invalid then return { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: "Couldn't load the seasons. Go back and try again." }
+        if found = invalid then return { success: false, action: "getSeasons", items: [], seriesId: seriesId, context: request.context, error: tr("Couldn't load the seasons. Go back and try again.") }
         return { success: true, action: "getSeasons", items: found, seriesId: seriesId, context: request.context }
     end function
 
@@ -548,7 +548,7 @@ namespace PlexApi
         path = "/library/metadata/" + PlexMap.txt(seriesId) + "/allLeaves"
         if seasonId <> "" then path = "/library/metadata/" + seasonId + "/children"
         found = itemsAt(path, invalid)
-        if found = invalid then return { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: "Couldn't load the episodes. Go back and try again." }
+        if found = invalid then return { success: false, action: "getEpisodes", items: [], seriesId: seriesId, seasonId: seasonId, context: request.context, error: tr("Couldn't load the episodes. Go back and try again.") }
         return { success: true, action: "getEpisodes", items: found, seriesId: seriesId, seasonId: seasonId, context: request.context }
     end function
 
@@ -674,7 +674,7 @@ namespace PlexApi
         limit = opt(request, "limit", 50)
         c = PlexHttp.getJson("/hubs/search", { query: PlexMap.txt(query), limit: Int(limit).ToStr() })
         if c = invalid
-            return { success: false, action: "search", items: [], query: query, error: "Couldn't search right now. Check your connection and try again." }
+            return { success: false, action: "search", items: [], query: query, error: tr("Couldn't search right now. Check your connection and try again.") }
         end if
         ' Only real title matches, movies and shows (PlexSearch: /hubs/search
         ' also answers with titles related by a person, genre or spelling).
@@ -875,7 +875,7 @@ namespace PlexApi
     function plexDoValidateSession() as object
         c = PlexHttp.getJson("/library/sections", invalid)
         if c <> invalid then return { success: true, action: "validateSession" }
-        return { success: false, action: "validateSession", error: "Session is no longer valid." }
+        return { success: false, action: "validateSession", error: tr("Session is no longer valid.") }
     end function
 
 end namespace

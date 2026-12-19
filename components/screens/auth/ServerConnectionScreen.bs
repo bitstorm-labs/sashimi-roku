@@ -21,6 +21,13 @@ sub init()
     m.qcStatusLabel = m.top.findNode("qcStatusLabel")
     m.qcTimer = m.top.findNode("qcTimer")
 
+    m.top.findNode("subtitleLabel").text = tr("Connect to your Jellyfin server")
+    m.loadingHint.text = tr("Press Back to cancel")
+    m.discoveryTitle.text = tr("Select a Server")
+    m.top.findNode("qcTitleLabel").text = tr("Quick Connect")
+    m.top.findNode("qcInstructionsLabel").text = tr("On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:")
+    m.top.findNode("qcHintLabel").text = tr("Press Back to cancel")
+
     m.isLoading = false
     ' Shown once the address checks out when this screen was opened to sign
     ' back in to an expired server (see onPrefill); empty otherwise.
@@ -99,7 +106,7 @@ sub onPrefill()
     p = m.top.prefill
     if p = invalid or p.serverUrl = invalid or p.serverUrl = "" then return
     if p.userName <> invalid then m.username = p.userName
-    m.reauthNotice = "Your sign-in to this server expired. Sign in again."
+    m.reauthNotice = tr("Your sign-in to this server expired. Sign in again.")
     setServerUrl(p.serverUrl)
 end sub
 
@@ -130,19 +137,19 @@ sub abandonPending()
 end sub
 
 sub updateFormButtons()
-    serverLabel = "Server Address"
+    serverLabel = tr("Server Address")
     if m.serverUrl <> ""
-        serverLabel = "Server: " + m.serverUrl
+        serverLabel = tr("Server: %1").Replace("%1", m.serverUrl)
     end if
 
-    usernameLabel = "Username"
+    usernameLabel = tr("Username")
     if m.username <> ""
-        usernameLabel = "Username: " + m.username
+        usernameLabel = tr("Username: %1").Replace("%1", m.username)
     end if
 
-    passwordLabel = "Password"
+    passwordLabel = tr("Password")
     if m.password <> ""
-        passwordLabel = "Password: ****"
+        passwordLabel = tr("Password: ****")
     end if
 
     buttons = []
@@ -152,7 +159,7 @@ sub updateFormButtons()
     ' that offers it: the manual path costs a character-by-character grid walk
     ' for the password, this one costs six digits typed on a real keyboard.
     if m.quickConnectAvailable
-        buttons.push("Sign In with Quick Connect")
+        buttons.push(tr("Sign In with Quick Connect"))
         actions.push("quickConnect")
     end if
 
@@ -162,14 +169,14 @@ sub updateFormButtons()
     actions.push("username")
     buttons.push(passwordLabel)
     actions.push("password")
-    buttons.push("Connect")
+    buttons.push(tr("Connect"))
     actions.push("connect")
-    buttons.push("Discover Servers")
+    buttons.push(tr("Discover Servers"))
     actions.push("discover")
 
     ' Adding a server (already signed in) — offer an explicit way out.
     if m.top.canCancel
-        buttons.push("Cancel")
+        buttons.push(tr("Cancel"))
         actions.push("cancel")
     end if
 
@@ -192,13 +199,13 @@ sub onFormButtonSelected()
 
     if action = "serverUrl"
         m.editingField = "serverUrl"
-        showKeyboard("Server Address", "e.g. http://192.168.1.100:8096", m.serverUrl, false)
+        showKeyboard(tr("Server Address"), tr("e.g. %1").Replace("%1", "http://192.168.1.100:8096"), m.serverUrl, false)
     else if action = "username"
         m.editingField = "username"
-        showKeyboard("Username", "", m.username, false)
+        showKeyboard(tr("Username"), "", m.username, false)
     else if action = "password"
         m.editingField = "password"
-        showKeyboard("Password", "", m.password, true)
+        showKeyboard(tr("Password"), "", m.password, true)
     else if action = "connect"
         onConnectPressed()
     else if action = "discover"
@@ -213,7 +220,7 @@ end sub
 sub showKeyboard(title as string, hintText as string, currentText as string, isSecure as boolean)
     dialog = createObject("roSGNode", "StandardKeyboardDialog")
     dialog.title = title
-    dialog.buttons = ["OK", "Cancel"]
+    dialog.buttons = [tr("OK"), tr("Cancel")]
     ' The address format is the one thing a first-time user has no way to guess,
     ' and the hint is only visible while the box is empty — so it has to be set
     ' before the text, not after.
@@ -272,7 +279,7 @@ sub setServerUrl(url as string)
     updateFormButtons()
 
     if url.Trim() = "" then return
-    showStatus("Checking server...", false)
+    showStatus(tr("Checking server..."), false)
     enqueue({
         action: "getPublicInfo"
         serverUrl: Http.normalizeServerUrl(url)
@@ -287,12 +294,12 @@ sub onConnectPressed()
     username = m.username.Trim()
 
     if serverUrl = ""
-        showStatus("Please enter a server address.")
+        showStatus(tr("Please enter a server address."))
         return
     end if
 
     if username = ""
-        showStatus("Please enter a username.")
+        showStatus(tr("Please enter a username."))
         return
     end if
 
@@ -317,7 +324,7 @@ sub onConnectPressed()
 end sub
 
 sub onDiscoverPressed()
-    showStatus("Searching for servers...", false)
+    showStatus(tr("Searching for servers..."), false)
     m.discoveryTask.control = "stop"
     m.discoveryTask.functionName = "discover"
     m.discoveryTask.control = "RUN"
@@ -328,7 +335,7 @@ sub onServersDiscovered()
     showStatus("")
 
     if servers = invalid or servers.count() = 0
-        showStatus("No servers found. Enter your server address manually.")
+        showStatus(tr("No servers found. Enter your server address manually."))
         m.formButtons.setFocus(true)
         return
     end if
@@ -372,14 +379,14 @@ end sub
 sub onQuickConnectPressed()
     if m.qcActive then return
     if m.resolvedServerUrl = ""
-        showStatus("Enter your server address first.")
+        showStatus(tr("Enter your server address first."))
         return
     end if
 
     m.qcActive = true
     m.qcSecret = ""
     m.qcCodeLabel.text = ""
-    m.qcStatusLabel.text = "Requesting a code..."
+    m.qcStatusLabel.text = tr("Requesting a code...")
     showStatus("")
 
     ' Hide the form and park focus on the screen itself: the panel has nothing
@@ -404,7 +411,7 @@ sub onQuickConnectInitiated(response as object)
 
     m.qcSecret = response.secret
     m.qcCodeLabel.text = spacedCode(response.code)
-    m.qcStatusLabel.text = "Waiting for approval..."
+    m.qcStatusLabel.text = tr("Waiting for approval...")
     ' Wall-clock deadline rather than a poll count: how long a poll takes is
     ' the network's business, but how long the user stares at a dead code is
     ' ours. Jellyfin expires the request server-side too (10 minutes by
@@ -424,7 +431,7 @@ sub onQuickConnectTick()
     if not m.qcActive then return
 
     if m.qcDeadline.TotalMilliseconds() > 300000
-        endQuickConnect("Quick Connect timed out. Try again.")
+        endQuickConnect(tr("Quick Connect timed out. Try again."))
         return
     end if
 
@@ -443,7 +450,7 @@ sub onQuickConnectPolled(response as object)
 
     if response.authenticated = true
         m.qcTimer.control = "stop"
-        m.qcStatusLabel.text = "Approved - signing in..."
+        m.qcStatusLabel.text = tr("Approved - signing in...")
         enqueue({
             action: "authenticateQuickConnect"
             serverUrl: m.resolvedServerUrl
@@ -453,7 +460,7 @@ sub onQuickConnectPolled(response as object)
     end if
 
     if response.expired = true
-        endQuickConnect("That code expired. Try Quick Connect again for a new one.")
+        endQuickConnect(tr("That code expired. Try Quick Connect again for a new one."))
         return
     end if
 
@@ -551,7 +558,7 @@ sub onPublicInfo(response as object)
             return
         end if
         showLoading(false)
-        m.errorDialog.showError = { title: "Connection Error", message: response.error }
+        m.errorDialog.showError = { title: tr("Connection Error"), message: response.error }
         return
     end if
 
@@ -610,7 +617,7 @@ sub onPlainHttpButton()
         authenticateAt(url)
     else
         abandonSignIn()
-        showStatus("Not signed in. Use an https address to keep your password private.")
+        showStatus(tr("Not signed in. Use an https address to keep your password private."))
     end if
 end sub
 
@@ -661,7 +668,7 @@ end sub
 
 ' Copy shared with the Apple and Android clients.
 function elapsedText(seconds as integer) as string
-    return "Connecting… " + str(seconds).Trim() + "s"
+    return tr("Connecting… %1s").Replace("%1", str(seconds).Trim())
 end function
 
 ' Back during a sign-in: the form comes back as it was, with no error -- the
@@ -694,7 +701,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 return true
             end if
             if m.qcActive
-                endQuickConnect("Quick Connect cancelled.", false)
+                endQuickConnect(tr("Quick Connect cancelled."), false)
                 return true
             end if
             if m.serverList.visible

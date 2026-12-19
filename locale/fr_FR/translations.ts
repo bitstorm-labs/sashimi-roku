@@ -36,6 +36,14 @@
         <translation>%1 épisodes</translation>
     </message>
     <message>
+        <source>%1 is no longer shared with you.</source>
+        <translation>%1 n’est plus partagé avec vous.</translation>
+    </message>
+    <message>
+        <source>%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?</source>
+        <translation>%1 n’est pas sur votre réseau domestique et n’utilise pas https : votre mot de passe circulerait donc sans chiffrement. Se connecter quand même ?</translation>
+    </message>
+    <message>
         <source>%1 min</source>
         <translation>%1 min</translation>
     </message>
@@ -68,6 +76,10 @@
         <translation>%1m</translation>
     </message>
     <message>
+        <source>(active)</source>
+        <translation>(actif)</translation>
+    </message>
+    <message>
         <source>(error code %1)</source>
         <translation>(code d’erreur %1)</translation>
     </message>
@@ -98,6 +110,14 @@
     <message>
         <source>Add to List</source>
         <translation>Ajouter à une liste</translation>
+    </message>
+    <message>
+        <source>Adding…</source>
+        <translation>Ajout…</translation>
+    </message>
+    <message>
+        <source>Approved - signing in...</source>
+        <translation>Approuvé – connexion...</translation>
     </message>
     <message>
         <source>Apr</source>
@@ -144,6 +164,10 @@
         <translation>août</translation>
     </message>
     <message>
+        <source>Authentication failed. Check your username and password.</source>
+        <translation>Échec de l’authentification. Vérifiez votre nom d’utilisateur et votre mot de passe.</translation>
+    </message>
+    <message>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
@@ -158,6 +182,10 @@
     <message>
         <source>Can't play this item</source>
         <translation>Impossible de lire cet élément</translation>
+    </message>
+    <message>
+        <source>Can't reach a server at that address. Check the address and that you're on the same network.</source>
+        <translation>Impossible de joindre un serveur à cette adresse. Vérifiez l’adresse et que vous êtes sur le même réseau.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -184,12 +212,24 @@
         <translation>Vérification d’1 autre serveur...</translation>
     </message>
     <message>
+        <source>Checking server...</source>
+        <translation>Vérification du serveur...</translation>
+    </message>
+    <message>
         <source>Chinese</source>
         <translation>Chinois</translation>
     </message>
     <message>
         <source>Choose a Server</source>
         <translation>Choisir un serveur</translation>
+    </message>
+    <message>
+        <source>Choose the kind of server you watch from.</source>
+        <translation>Choisissez le type de serveur depuis lequel vous regardez.</translation>
+    </message>
+    <message>
+        <source>Choose your Plex servers</source>
+        <translation>Choisissez vos serveurs Plex</translation>
     </message>
     <message>
         <source>Close</source>
@@ -204,6 +244,22 @@
         <translation>Chef d’orchestre</translation>
     </message>
     <message>
+        <source>Connect</source>
+        <translation>Se connecter</translation>
+    </message>
+    <message>
+        <source>Connect to your Jellyfin server</source>
+        <translation>Connectez-vous à votre serveur Jellyfin</translation>
+    </message>
+    <message>
+        <source>Connecting… %1s</source>
+        <translation>Connexion… %1 s</translation>
+    </message>
+    <message>
+        <source>Connection Error</source>
+        <translation>Erreur de connexion</translation>
+    </message>
+    <message>
         <source>Continuing</source>
         <translation>En cours</translation>
     </message>
@@ -212,12 +268,40 @@
         <translation>Converti</translation>
     </message>
     <message>
+        <source>Could not load item.</source>
+        <translation>Impossible de charger l’élément.</translation>
+    </message>
+    <message>
+        <source>Could not load items.</source>
+        <translation>Impossible de charger les éléments.</translation>
+    </message>
+    <message>
+        <source>Could not reach the server. Check the address and that the server is running.</source>
+        <translation>Impossible de joindre le serveur. Vérifiez l’adresse et que le serveur est en marche.</translation>
+    </message>
+    <message>
+        <source>Could not reach your server.</source>
+        <translation>Impossible de joindre votre serveur.</translation>
+    </message>
+    <message>
+        <source>Could not start Quick Connect on this server.</source>
+        <translation>Impossible de démarrer Quick Connect sur ce serveur.</translation>
+    </message>
+    <message>
         <source>Couldn't add it. Check your connection.</source>
         <translation>Impossible de l’ajouter. Vérifiez votre connexion.</translation>
     </message>
     <message>
         <source>Couldn't create the list. Check your connection.</source>
         <translation>Impossible de créer la liste. Vérifiez votre connexion.</translation>
+    </message>
+    <message>
+        <source>Couldn't load the episodes. Go back and try again.</source>
+        <translation>Impossible de charger les épisodes. Revenez en arrière et réessayez.</translation>
+    </message>
+    <message>
+        <source>Couldn't load the seasons. Go back and try again.</source>
+        <translation>Impossible de charger les saisons. Revenez en arrière et réessayez.</translation>
     </message>
     <message>
         <source>Couldn't load the trailer. Check your connection.</source>
@@ -240,8 +324,20 @@
         <translation>Impossible de charger vos listes. Vérifiez votre connexion.</translation>
     </message>
     <message>
+        <source>Couldn't reach plex.tv. Try again.</source>
+        <translation>Impossible de joindre plex.tv. Réessayez.</translation>
+    </message>
+    <message>
         <source>Couldn't reach the server. Try again.</source>
         <translation>Impossible de joindre le serveur. Réessayez.</translation>
+    </message>
+    <message>
+        <source>Couldn't search right now. Check your connection and try again.</source>
+        <translation>Impossible de rechercher pour le moment. Vérifiez votre connexion et réessayez.</translation>
+    </message>
+    <message>
+        <source>Couldn't start Plex sign-in. Try again.</source>
+        <translation>Impossible de démarrer la connexion à Plex. Réessayez.</translation>
     </message>
     <message>
         <source>Couldn't update. Check your connection.</source>
@@ -280,8 +376,20 @@
         <translation>Supprimer</translation>
     </message>
     <message>
+        <source>Delete "%1"?</source>
+        <translation>Supprimer « %1 » ?</translation>
+    </message>
+    <message>
+        <source>Delete this item?</source>
+        <translation>Supprimer cet élément ?</translation>
+    </message>
+    <message>
         <source>Director</source>
         <translation>Réalisation</translation>
+    </message>
+    <message>
+        <source>Discover Servers</source>
+        <translation>Rechercher des serveurs</translation>
     </message>
     <message>
         <source>Dutch</source>
@@ -306,6 +414,10 @@
     <message>
         <source>English</source>
         <translation>Anglais</translation>
+    </message>
+    <message>
+        <source>Enter your server address first.</source>
+        <translation>Saisissez d’abord l’adresse de votre serveur.</translation>
     </message>
     <message>
         <source>Episodes</source>
@@ -372,6 +484,10 @@
         <translation>Allemand</translation>
     </message>
     <message>
+        <source>Getting a code…</source>
+        <translation>Obtention d’un code…</translation>
+    </message>
+    <message>
         <source>Go to Season</source>
         <translation>Aller à la saison</translation>
     </message>
@@ -408,6 +524,10 @@
         <translation>Indonésien</translation>
     </message>
     <message>
+        <source>It's your only server, so you'll be signed out.</source>
+        <translation>C’est votre seul serveur, vous serez donc déconnecté.</translation>
+    </message>
+    <message>
         <source>Italian</source>
         <translation>Italien</translation>
     </message>
@@ -426,6 +546,10 @@
     <message>
         <source>Japanese</source>
         <translation>Japonais</translation>
+    </message>
+    <message>
+        <source>Jellyfin Server</source>
+        <translation>Serveur Jellyfin</translation>
     </message>
     <message>
         <source>Jul</source>
@@ -450,6 +574,10 @@
     <message>
         <source>Lists are private until you make them public.</source>
         <translation>Les listes sont privées jusqu’à ce que vous les rendiez publiques.</translation>
+    </message>
+    <message>
+        <source>Loading your servers…</source>
+        <translation>Chargement de vos serveurs…</translation>
     </message>
     <message>
         <source>Loading...</source>
@@ -552,6 +680,10 @@
         <translation>Épisode suivant indisponible. Réessayez plus tard ou relancez la lecture.</translation>
     </message>
     <message>
+        <source>No Plex servers on this account.</source>
+        <translation>Aucun serveur Plex sur ce compte.</translation>
+    </message>
+    <message>
         <source>No episodes to play</source>
         <translation>Aucun épisode à lire</translation>
     </message>
@@ -568,8 +700,20 @@
         <translation>Aucun autre film ou série avec cette personne sur vos serveurs.</translation>
     </message>
     <message>
+        <source>No servers found. Enter your server address manually.</source>
+        <translation>Aucun serveur trouvé. Saisissez l’adresse de votre serveur manuellement.</translation>
+    </message>
+    <message>
         <source>Norwegian</source>
         <translation>Norvégien</translation>
+    </message>
+    <message>
+        <source>Not signed in. Use an https address to keep your password private.</source>
+        <translation>Non connecté. Utilisez une adresse https pour protéger votre mot de passe.</translation>
+    </message>
+    <message>
+        <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
+        <translation>Aucun serveur Jellyfin n’a répondu à cette adresse. Vérifiez l’adresse et le port.</translation>
     </message>
     <message>
         <source>Nov</source>
@@ -596,6 +740,14 @@
         <translation>Désactivé</translation>
     </message>
     <message>
+        <source>On your phone or computer, go to plex.tv/link and enter:</source>
+        <translation>Sur votre téléphone ou ordinateur, allez sur plex.tv/link et saisissez :</translation>
+    </message>
+    <message>
+        <source>On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:</source>
+        <translation>Sur votre téléphone ou ordinateur, connectez-vous à Jellyfin, ouvrez Quick Connect depuis le menu utilisateur et saisissez ce code :</translation>
+    </message>
+    <message>
         <source>Only an administrator can refresh metadata.</source>
         <translation>Seul un administrateur peut actualiser les métadonnées.</translation>
     </message>
@@ -614,6 +766,14 @@
     <message>
         <source>PAUSED</source>
         <translation>EN PAUSE</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Mot de passe</translation>
+    </message>
+    <message>
+        <source>Password: ****</source>
+        <translation>Mot de passe : ****</translation>
     </message>
     <message>
         <source>Path not available</source>
@@ -648,12 +808,32 @@
         <translation>Lecture bloquée</translation>
     </message>
     <message>
+        <source>Please enter a server address.</source>
+        <translation>Veuillez saisir une adresse de serveur.</translation>
+    </message>
+    <message>
+        <source>Please enter a username.</source>
+        <translation>Veuillez saisir un nom d’utilisateur.</translation>
+    </message>
+    <message>
         <source>Polish</source>
         <translation>Polonais</translation>
     </message>
     <message>
         <source>Portuguese</source>
         <translation>Portugais</translation>
+    </message>
+    <message>
+        <source>Press Back to cancel</source>
+        <translation>Appuyez sur Retour pour annuler</translation>
+    </message>
+    <message>
+        <source>Press Select to get a new code (Back cancels)</source>
+        <translation>Appuyez sur Sélectionner pour obtenir un nouveau code (Retour annule)</translation>
+    </message>
+    <message>
+        <source>Press Select to try again, or Back to leave.</source>
+        <translation>Appuyez sur Sélectionner pour réessayer, ou sur Retour pour quitter.</translation>
     </message>
     <message>
         <source>Producer</source>
@@ -668,6 +848,22 @@
         <translation>Qualité réduite pour votre connexion</translation>
     </message>
     <message>
+        <source>Quick Connect</source>
+        <translation>Quick Connect</translation>
+    </message>
+    <message>
+        <source>Quick Connect cancelled.</source>
+        <translation>Quick Connect annulé.</translation>
+    </message>
+    <message>
+        <source>Quick Connect sign-in failed. Try again.</source>
+        <translation>La connexion avec Quick Connect a échoué. Réessayez.</translation>
+    </message>
+    <message>
+        <source>Quick Connect timed out. Try again.</source>
+        <translation>Quick Connect a expiré. Réessayez.</translation>
+    </message>
+    <message>
         <source>Raising quality for your connection...</source>
         <translation>Amélioration de la qualité pour votre connexion...</translation>
     </message>
@@ -676,8 +872,24 @@
         <translation>Actualiser les métadonnées</translation>
     </message>
     <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Retirer %1 ?</translation>
+    </message>
+    <message>
         <source>Remove from Favorites</source>
         <translation>Retirer des favoris</translation>
+    </message>
+    <message>
+        <source>Remove it from this Roku, or press Back to keep it.</source>
+        <translation>Retirez-le de ce Roku, ou appuyez sur Retour pour le conserver.</translation>
+    </message>
+    <message>
+        <source>Remove this server?</source>
+        <translation>Retirer ce serveur ?</translation>
     </message>
     <message>
         <source>Replay</source>
@@ -686,6 +898,10 @@
     <message>
         <source>Request Missing Seasons</source>
         <translation>Demander les saisons manquantes</translation>
+    </message>
+    <message>
+        <source>Requesting a code...</source>
+        <translation>Demande d’un code...</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -716,12 +932,20 @@
         <translation>S%1É%2</translation>
     </message>
     <message>
+        <source>Sashimi will switch to another saved server. You can add this one back by signing in again.</source>
+        <translation>Sashimi basculera vers un autre serveur enregistré. Vous pourrez rajouter celui-ci en vous reconnectant.</translation>
+    </message>
+    <message>
         <source>Sat</source>
         <translation>sam.</translation>
     </message>
     <message>
         <source>Saturday</source>
         <translation>samedi</translation>
+    </message>
+    <message>
+        <source>Searching for servers...</source>
+        <translation>Recherche de serveurs...</translation>
     </message>
     <message>
         <source>Season</source>
@@ -744,6 +968,14 @@
         <translation>Saisons</translation>
     </message>
     <message>
+        <source>Select a Server</source>
+        <translation>Sélectionnez un serveur</translation>
+    </message>
+    <message>
+        <source>Select to tick, then Add</source>
+        <translation>Sélectionnez pour cocher, puis Ajouter</translation>
+    </message>
+    <message>
         <source>Sep</source>
         <translation>sept.</translation>
     </message>
@@ -760,12 +992,52 @@
         <translation>Serveur</translation>
     </message>
     <message>
+        <source>Server Address</source>
+        <translation>Adresse du serveur</translation>
+    </message>
+    <message>
+        <source>Server address, then sign in</source>
+        <translation>Adresse du serveur, puis connexion</translation>
+    </message>
+    <message>
+        <source>Server: %1</source>
+        <translation>Serveur : %1</translation>
+    </message>
+    <message>
+        <source>Session is no longer valid.</source>
+        <translation>La session n’est plus valide.</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>Série</translation>
     </message>
     <message>
         <source>Shuffle</source>
         <translation>Aléatoire</translation>
+    </message>
+    <message>
+        <source>Sign In Anyway</source>
+        <translation>Se connecter quand même</translation>
+    </message>
+    <message>
+        <source>Sign In with Quick Connect</source>
+        <translation>Se connecter avec Quick Connect</translation>
+    </message>
+    <message>
+        <source>Sign in to Plex first.</source>
+        <translation>Connectez-vous d’abord à Plex.</translation>
+    </message>
+    <message>
+        <source>Sign in with Plex</source>
+        <translation>Se connecter avec Plex</translation>
+    </message>
+    <message>
+        <source>Sign in with your Plex account</source>
+        <translation>Connectez-vous avec votre compte Plex</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Connecté en tant que %1</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -786,6 +1058,10 @@
     <message>
         <source>Skip Recap</source>
         <translation>Passer le résumé</translation>
+    </message>
+    <message>
+        <source>Something went wrong. Try again.</source>
+        <translation>Une erreur s’est produite. Réessayez.</translation>
     </message>
     <message>
         <source>Spanish</source>
@@ -856,8 +1132,64 @@
         <translation>Thaï</translation>
     </message>
     <message>
+        <source>That Quick Connect code is no longer valid. Start again to get a new one.</source>
+        <translation>Ce code Quick Connect n’est plus valide. Recommencez pour en obtenir un nouveau.</translation>
+    </message>
+    <message>
+        <source>That address answered, but not as a Jellyfin server.</source>
+        <translation>Cette adresse a répondu, mais pas en tant que serveur Jellyfin.</translation>
+    </message>
+    <message>
+        <source>That address redirects somewhere else. Enter the address the server answers on directly.</source>
+        <translation>Cette adresse redirige ailleurs. Saisissez l’adresse à laquelle le serveur répond directement.</translation>
+    </message>
+    <message>
+        <source>That code expired. Try Quick Connect again for a new one.</source>
+        <translation>Ce code a expiré. Relancez Quick Connect pour en obtenir un nouveau.</translation>
+    </message>
+    <message>
+        <source>That server would not accept the connection. Check the address.</source>
+        <translation>Ce serveur n’a pas accepté la connexion. Vérifiez l’adresse.</translation>
+    </message>
+    <message>
+        <source>The Plex code expired. Try again.</source>
+        <translation>Le code Plex a expiré. Réessayez.</translation>
+    </message>
+    <message>
+        <source>The server could not sign you in right now. Try again in a moment.</source>
+        <translation>Le serveur n’a pas pu vous connecter pour l’instant. Réessayez dans un moment.</translation>
+    </message>
+    <message>
+        <source>The server did not respond in time.</source>
+        <translation>Le serveur n’a pas répondu à temps.</translation>
+    </message>
+    <message>
+        <source>The server didn't answer within 12 seconds. It may be down or busy. Try again.</source>
+        <translation>Le serveur n’a pas répondu en 12 secondes. Il est peut-être éteint ou occupé. Réessayez.</translation>
+    </message>
+    <message>
         <source>The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works.</source>
         <translation>Le serveur n’a pas renvoyé de flux lisible. Le fichier est peut-être manquant ou le serveur occupé. Réessayer fonctionne souvent.</translation>
+    </message>
+    <message>
+        <source>The server is there but not answering properly right now. Try again in a moment.</source>
+        <translation>Le serveur est joignable mais ne répond pas correctement pour l’instant. Réessayez dans un moment.</translation>
+    </message>
+    <message>
+        <source>The server redirected sign-in to another address. Check the server address.</source>
+        <translation>Le serveur a redirigé la connexion vers une autre adresse. Vérifiez l’adresse du serveur.</translation>
+    </message>
+    <message>
+        <source>The server refused the connection. Check the port, and that Jellyfin is running.</source>
+        <translation>Le serveur a refusé la connexion. Vérifiez le port et que Jellyfin est en cours d’exécution.</translation>
+    </message>
+    <message>
+        <source>The server would not accept the sign-in. Check the server address, username and password.</source>
+        <translation>Le serveur n’a pas accepté la connexion. Vérifiez l’adresse du serveur, le nom d’utilisateur et le mot de passe.</translation>
+    </message>
+    <message>
+        <source>The server's security certificate was rejected. Check whether the address should start with http:// or https://.</source>
+        <translation>Le certificat de sécurité du serveur a été rejeté. Vérifiez si l’adresse doit commencer par http:// ou https://.</translation>
     </message>
     <message>
         <source>The video stopped loading. This is usually a slow or interrupted connection to the server.</source>
@@ -870,6 +1202,18 @@
     <message>
         <source>This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network.</source>
         <translation>Ce serveur Plex nécessite Plex Pass ou un Remote Watch Pass pour diffuser en dehors de son réseau domestique.</translation>
+    </message>
+    <message>
+        <source>This removes every episode in this season, and all their files, from the server. It cannot be undone.</source>
+        <translation>Cela supprime du serveur tous les épisodes de cette saison ainsi que tous leurs fichiers. Cette action est irréversible.</translation>
+    </message>
+    <message>
+        <source>This removes every season and episode of this show, and all their files, from the server. It cannot be undone.</source>
+        <translation>Cela supprime du serveur toutes les saisons et tous les épisodes de cette série ainsi que tous leurs fichiers. Cette action est irréversible.</translation>
+    </message>
+    <message>
+        <source>This removes its files from the server and cannot be undone.</source>
+        <translation>Cela supprime ses fichiers du serveur. Cette action est irréversible.</translation>
     </message>
     <message>
         <source>This server doesn't allow you to delete this.</source>
@@ -940,6 +1284,10 @@
         <translation>Impossible de lire cet élément.</translation>
     </message>
     <message>
+        <source>Unencrypted connection</source>
+        <translation>Connexion non chiffrée</translation>
+    </message>
+    <message>
         <source>Unknown</source>
         <translation>Inconnu</translation>
     </message>
@@ -960,6 +1308,14 @@
         <translation>Utiliser pour toutes les vidéos</translation>
     </message>
     <message>
+        <source>Username</source>
+        <translation>Nom d’utilisateur</translation>
+    </message>
+    <message>
+        <source>Username: %1</source>
+        <translation>Nom d’utilisateur : %1</translation>
+    </message>
+    <message>
         <source>Video %1: %2</source>
         <translation>Vidéo %1 : %2</translation>
     </message>
@@ -976,6 +1332,14 @@
         <translation>Mode d’affichage</translation>
     </message>
     <message>
+        <source>Waiting for approval...</source>
+        <translation>En attente d’approbation...</translation>
+    </message>
+    <message>
+        <source>Waiting for you to enter the code… (Back cancels)</source>
+        <translation>En attente de la saisie du code… (Retour pour annuler)</translation>
+    </message>
+    <message>
         <source>Watched</source>
         <translation>Vu</translation>
     </message>
@@ -988,8 +1352,32 @@
         <translation>mercredi</translation>
     </message>
     <message>
+        <source>Welcome to Sashimi</source>
+        <translation>Bienvenue dans Sashimi</translation>
+    </message>
+    <message>
         <source>Writer</source>
         <translation>Scénario</translation>
+    </message>
+    <message>
+        <source>Wrong username or password.</source>
+        <translation>Nom d’utilisateur ou mot de passe incorrect.</translation>
+    </message>
+    <message>
+        <source>You can add it back by signing in again.</source>
+        <translation>Vous pouvez le rajouter en vous reconnectant.</translation>
+    </message>
+    <message>
+        <source>Your Plex sign-in expired. Sign in again.</source>
+        <translation>Votre connexion Plex a expiré. Reconnectez-vous.</translation>
+    </message>
+    <message>
+        <source>Your session has expired. Please sign in again.</source>
+        <translation>Votre session a expiré. Veuillez vous reconnecter.</translation>
+    </message>
+    <message>
+        <source>Your sign-in to this server expired. Sign in again.</source>
+        <translation>Votre connexion à ce serveur a expiré. Reconnectez-vous.</translation>
     </message>
     <message>
         <source>audio channels</source>
@@ -1008,8 +1396,16 @@
         <translation>conteneur</translation>
     </message>
     <message>
+        <source>e.g. %1</source>
+        <translation>p. ex. %1</translation>
+    </message>
+    <message>
         <source>resolution</source>
         <translation>résolution</translation>
+    </message>
+    <message>
+        <source>shared</source>
+        <translation>partagé</translation>
     </message>
     <message>
         <source>starts in %1</source>

@@ -25,7 +25,8 @@
             translation="[0, 140]"
         />
         <Label
-            text="Connect to your Jellyfin server"
+            id="subtitleLabel"
+            text=""
             font="font:MediumSystemFont"
             color="#666666"
             horizAlign="center"
@@ -75,7 +76,7 @@
              elapsedTimer, so a slow server reads as slow, not as a hang. -->
         <Label
             id="loadingLabel"
-            text="Connecting…"
+            text=""
             font="font:MediumSystemFont"
             color="#888888"
             horizAlign="center"
@@ -85,7 +86,7 @@
         />
         <Label
             id="loadingHint"
-            text="Press Back to cancel"
+            text=""
             font="font:SmallSystemFont"
             color="#666666"
             horizAlign="center"
@@ -106,7 +107,7 @@
         />
         <Label
             id="discoveryTitle"
-            text="Select a Server"
+            text=""
             font="font:MediumBoldSystemFont"
             color="#FFFFFF"
             translation="[600, 320]"
@@ -126,7 +127,8 @@
         <Group id="qcPanel" visible="false">
             <Rectangle translation="[510, 280]" width="900" height="480" color="#101420" />
             <Label
-                text="Quick Connect"
+                id="qcTitleLabel"
+                text=""
                 color="#FFFFFF"
                 horizAlign="center"
                 width="900"
@@ -135,7 +137,8 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="38" />
             </Label>
             <Label
-                text="On your phone or computer, sign in to Jellyfin, open Quick Connect from the user menu, and enter this code:"
+                id="qcInstructionsLabel"
+                text=""
                 color="#AAAAAA"
                 horizAlign="center"
                 width="780"
@@ -165,7 +168,8 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
             <Label
-                text="Press Back to cancel"
+                id="qcHintLabel"
+                text=""
                 font="font:SmallSystemFont"
                 color="#666666"
                 horizAlign="center"

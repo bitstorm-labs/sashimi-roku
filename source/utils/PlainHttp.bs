@@ -19,15 +19,15 @@ namespace PlainHttp
     end function
 
     function title() as string
-        return "Unencrypted connection"
+        return tr("Unencrypted connection")
     end function
 
     function message(serverUrl as string) as string
-        return serverUrl + " is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?"
+        return tr("%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?").Replace("%1", serverUrl)
     end function
 
     function confirmLabel() as string
-        return "Sign In Anyway"
+        return tr("Sign In Anyway")
     end function
 
 end namespace

@@ -54,7 +54,7 @@ namespace SignInError
     ' AuthenticateByName: a 401 is the one answer that definitely means the
     ' credentials. Returns "" when the caller's existing wording should stand.
     function authenticate(code as integer, reason as string) as string
-        if code = 401 then return "Wrong username or password."
+        if code = 401 then return tr("Wrong username or password.")
         return transport(code, reason)
     end function
 
@@ -71,19 +71,19 @@ namespace SignInError
     end function
 
     function unreachableMessage() as string
-        return "Can't reach a server at that address. Check the address and that you're on the same network."
+        return tr("Can't reach a server at that address. Check the address and that you're on the same network.")
     end function
 
     function refusedMessage() as string
-        return "The server refused the connection. Check the port, and that Jellyfin is running."
+        return tr("The server refused the connection. Check the port, and that Jellyfin is running.")
     end function
 
     function tlsMessage() as string
-        return "The server's security certificate was rejected. Check whether the address should start with http:// or https://."
+        return tr("The server's security certificate was rejected. Check whether the address should start with http:// or https://.")
     end function
 
     function timeoutMessage() as string
-        return "The server didn't answer within 12 seconds. It may be down or busy. Try again."
+        return tr("The server didn't answer within 12 seconds. It may be down or busy. Try again.")
     end function
 
 end namespace
