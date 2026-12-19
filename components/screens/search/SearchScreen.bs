@@ -5,6 +5,7 @@ import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/SearchServers.bs"
+import "pkg:/source/utils/Confirm.bs"
 
 ' tvOS-parity search, Roku-native input: persistent MiniKeyboard with LIVE
 ' debounced results (300ms, like tvOS) — no modal dialog. Query empty shows
@@ -14,8 +15,10 @@ import "pkg:/source/utils/SearchServers.bs"
 ' Jellyfin and Plex, and the results are drawn Apple's way (SearchServers):
 ' a title several servers have is one card with an "N servers" badge. A
 ' server that doesn't answer or fails just adds nothing. A card opens on the
-' active server when it has the title, else on its first other server,
-' switching to that server first (MainScene's switch path).
+' active server when it has the title; else its first other server's copy
+' opens on a detail screen pinned to that server, whose "Switch to" button
+' is the explicit switch (a Plex copy asks before switching). Nothing
+' switches servers on one press.
 
 sub init()
     m.keyboard = m.top.findNode("keyboard")
@@ -363,13 +366,43 @@ sub onResultSelected()
     picked = m.flat[index]
     if picked.seerr <> invalid
         m.top.selectedItem = { _seerr: picked.seerr }
-    else if picked.item <> invalid and picked.active = false
-        ' Another server's title: switch to that server first (the same path
-        ' as a detail screen's "Switch to"), then it opens there.
-        m.top.switchServer = { serverId: picked.serverId, item: picked.item }
     else if picked.item <> invalid
-        m.top.selectedItem = picked.item
+        act = SearchServers.openAction(picked, m.targetById[picked.serverId])
+        if act.how = "pinned"
+            ' Browsed on its own server; its "Switch to" button plays it.
+            item = picked.item
+            item._server = act.server
+            m.top.selectedItem = item
+        else if act.how = "confirm"
+            confirmSwitch(act, picked.item)
+        else if act.how = "open"
+            m.top.selectedItem = picked.item
+        end if
     end if
+end sub
+
+' A title only another Plex server has: a pinned detail screen can't browse
+' Plex, so ask first, in the detail screen's words (confirmSwitchServer), and
+' switch only on "Switch".
+sub confirmSwitch(act as object, item as object)
+    m.pendingSwitch = { serverId: act.serverId, item: item }
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Switch to " + act.label + "?"
+    dialog.message = ["This title is on " + act.label + ". Opening it makes " + act.label + " your active server, and Sashimi reloads there."]
+    ' Cancel first (Confirm): a switch drops every open screen, so a reflexive
+    ' OK must not do it.
+    dialog.buttons = Confirm.buttons("Switch")
+    dialog.observeFieldScoped("buttonSelected", "onSwitchDialog")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onSwitchDialog()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    idx = dialog.buttonSelected
+    dialog.close = true
+    if Confirm.isConfirmed(idx) and m.pendingSwitch <> invalid then m.top.switchServer = m.pendingSwitch
+    m.pendingSwitch = invalid
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean

@@ -91,6 +91,18 @@ sub main()
     c = SearchServers_cards(tg, mixed)
     ok(t, "Movies, TV Shows, then other", c[0].type = "Movie" and c[1].type = "Series" and c[2].type = "Video")
 
+    ' What OK does: never a switch on one press.
+    activeSrc = { serverId: "b", active: true }
+    eq(t, "active copy opens here", SearchServers_openAction(activeSrc, tg[0]).how, "open")
+    act = SearchServers_openAction({ serverId: "a", active: false }, tg[1])
+    eq(t, "jellyfin copy opens pinned", act.how, "pinned")
+    ok(t, "pin carries that server's own login", act.server.id = "a" and act.server.url = "https://media.example/" and act.server.token = "tA" and act.server.userId = "uA")
+    eq(t, "pin name falls back to the url", act.server.name, "https://media.example/")
+    act = SearchServers_openAction({ serverId: "p", active: false }, tg[2])
+    eq(t, "plex copy asks first", act.how, "confirm")
+    ok(t, "confirm names the server", act.serverId = "p" and act.label = "Living Room")
+    eq(t, "unknown server: nothing opens", SearchServers_openAction({ serverId: "z", active: false }, invalid).how, "none")
+
     failedAll = { b: { success: false, items: [] }, a: { success: false, items: [] }, p: { success: false, items: [] } }
     ok(t, "every server failed", SearchServers_allFailed(tg, failedAll))
     partial = { b: { success: false, items: [] } }

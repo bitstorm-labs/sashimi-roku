@@ -146,7 +146,9 @@ tracks the way Apple matches, Off kept as a pick. `source/utils/SearchServers.bs
 is Search across every added server (Jellyfin and Plex): which servers are
 asked and with what login, and Apple's cards -- one per title across servers
 (type | year | folded name), first-appearance order in saved-server order,
-Movies then TV Shows then other, the active server's copy first, "N servers".
+Movies then TV Shows then other, the active server's copy first, "N servers",
+and what OK does (`openAction`: never a switch on one press -- another
+Jellyfin server's copy opens pinned, another Plex server's asks first).
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `SASHIMI_TEST_SUITE=<file> SASHIMI_TEST_MODULE=<brs>` runs one suite against a

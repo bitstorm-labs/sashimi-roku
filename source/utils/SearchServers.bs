@@ -15,7 +15,7 @@ import "pkg:/source/utils/Filmography.bs"
 ' (Servers.getAll()) so tests/SearchServersTests.brs can run it off-device.
 namespace SearchServers
 
-    ' Another server gets this long to answer before its group is left out.
+    ' Another server gets this long to answer before its results are left out.
     ' The active server keeps the task's usual budget, as before.
     function otherServerTimeoutMs() as integer
         return 8000
@@ -44,7 +44,7 @@ namespace SearchServers
                     out[0].pos = i
                 else
                     srv = requestServer(s)
-                    if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), active: false, server: srv, pos: i })
+                    if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), name: ServerKind.text(s.name), active: false, server: srv, pos: i })
                 end if
             end if
         end for
@@ -189,6 +189,27 @@ namespace SearchServers
             if type(a) <> "roAssociativeArray" or a.success = true then return false
         end for
         return true
+    end function
+
+    ' What OK on a card does with its first source. Nothing switches servers
+    ' on its own:
+    '  - "open": the active server's copy opens as any title does.
+    '  - "pinned": a Jellyfin server's copy opens on a detail screen pinned to
+    '    that server (_server, as the person filmography does); its explicit
+    '    "Switch to <server>" button is the only way to play it.
+    '  - "confirm": a pinned detail screen only browses Jellyfin, so a copy on
+    '    another Plex server asks "Switch to <server>?" first (the detail
+    '    screen's own wording) and only then switches.
+    function openAction(src as object, target as dynamic) as object
+        if src.active = true then return { how: "open" }
+        ' A source whose server is gone from the targets: its id means nothing
+        ' on the active server, so OK does nothing rather than open the wrong
+        ' title.
+        if target = invalid or target.server = invalid then return { how: "none" }
+        if target.server.kind = "plex" then return { how: "confirm", serverId: target.id, label: target.label }
+        name = ServerKind.text(target.name)
+        if name = "" then name = target.server.url
+        return { how: "pinned", server: { id: target.id, name: name, url: target.server.url, token: target.server.token, userId: target.server.userId } }
     end function
 
     ' Every library item found, every server's copy, for Seerr's "Not in
