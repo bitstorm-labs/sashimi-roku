@@ -12,7 +12,9 @@ sub init()
     rowFont.uri = "pkg:/fonts/Inter-Bold.ttf"
     rowFont.size = 32
     m.rowList.rowLabelFont = rowFont
+    m.top.findNode("titleLabel").text = tr("Lists")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.statusLabel.text = tr("Loading...")
     m.othersEmpty = m.top.findNode("othersEmpty")
     m.apiTask = m.top.findNode("apiTask")
     m.apiTask.observeFieldScoped("response", "onApiResponse")
@@ -65,11 +67,11 @@ sub onApiResponse()
         showLists(r)
     else if r.action = "lists" and r.op = "create"
         if r.success
-            m.global.toastMessage = { message: "Created " + r.listName }
+            m.global.toastMessage = { message: tr("Created %1").Replace("%1", r.listName) }
             m.global.listsVersion = m.global.listsVersion + 1
             load()
         else
-            m.global.toastMessage = { message: "Couldn't create the list. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't create the list. Check your connection.") }
         end if
     end if
     pump()
@@ -79,9 +81,9 @@ sub showLists(r as object)
     if r.success <> true or r.lists = invalid
         ' A reload that fails keeps what is on screen.
         if m.rowList.visible
-            m.global.toastMessage = { message: "Couldn't load lists. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't load lists. Check your connection.") }
         else
-            m.statusLabel.text = "Couldn't load lists. Check your connection."
+            m.statusLabel.text = tr("Couldn't load lists. Check your connection.")
             m.statusLabel.visible = true
         end if
         return
@@ -89,7 +91,7 @@ sub showLists(r as object)
     m.statusLabel.visible = false
     content = CreateObject("roSGNode", "ContentNode")
     mine = content.createChild("ContentNode")
-    mine.title = "Your lists"
+    mine.title = tr("Your lists")
     ' The Watchlist, pinned first; absent when the server has no Watchlist.
     if r.watchlist <> invalid then addWatchlistCard(mine, r.watchlist)
     others = invalid
@@ -99,7 +101,7 @@ sub showLists(r as object)
         else
             if others = invalid
                 others = CreateObject("roSGNode", "ContentNode")
-                others.title = "From others"
+                others.title = tr("From others")
             end if
             addCard(others, l)
         end if
@@ -108,7 +110,7 @@ sub showLists(r as object)
     tile.addFields({ isNewTile: true, listId: "" })
     if others <> invalid then content.appendChild(others)
     m.othersEmpty.visible = (others = invalid)
-    m.othersEmpty.text = "Nobody else has shared a list yet."
+    m.othersEmpty.text = tr("Nobody else has shared a list yet.")
     m.othersEmpty.translation = [60, 680]
 
     ' Keep the focused card across a reload.
@@ -175,10 +177,10 @@ end sub
 
 sub showNewListDialog(text = "" as string)
     dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = "New List"
-    dialog.message = ["Lists are private until you make them public."]
+    dialog.title = tr("New List")
+    dialog.message = [tr("Lists are private until you make them public.")]
     dialog.text = text
-    dialog.buttons = ["Create", ListsModel.publicLabel(m.newListPublic), "Cancel"]
+    dialog.buttons = [tr("Create"), ListsModel.publicLabel(m.newListPublic), tr("Cancel")]
     dialog.observeFieldScoped("buttonSelected", "onNewListButton")
     m.top.getScene().dialog = dialog
 end sub

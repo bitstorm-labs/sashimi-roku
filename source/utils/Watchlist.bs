@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/StreamQuality.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' The Watchlist (the Sashimi Lists plugin's /SashimiLists/Watchlist): one
 ' private list per person that can hold titles the server doesn't have,
@@ -17,31 +18,31 @@ namespace Watchlist
     const PATH = "/SashimiLists/Watchlist"
 
     function NAME() as string
-        return "Watchlist"
+        return tr("Watchlist")
     end function
 
     function CARD_TITLE() as string
-        return "Use Plex too?"
+        return tr("Use Plex too?")
     end function
 
     function CARD_BODY() as string
-        return "Connect it and your Plex watchlist and this one stay the same."
+        return tr("Connect it and your Plex watchlist and this one stay the same.")
     end function
 
     function CONNECT_LABEL() as string
-        return "Connect Plex"
+        return tr("Connect Plex")
     end function
 
     function NOT_NOW_LABEL() as string
-        return "Not now"
+        return tr("Not now")
     end function
 
     function LINKED_TOAST() as string
-        return "Your Watchlist now syncs with Plex"
+        return tr("Your Watchlist now syncs with Plex")
     end function
 
     function EMPTY_TEXT() as string
-        return "Nothing on your Watchlist yet. Add titles with Add to List on any movie or show."
+        return tr("Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.")
     end function
 
     ' ---------- Reading the plugin ----------
@@ -205,12 +206,18 @@ namespace Watchlist
 
     ' ---------- Tiles and OK ----------
 
+    ' tone ("" | "missing" | "requested") is what the screen colours the pill
+    ' by; pill is only the words.
     function tile(entry as object, requested as boolean) as object
-        t = { title: entry.title, itemId: entry.itemId, posterUrl: entry.posterUrl, dimmed: false, pill: "" }
+        t = { title: entry.title, itemId: entry.itemId, posterUrl: entry.posterUrl, dimmed: false, pill: "", tone: "" }
         if entry.itemId = ""
             t.dimmed = true
-            t.pill = "Not on server"
-            if requested then t.pill = "Requested"
+            t.pill = tr("Not on server")
+            t.tone = "missing"
+            if requested
+                t.pill = tr("Requested")
+                t.tone = "requested"
+            end if
         end if
         return t
     end function
@@ -240,15 +247,15 @@ namespace Watchlist
     ' a paused sync says where it is.
     function plexLine(view as object) as string
         if view.plex = invalid then return ""
-        if view.plex.needsReconnect then return "Plex sync is paused. Press * to reconnect."
-        return Chr(10003) + " Synced with Plex"
+        if view.plex.needsReconnect then return tr("Plex sync is paused. Press * to reconnect.")
+        return Chr(10003) + " " + tr("Synced with Plex")
     end function
 
     ' The page's line under its title: how many, then the Plex state.
     function metaLine(count as integer, view as object) as string
         parts = []
-        if count = 1 then parts.push("1 title")
-        if count > 1 then parts.push(count.ToStr() + " titles")
+        if count = 1 then parts.push(tr("1 title"))
+        if count > 1 then parts.push(tr("%1 titles").Replace("%1", count.ToStr()))
         line = plexLine(view)
         if line <> "" then parts.push(line)
         return parts.Join("   " + Chr(183) + "   ")
@@ -256,12 +263,12 @@ namespace Watchlist
 
     function optionsMenu(view as object, tileFocused as boolean) as object
         out = []
-        if tileFocused then out.push({ kind: "remove", label: "Remove from Watchlist" })
+        if tileFocused then out.push({ kind: "remove", label: tr("Remove from Watchlist") })
         if view.plex = invalid
             out.push({ kind: "connect", label: CONNECT_LABEL() })
         else
-            if view.plex.needsReconnect then out.push({ kind: "reconnect", label: "Reconnect Plex" })
-            out.push({ kind: "disconnect", label: "Disconnect Plex" })
+            if view.plex.needsReconnect then out.push({ kind: "reconnect", label: tr("Reconnect Plex") })
+            out.push({ kind: "disconnect", label: tr("Disconnect Plex") })
         end if
         return out
     end function
@@ -303,9 +310,9 @@ namespace Watchlist
     end function
 
     function linkErrorText(kind as string) as string
-        if kind = "rejected" then return "Plex didn't accept that sign-in. Try again."
-        if kind = "unreachable" then return "Couldn't reach Plex. Try again."
-        return "Couldn't connect Plex. Check your connection."
+        if kind = "rejected" then return tr("Plex didn't accept that sign-in. Try again.")
+        if kind = "unreachable" then return tr("Couldn't reach Plex. Try again.")
+        return tr("Couldn't connect Plex. Check your connection.")
     end function
 
     ' A Requests Plex sign-in links the Watchlist too, but never silently
@@ -321,16 +328,16 @@ namespace Watchlist
     end function
 
     function replacePrompt(wanted as string, current as string) as object
-        who = "this Plex account"
-        if wanted <> "" then who = "Plex account " + wanted
-        msg = "It syncs with another Plex account now."
-        if current <> "" then msg = "It syncs with " + current + " now."
-        return { title: "Sync your Watchlist with " + who + " instead?", message: msg }
+        title = tr("Sync your Watchlist with this Plex account instead?")
+        if wanted <> "" then title = tr("Sync your Watchlist with Plex account %1 instead?").Replace("%1", wanted)
+        msg = tr("It syncs with another Plex account now.")
+        if current <> "" then msg = tr("It syncs with %1 now.").Replace("%1", current)
+        return { title: title, message: msg }
     end function
 
     function switchLabel(wanted as string) as string
-        if wanted = "" then return "Switch Account"
-        return "Switch to " + wanted
+        if wanted = "" then return tr("Switch Account")
+        return tr("Switch to %1").Replace("%1", wanted)
     end function
 
     ' The on-server entries' ids for /Items?Ids=, comma-joined, at most
@@ -381,22 +388,22 @@ namespace Watchlist
     ' anyone who pressed "Not now" can still find it. Hidden when the server
     ' has no Watchlist.
     function settingsRow(view as object) as object
-        row = { visible: view.available = true, title: "Plex", value: "Not connected", detail: "Keeps your Watchlist in sync with your Plex watchlist.", actions: [] }
+        row = { visible: view.available = true, title: "Plex", value: tr("Not connected"), detail: tr("Keeps your Watchlist in sync with your Plex watchlist."), actions: [] }
         if view.plex = invalid
             row.actions.push({ kind: "connect", label: CONNECT_LABEL() })
             return row
         end if
-        row.value = "Connected"
-        if view.plex.username <> "" then row.value = "Connected as " + view.plex.username
-        if view.plex.needsReconnect then row.actions.push({ kind: "reconnect", label: "Reconnect Plex" })
-        row.actions.push({ kind: "disconnect", label: "Disconnect" })
+        row.value = tr("Connected")
+        if view.plex.username <> "" then row.value = tr("Connected as %1").Replace("%1", view.plex.username)
+        if view.plex.needsReconnect then row.actions.push({ kind: "reconnect", label: tr("Reconnect Plex") })
+        row.actions.push({ kind: "disconnect", label: tr("Disconnect") })
         return row
     end function
 
     ' ---------- The Lists page card ----------
 
     function cardMeta(count as integer) as string
-        return "Private " + Chr(183) + " " + count.ToStr()
+        return tr("Private") + " " + Chr(183) + " " + count.ToStr()
     end function
 
     ' Same rule as ListsModel.coverArt: the first three drawable entries. A
@@ -460,10 +467,10 @@ namespace Watchlist
     ' The results list: each group under its header, "No results" when empty.
     function searchRows(r as object, added as object) as object
         rows = []
-        groups = [{ text: "On your server", hits: r.onServer }, { text: "Not on server", hits: r.notOnServer }]
+        groups = [{ text: tr("On your server"), hits: r.onServer }, { text: tr("Not on server"), hits: r.notOnServer }]
         for each g in groups
             rows.push({ kind: "header", text: g.text })
-            if g.hits.count() = 0 then rows.push({ kind: "empty", text: "No results" })
+            if g.hits.count() = 0 then rows.push({ kind: "empty", text: tr("No results") })
             for each h in g.hits
                 rows.push({ kind: "hit", hit: h, added: h.onWatchlist or added.DoesExist(hitKey(h)) })
             end for
@@ -474,13 +481,13 @@ namespace Watchlist
     function hitLine(hit as object) as string
         parts = []
         if Seerr.isNum(hit.year) and hit.year > 0 then parts.push(Int(hit.year).ToStr())
-        if hit.type = "Series" then parts.push("Show") else parts.push("Movie")
+        if hit.type = "Series" then parts.push(tr("Show")) else parts.push(tr("Movie"))
         return parts.Join(" " + Chr(183) + " ")
     end function
 
     function addLabel(added as boolean) as string
-        if added then return Chr(10003) + " Added"
-        return "+ Add"
+        if added then return Chr(10003) + " " + tr("Added")
+        return tr("+ Add")
     end function
 
     ' The add body: the hit's own fields, which match the add route's.
@@ -513,7 +520,7 @@ namespace Watchlist
     end function
 
     function emptyText(canAdd as boolean) as string
-        if canAdd then return "Nothing on your Watchlist yet. Choose + Add to find something."
+        if canAdd then return tr("Nothing on your Watchlist yet. Choose + Add to find something.")
         return EMPTY_TEXT()
     end function
 
@@ -583,16 +590,16 @@ namespace Watchlist
     ' "2h 35m" for a movie, "4 Seasons" for a show, "" when unknown.
     function lengthText(d as object) as string
         if d.type = "Series"
-            if d.seasonCount = 1 then return "1 Season"
-            if d.seasonCount > 1 then return d.seasonCount.ToStr() + " Seasons"
+            if d.seasonCount = 1 then return tr("1 Season")
+            if d.seasonCount > 1 then return tr("%1 Seasons").Replace("%1", d.seasonCount.ToStr())
             return ""
         end if
         if not Seerr.isNum(d.runtimeMinutes) or d.runtimeMinutes <= 0 then return ""
         h = Int(d.runtimeMinutes / 60)
         mins = d.runtimeMinutes - h * 60
-        if h = 0 then return mins.ToStr() + "m"
-        if mins = 0 then return h.ToStr() + "h"
-        return h.ToStr() + "h " + mins.ToStr() + "m"
+        if h = 0 then return tr("%1m").Replace("%1", mins.ToStr())
+        if mins = 0 then return tr("%1h").Replace("%1", h.ToStr())
+        return I18n.fmt(tr("%1h %2m"), [h, mins])
     end function
 
     ' The title page is laid out like a movie's detail screen, so it splits
@@ -633,7 +640,7 @@ namespace Watchlist
 
     function detailsSource(d as object) as string
         if d.source = "" then return ""
-        return "Details from " + d.source
+        return tr("Details from %1").Replace("%1", d.source)
     end function
 
     ' Add / On Watchlist toggles; Request, Requested or Sign in to Requests
@@ -641,17 +648,17 @@ namespace Watchlist
     function detailsButtons(isOn as boolean, seerrActive as boolean, requested as boolean, hasTmdb as boolean) as object
         defs = []
         if isOn
-            defs.push({ kind: "toggle", label: Chr(10003) + " On Watchlist", primary: false })
+            defs.push({ kind: "toggle", label: Chr(10003) + " " + tr("On Watchlist"), primary: false })
         else
-            defs.push({ kind: "toggle", label: "Add to Watchlist", primary: true })
+            defs.push({ kind: "toggle", label: tr("Add to Watchlist"), primary: true })
         end if
         if not hasTmdb then return defs
         if not seerrActive
-            defs.push({ kind: "signin", label: "Sign in to Requests", primary: false })
+            defs.push({ kind: "signin", label: tr("Sign in to Requests"), primary: false })
         else if requested
-            defs.push({ kind: "requested", label: "Requested", primary: false })
+            defs.push({ kind: "requested", label: tr("Requested"), primary: false })
         else
-            defs.push({ kind: "request", label: "Request", primary: isOn })
+            defs.push({ kind: "request", label: tr("Request"), primary: isOn })
         end if
         return defs
     end function

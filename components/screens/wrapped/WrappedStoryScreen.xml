@@ -15,7 +15,7 @@
         <!-- Tracks and fills are built per card in code. -->
         <Group id="bars" translation="[96, 48]" />
 
-        <Label id="pausedLabel" text="Paused" visible="false" width="400" horizAlign="right"
+        <Label id="pausedLabel" text="" visible="false" width="400" horizAlign="right"
                translation="[1424, 76]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>

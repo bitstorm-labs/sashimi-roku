@@ -64,6 +64,10 @@
         <translation>%1 Tageszeiten</translation>
     </message>
     <message>
+        <source>%1 days</source>
+        <translation>%1 Tage</translation>
+    </message>
+    <message>
         <source>%1 episodes</source>
         <translation>%1 Folgen</translation>
     </message>
@@ -74,6 +78,10 @@
     <message>
         <source>%1 h</source>
         <translation>%1 Std.</translation>
+    </message>
+    <message>
+        <source>%1 hours</source>
+        <translation>%1 Stunden</translation>
     </message>
     <message>
         <source>%1 is no longer shared with you.</source>
@@ -104,12 +112,24 @@
         <translation>%1 Min. hinter Live</translation>
     </message>
     <message>
+        <source>%1 minutes</source>
+        <translation>%1 Minuten</translation>
+    </message>
+    <message>
+        <source>%1 movies</source>
+        <translation>%1 Filme</translation>
+    </message>
+    <message>
         <source>%1 need attention</source>
         <translation>%1 brauchen Aufmerksamkeit</translation>
     </message>
     <message>
         <source>%1 new</source>
         <translation>%1 neu</translation>
+    </message>
+    <message>
+        <source>%1 new since you last looked</source>
+        <translation>%1 neu seit deinem letzten Besuch</translation>
     </message>
     <message>
         <source>%1 not in your library · from %2</source>
@@ -184,6 +204,10 @@
         <translation>%1 Streams</translation>
     </message>
     <message>
+        <source>%1 titles</source>
+        <translation>%1 Titel</translation>
+    </message>
+    <message>
         <source>%1 titles added</source>
         <translation>%1 Titel hinzugefügt</translation>
     </message>
@@ -208,6 +232,10 @@
         <translation>%1% voll</translation>
     </message>
     <message>
+        <source>%1, plus %2</source>
+        <translation>%1, plus %2</translation>
+    </message>
+    <message>
         <source>%1, so this list may be incomplete.</source>
         <translation>%1, daher ist diese Liste möglicherweise unvollständig.</translation>
     </message>
@@ -222,6 +250,10 @@
     <message>
         <source>%1: it doesn't support this Jellyfin version</source>
         <translation>%1: unterstützt diese Jellyfin-Version nicht</translation>
+    </message>
+    <message>
+        <source>%1h</source>
+        <translation>%1 Std.</translation>
     </message>
     <message>
         <source>%1h %2m</source>
@@ -272,8 +304,20 @@
         <translation>* entfernen</translation>
     </message>
     <message>
+        <source>+ Add</source>
+        <translation>+ Hinzufügen</translation>
+    </message>
+    <message>
         <source>+ Add Server</source>
         <translation>+ Server hinzufügen</translation>
+    </message>
+    <message>
+        <source>+ New List</source>
+        <translation>+ Neue Liste</translation>
+    </message>
+    <message>
+        <source>+ New List…</source>
+        <translation>+ Neue Liste…</translation>
     </message>
     <message>
         <source>+%1 more</source>
@@ -284,6 +328,10 @@
         <translation>1 Staffel</translation>
     </message>
     <message>
+        <source>1 day</source>
+        <translation>1 Tag</translation>
+    </message>
+    <message>
         <source>1 daypart</source>
         <translation>1 Tageszeit</translation>
     </message>
@@ -292,8 +340,16 @@
         <translation>1 Folge</translation>
     </message>
     <message>
+        <source>1 hour</source>
+        <translation>1 Stunde</translation>
+    </message>
+    <message>
         <source>1 minute</source>
         <translation>1 Minute</translation>
+    </message>
+    <message>
+        <source>1 movie</source>
+        <translation>1 Film</translation>
     </message>
     <message>
         <source>1 needs attention</source>
@@ -314,6 +370,10 @@
     <message>
         <source>1 stream</source>
         <translation>1 Stream</translation>
+    </message>
+    <message>
+        <source>1 title</source>
+        <translation>1 Titel</translation>
     </message>
     <message>
         <source>1 title added</source>
@@ -388,6 +448,26 @@
         <translation>Zur Liste hinzufügen</translation>
     </message>
     <message>
+        <source>Add to Watchlist</source>
+        <translation>Zur Merkliste hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add “%1” to…</source>
+        <translation>„%1“ hinzufügen zu…</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Added to %1</source>
+        <translation>Zu %1 hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Added to your Watchlist</source>
+        <translation>Zu deiner Merkliste hinzugefügt</translation>
+    </message>
+    <message>
         <source>Adding…</source>
         <translation>Wird hinzugefügt…</translation>
     </message>
@@ -414,6 +494,18 @@
     <message>
         <source>All day</source>
         <translation>Ganztägig</translation>
+    </message>
+    <message>
+        <source>Already on %1</source>
+        <translation>Bereits auf %1</translation>
+    </message>
+    <message>
+        <source>Already on this list</source>
+        <translation>Bereits in dieser Liste</translation>
+    </message>
+    <message>
+        <source>Already on your Watchlist</source>
+        <translation>Bereits in deiner Merkliste</translation>
     </message>
     <message>
         <source>Also airs: %1 — edit rules in the Jellyfin dashboard.</source>
@@ -580,12 +672,20 @@
         <translation>Zurück fertig</translation>
     </message>
     <message>
+        <source>Back when done</source>
+        <translation>Zurück, wenn fertig</translation>
+    </message>
+    <message>
         <source>Banner</source>
         <translation>Banner</translation>
     </message>
     <message>
         <source>Big List</source>
         <translation>Große Liste</translation>
+    </message>
+    <message>
+        <source>Biggest day</source>
+        <translation>Stärkster Tag</translation>
     </message>
     <message>
         <source>Bit depth not supported</source>
@@ -606,6 +706,10 @@
     <message>
         <source>Buffering...</source>
         <translation>Puffern...</translation>
+    </message>
+    <message>
+        <source>By %1</source>
+        <translation>Von %1</translation>
     </message>
     <message>
         <source>Can't play this item</source>
@@ -680,6 +784,14 @@
         <translation>Server auswählen</translation>
     </message>
     <message>
+        <source>Choose a title to move</source>
+        <translation>Wähle einen Titel zum Verschieben</translation>
+    </message>
+    <message>
+        <source>Choose a title to remove</source>
+        <translation>Wähle einen Titel zum Entfernen</translation>
+    </message>
+    <message>
         <source>Choose the kind of server you watch from.</source>
         <translation>Wähle die Art von Server, von dem du schaust.</translation>
     </message>
@@ -724,8 +836,16 @@
         <translation>Verbinden</translation>
     </message>
     <message>
+        <source>Connect Plex</source>
+        <translation>Plex verbinden</translation>
+    </message>
+    <message>
         <source>Connect a Seerr account in Settings &gt; Requests. Press OK to set it up.</source>
         <translation>Verbinde ein Seerr-Konto unter Einstellungen &gt; Anfragen. Drücke OK zum Einrichten.</translation>
+    </message>
+    <message>
+        <source>Connect it and your Plex watchlist and this one stay the same.</source>
+        <translation>Wenn du es verbindest, bleiben deine Plex-Merkliste und diese hier identisch.</translation>
     </message>
     <message>
         <source>Connect to your Jellyfin server</source>
@@ -734,6 +854,14 @@
     <message>
         <source>Connect your Seerr account to request movies and shows that aren't on the server.</source>
         <translation>Verbinde dein Seerr-Konto, um Filme und Serien anzufragen, die nicht auf dem Server sind.</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>Connected as %1</source>
+        <translation>Angemeldet als %1</translation>
     </message>
     <message>
         <source>Connecting to %1…</source>
@@ -804,12 +932,28 @@
         <translation>Hinzufügen nicht möglich. Prüfe deine Verbindung.</translation>
     </message>
     <message>
+        <source>Couldn't change it. Try again.</source>
+        <translation>Änderung nicht möglich. Versuche es erneut.</translation>
+    </message>
+    <message>
         <source>Couldn't check %1</source>
         <translation>%1 konnte nicht geprüft werden</translation>
     </message>
     <message>
+        <source>Couldn't connect Plex. Check your connection.</source>
+        <translation>Plex konnte nicht verbunden werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
         <source>Couldn't create the list. Check your connection.</source>
         <translation>Liste konnte nicht erstellt werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't delete the list. Check your connection.</source>
+        <translation>Liste konnte nicht gelöscht werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't load lists. Check your connection.</source>
+        <translation>Listen konnten nicht geladen werden. Prüfe deine Verbindung.</translation>
     </message>
     <message>
         <source>Couldn't load the episodes. Go back and try again.</source>
@@ -818,6 +962,10 @@
     <message>
         <source>Couldn't load the guide. Press OK to try again.</source>
         <translation>Programm konnte nicht geladen werden. Drücke OK für einen neuen Versuch.</translation>
+    </message>
+    <message>
+        <source>Couldn't load the list. Check your connection.</source>
+        <translation>Liste konnte nicht geladen werden. Prüfe deine Verbindung.</translation>
     </message>
     <message>
         <source>Couldn't load the seasons. Go back and try again.</source>
@@ -840,8 +988,16 @@
         <translation>Diese Person konnte nicht geladen werden.</translation>
     </message>
     <message>
+        <source>Couldn't load this show. Check your connection.</source>
+        <translation>Diese Serie konnte nicht geladen werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
         <source>Couldn't load this title.</source>
         <translation>Dieser Titel konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>Couldn't load your Watchlist. Check your connection.</source>
+        <translation>Deine Merkliste konnte nicht geladen werden. Prüfe deine Verbindung.</translation>
     </message>
     <message>
         <source>Couldn't load your lists. Check your connection.</source>
@@ -858,6 +1014,10 @@
     <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
         <translation>%1 nicht erreichbar. Prüfe, ob es eingeschaltet ist, und versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>Couldn't reach Plex. Try again.</source>
+        <translation>Plex nicht erreichbar. Versuche es erneut.</translation>
     </message>
     <message>
         <source>Couldn't reach plex.tv. Still trying...</source>
@@ -884,8 +1044,16 @@
         <translation>Entfernen nicht möglich. Prüfe deine Verbindung.</translation>
     </message>
     <message>
+        <source>Couldn't save that. Check your connection.</source>
+        <translation>Speichern nicht möglich. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
         <source>Couldn't search right now. Check your connection and try again.</source>
         <translation>Suche gerade nicht möglich. Prüfe deine Verbindung und versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>Couldn't search. Check your connection.</source>
+        <translation>Suche nicht möglich. Prüfe deine Verbindung.</translation>
     </message>
     <message>
         <source>Couldn't send the message.</source>
@@ -952,6 +1120,10 @@
         <translation>Tageszeiten, Staffeln und Genre-Regeln kannst du später im Jellyfin-Dashboard hinzufügen.</translation>
     </message>
     <message>
+        <source>Daytime viewer</source>
+        <translation>Tagseher</translation>
+    </message>
+    <message>
         <source>Dec</source>
         <translation>Dez.</translation>
     </message>
@@ -992,12 +1164,20 @@
         <translation>Sender löschen</translation>
     </message>
     <message>
+        <source>Delete List</source>
+        <translation>Liste löschen</translation>
+    </message>
+    <message>
         <source>Delete Request</source>
         <translation>Anfrage löschen</translation>
     </message>
     <message>
         <source>Delete this item?</source>
         <translation>Diesen Eintrag löschen?</translation>
+    </message>
+    <message>
+        <source>Delete “%1”?</source>
+        <translation>„%1“ löschen?</translation>
     </message>
     <message>
         <source>Deleted</source>
@@ -1010,6 +1190,14 @@
     <message>
         <source>Details</source>
         <translation>Details</translation>
+    </message>
+    <message>
+        <source>Details aren't available.</source>
+        <translation>Details sind nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Details from %1</source>
+        <translation>Details von %1</translation>
     </message>
     <message>
         <source>Detected</source>
@@ -1040,6 +1228,10 @@
         <translation>Trennen</translation>
     </message>
     <message>
+        <source>Disconnect Plex</source>
+        <translation>Plex trennen</translation>
+    </message>
+    <message>
         <source>Disconnect Plex?</source>
         <translation>Plex trennen?</translation>
     </message>
@@ -1062,6 +1254,14 @@
     <message>
         <source>EPISODE COMPLETE</source>
         <translation>FOLGE BEENDET</translation>
+    </message>
+    <message>
+        <source>Early bird</source>
+        <translation>Frühaufsteher</translation>
+    </message>
+    <message>
+        <source>Edit List</source>
+        <translation>Liste bearbeiten</translation>
     </message>
     <message>
         <source>Editor</source>
@@ -1098,6 +1298,10 @@
     <message>
         <source>Everyone</source>
         <translation>Alle</translation>
+    </message>
+    <message>
+        <source>Everyone subscribed to it loses it too. The titles stay in your library.</source>
+        <translation>Alle, die sie abonniert haben, verlieren sie ebenfalls. Die Titel bleiben in deiner Mediathek.</translation>
     </message>
     <message>
         <source>External</source>
@@ -1168,6 +1372,10 @@
         <translation>Filtern...</translation>
     </message>
     <message>
+        <source>Find a movie or show, on your server or not.</source>
+        <translation>Finde einen Film oder eine Serie, ob auf deinem Server oder nicht.</translation>
+    </message>
+    <message>
         <source>Finishes at %1</source>
         <translation>Endet um %1</translation>
     </message>
@@ -1194,6 +1402,14 @@
     <message>
         <source>Friday</source>
         <translation>Freitag</translation>
+    </message>
+    <message>
+        <source>From %1: %2</source>
+        <translation>Von %1: %2</translation>
+    </message>
+    <message>
+        <source>From others</source>
+        <translation>Von anderen</translation>
     </message>
     <message>
         <source>Full Overview</source>
@@ -1264,6 +1480,10 @@
         <translation>Ausgeblendet: Das Dashboard hat sonst keinen anderen Zugang</translation>
     </message>
     <message>
+        <source>Hide Wrapped</source>
+        <translation>Wrapped ausblenden</translation>
+    </message>
+    <message>
         <source>Hindi</source>
         <translation>Hindi</translation>
     </message>
@@ -1298,6 +1518,22 @@
     <message>
         <source>Interlaced video</source>
         <translation>Zeilensprung-Video</translation>
+    </message>
+    <message>
+        <source>It syncs with %1 now.</source>
+        <translation>Es wird jetzt mit %1 synchronisiert.</translation>
+    </message>
+    <message>
+        <source>It syncs with another Plex account now.</source>
+        <translation>Es wird jetzt mit einem anderen Plex-Konto synchronisiert.</translation>
+    </message>
+    <message>
+        <source>It's private now</source>
+        <translation>Sie ist jetzt privat</translation>
+    </message>
+    <message>
+        <source>It's public now</source>
+        <translation>Sie ist jetzt öffentlich</translation>
     </message>
     <message>
         <source>It's your only server, so you'll be signed out.</source>
@@ -1346,6 +1582,10 @@
     <message>
         <source>Keep Request</source>
         <translation>Anfrage behalten</translation>
+    </message>
+    <message>
+        <source>Keeps your Watchlist in sync with your Plex watchlist.</source>
+        <translation>Hält deine Merkliste mit deiner Plex-Merkliste synchron.</translation>
     </message>
     <message>
         <source>Korean</source>
@@ -1408,12 +1648,24 @@
         <translation>Logo</translation>
     </message>
     <message>
+        <source>Longest streak</source>
+        <translation>Längste Serie</translation>
+    </message>
+    <message>
         <source>Lowering quality for your connection...</source>
         <translation>Qualität wird für deine Verbindung verringert...</translation>
     </message>
     <message>
         <source>Lyricist</source>
         <translation>Liedtext</translation>
+    </message>
+    <message>
+        <source>Make Private</source>
+        <translation>Privat machen</translation>
+    </message>
+    <message>
+        <source>Make Public</source>
+        <translation>Öffentlich machen</translation>
     </message>
     <message>
         <source>Malay</source>
@@ -1512,8 +1764,36 @@
         <translation>Weitere Plex-Server</translation>
     </message>
     <message>
+        <source>Most of it around %1</source>
+        <translation>Meistens gegen %1</translation>
+    </message>
+    <message>
+        <source>Move Earlier</source>
+        <translation>Früher verschieben</translation>
+    </message>
+    <message>
+        <source>Move Later</source>
+        <translation>Später verschieben</translation>
+    </message>
+    <message>
+        <source>Move to End</source>
+        <translation>Ans Ende verschieben</translation>
+    </message>
+    <message>
+        <source>Move to Start</source>
+        <translation>An den Anfang verschieben</translation>
+    </message>
+    <message>
         <source>Movie</source>
         <translation>Film</translation>
+    </message>
+    <message>
+        <source>Movie of the year</source>
+        <translation>Film des Jahres</translation>
+    </message>
+    <message>
+        <source>Movies</source>
+        <translation>Filme</translation>
     </message>
     <message>
         <source>Movies &amp; Shows</source>
@@ -1562,6 +1842,10 @@
     <message>
         <source>Next episode unavailable. Try again later, or replay.</source>
         <translation>Nächste Folge nicht verfügbar. Versuche es später erneut oder spiele erneut ab.</translation>
+    </message>
+    <message>
+        <source>Night owl</source>
+        <translation>Nachteule</translation>
     </message>
     <message>
         <source>No Plex servers on this account.</source>
@@ -1616,12 +1900,20 @@
         <translation>Hier gibt es keine Anfragen.</translation>
     </message>
     <message>
+        <source>No results</source>
+        <translation>Keine Ergebnisse</translation>
+    </message>
+    <message>
         <source>No results found for "%1"</source>
         <translation>Keine Ergebnisse für „%1“</translation>
     </message>
     <message>
         <source>No servers found. Enter your server address manually.</source>
         <translation>Keine Server gefunden. Gib deine Serveradresse manuell ein.</translation>
+    </message>
+    <message>
+        <source>Nobody else has shared a list yet.</source>
+        <translation>Bisher hat niemand sonst eine Liste geteilt.</translation>
     </message>
     <message>
         <source>Nobody's watching right now.</source>
@@ -1640,12 +1932,28 @@
         <translation>Noch nicht ausgestrahlt</translation>
     </message>
     <message>
+        <source>Not connected</source>
+        <translation>Nicht verbunden</translation>
+    </message>
+    <message>
         <source>Not detected</source>
         <translation>Nicht erkannt</translation>
     </message>
     <message>
         <source>Not installed</source>
         <translation>Nicht installiert</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Jetzt nicht</translation>
+    </message>
+    <message>
+        <source>Not on server</source>
+        <translation>Nicht auf dem Server</translation>
+    </message>
+    <message>
+        <source>Not on your server</source>
+        <translation>Nicht auf deinem Server</translation>
     </message>
     <message>
         <source>Not set</source>
@@ -1674,6 +1982,22 @@
     <message>
         <source>Nothing found for "%1"</source>
         <translation>Nichts gefunden für „%1“</translation>
+    </message>
+    <message>
+        <source>Nothing on this list yet.</source>
+        <translation>Noch nichts in dieser Liste.</translation>
+    </message>
+    <message>
+        <source>Nothing on this list yet. Add titles with Add to List on any movie or show.</source>
+        <translation>Noch nichts in dieser Liste. Füge Titel mit „Zur Liste hinzufügen“ bei einem Film oder einer Serie hinzu.</translation>
+    </message>
+    <message>
+        <source>Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.</source>
+        <translation>Noch nichts in deiner Merkliste. Füge Titel mit „Zur Liste hinzufügen“ bei einem Film oder einer Serie hinzu.</translation>
+    </message>
+    <message>
+        <source>Nothing on your Watchlist yet. Choose + Add to find something.</source>
+        <translation>Noch nichts in deiner Merkliste. Wähle „+ Hinzufügen“, um etwas zu finden.</translation>
     </message>
     <message>
         <source>Nothing to shuffle in this library</source>
@@ -1738,6 +2062,10 @@
     <message>
         <source>On</source>
         <translation>An</translation>
+    </message>
+    <message>
+        <source>On Watchlist</source>
+        <translation>In der Merkliste</translation>
     </message>
     <message>
         <source>On now on %1</source>
@@ -1836,6 +2164,10 @@
         <translation>Pause</translation>
     </message>
     <message>
+        <source>Paused</source>
+        <translation>Pausiert</translation>
+    </message>
+    <message>
         <source>Pending</source>
         <translation>Ausstehend</translation>
     </message>
@@ -1900,12 +2232,20 @@
         <translation>Plex-Konto</translation>
     </message>
     <message>
+        <source>Plex didn't accept that sign-in. Try again.</source>
+        <translation>Plex hat diese Anmeldung nicht akzeptiert. Versuche es erneut.</translation>
+    </message>
+    <message>
         <source>Plex servers on this Roku</source>
         <translation>Plex-Server auf diesem Roku</translation>
     </message>
     <message>
         <source>Plex sign-in is taking a while. Still trying...</source>
         <translation>Die Plex-Anmeldung dauert etwas. Versuche es weiter...</translation>
+    </message>
+    <message>
+        <source>Plex sync is paused. Press * to reconnect.</source>
+        <translation>Plex-Synchronisierung pausiert. Drücke *, um die Verbindung wiederherzustellen.</translation>
     </message>
     <message>
         <source>Plugin status is unknown until it answers. Select to try again.</source>
@@ -1952,6 +2292,10 @@
         <translation>OK zum Ändern drücken</translation>
     </message>
     <message>
+        <source>Press OK to close</source>
+        <translation>OK zum Schließen drücken</translation>
+    </message>
+    <message>
         <source>Press OK to rename</source>
         <translation>OK zum Umbenennen drücken</translation>
     </message>
@@ -1972,12 +2316,40 @@
         <translation>Drücke „Auswählen“, um es erneut zu versuchen, oder „Zurück“, um zu verlassen.</translation>
     </message>
     <message>
+        <source>Prime-time viewer</source>
+        <translation>Primetime-Seher</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Privat</translation>
+    </message>
+    <message>
+        <source>Private: only you can see it</source>
+        <translation>Privat: Nur du kannst sie sehen</translation>
+    </message>
+    <message>
         <source>Processing</source>
         <translation>Wird verarbeitet</translation>
     </message>
     <message>
         <source>Producer</source>
         <translation>Produzent</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Öffentlich</translation>
+    </message>
+    <message>
+        <source>Public: Off</source>
+        <translation>Öffentlich: Aus</translation>
+    </message>
+    <message>
+        <source>Public: On</source>
+        <translation>Öffentlich: An</translation>
+    </message>
+    <message>
+        <source>Public: everyone on the server can see and subscribe</source>
+        <translation>Öffentlich: Alle auf dem Server können sie sehen und abonnieren</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2044,6 +2416,10 @@
         <translation>Zuletzt hinzugefügt: %1</translation>
     </message>
     <message>
+        <source>Reconnect Plex</source>
+        <translation>Plex erneut verbinden</translation>
+    </message>
+    <message>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
     </message>
@@ -2072,12 +2448,24 @@
         <translation>%1 entfernen?</translation>
     </message>
     <message>
+        <source>Remove a Title</source>
+        <translation>Titel entfernen</translation>
+    </message>
+    <message>
         <source>Remove from Continue Watching</source>
         <translation>Aus „Weiterschauen“ entfernen</translation>
     </message>
     <message>
         <source>Remove from Favorites</source>
         <translation>Aus Favoriten entfernen</translation>
+    </message>
+    <message>
+        <source>Remove from Watchlist</source>
+        <translation>Aus Merkliste entfernen</translation>
+    </message>
+    <message>
+        <source>Remove from Watchlist?</source>
+        <translation>Aus Merkliste entfernen?</translation>
     </message>
     <message>
         <source>Remove it from this Roku, or press Back to keep it.</source>
@@ -2088,8 +2476,16 @@
         <translation>Diesen Server entfernen?</translation>
     </message>
     <message>
+        <source>Remove “%1”?</source>
+        <translation>„%1“ entfernen?</translation>
+    </message>
+    <message>
         <source>Removed from Continue Watching</source>
         <translation>Aus „Weiterschauen“ entfernt</translation>
+    </message>
+    <message>
+        <source>Removed from your Watchlist</source>
+        <translation>Aus deiner Merkliste entfernt</translation>
     </message>
     <message>
         <source>Removed on restart</source>
@@ -2098,6 +2494,18 @@
     <message>
         <source>Remux</source>
         <translation>Remux</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <source>Rename List</source>
+        <translation>Liste umbenennen</translation>
+    </message>
+    <message>
+        <source>Reorder Titles</source>
+        <translation>Titel neu anordnen</translation>
     </message>
     <message>
         <source>Replay</source>
@@ -2252,6 +2660,10 @@
         <translation>Samstag</translation>
     </message>
     <message>
+        <source>Save</source>
+        <translation>Sichern</translation>
+    </message>
+    <message>
         <source>Saved</source>
         <translation>Gespeichert</translation>
     </message>
@@ -2278,6 +2690,10 @@
     <message>
         <source>Search %1</source>
         <translation>%1 durchsuchen</translation>
+    </message>
+    <message>
+        <source>Search movies and shows</source>
+        <translation>Filme und Serien suchen</translation>
     </message>
     <message>
         <source>Search movies, shows...</source>
@@ -2322,6 +2738,10 @@
     <message>
         <source>Seasons %1–%2</source>
         <translation>Staffeln %1–%2</translation>
+    </message>
+    <message>
+        <source>See your year on Sashimi</source>
+        <translation>Dein Jahr auf Sashimi ansehen</translation>
     </message>
     <message>
         <source>Seerr Email or Username</source>
@@ -2424,6 +2844,10 @@
         <translation>Geteilt von %1</translation>
     </message>
     <message>
+        <source>Shared list</source>
+        <translation>Geteilte Liste</translation>
+    </message>
+    <message>
         <source>Shared lists won't show who owns them, and there's no Watchlist or Wrapped</source>
         <translation>Geteilte Listen zeigen nicht, wem sie gehören, und es gibt keine Merkliste oder Wrapped</translation>
     </message>
@@ -2446,6 +2870,10 @@
     <message>
         <source>Show and movie pages stay silent</source>
         <translation>Serien- und Filmseiten bleiben stumm</translation>
+    </message>
+    <message>
+        <source>Show of the year</source>
+        <translation>Serie des Jahres</translation>
     </message>
     <message>
         <source>Shown on their screen for 10 seconds</source>
@@ -2496,6 +2924,10 @@
         <translation>Melde dich zuerst bei Plex an.</translation>
     </message>
     <message>
+        <source>Sign in to Requests</source>
+        <translation>Bei Anfragen anmelden</translation>
+    </message>
+    <message>
         <source>Sign in with Plex</source>
         <translation>Mit Plex anmelden</translation>
     </message>
@@ -2522,6 +2954,10 @@
     <message>
         <source>Signing in...</source>
         <translation>Anmeldung läuft...</translation>
+    </message>
+    <message>
+        <source>Since %1</source>
+        <translation>Seit %1</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2632,6 +3068,18 @@
         <translation>Strecken</translation>
     </message>
     <message>
+        <source>Subscribe</source>
+        <translation>Abonnieren</translation>
+    </message>
+    <message>
+        <source>Subscribed</source>
+        <translation>Abonniert</translation>
+    </message>
+    <message>
+        <source>Subscribed. It's on your Home screen now.</source>
+        <translation>Abonniert. Sie ist jetzt auf deinem Home-Bildschirm.</translation>
+    </message>
+    <message>
         <source>Subtitle %1</source>
         <translation>Untertitel %1</translation>
     </message>
@@ -2680,6 +3128,10 @@
         <translation>Wechseln</translation>
     </message>
     <message>
+        <source>Switch Account</source>
+        <translation>Konto wechseln</translation>
+    </message>
+    <message>
         <source>Switch Server</source>
         <translation>Server wechseln</translation>
     </message>
@@ -2706,6 +3158,18 @@
     <message>
         <source>Sync Settings Across Devices</source>
         <translation>Einstellungen geräteübergreifend synchronisieren</translation>
+    </message>
+    <message>
+        <source>Sync your Watchlist with Plex account %1 instead?</source>
+        <translation>Merkliste stattdessen mit dem Plex-Konto %1 synchronisieren?</translation>
+    </message>
+    <message>
+        <source>Sync your Watchlist with this Plex account instead?</source>
+        <translation>Merkliste stattdessen mit diesem Plex-Konto synchronisieren?</translation>
+    </message>
+    <message>
+        <source>Synced with Plex</source>
+        <translation>Mit Plex synchronisiert</translation>
     </message>
     <message>
         <source>TC</source>
@@ -2760,12 +3224,24 @@
         <translation>Diese E-Mail-Adresse und das Passwort haben nicht funktioniert.</translation>
     </message>
     <message>
+        <source>That list is no longer shared.</source>
+        <translation>Diese Liste wird nicht mehr geteilt.</translation>
+    </message>
+    <message>
         <source>That server is no longer saved.</source>
         <translation>Dieser Server ist nicht mehr gespeichert.</translation>
     </message>
     <message>
         <source>That server would not accept the connection. Check the address.</source>
         <translation>Dieser Server hat die Verbindung nicht angenommen. Überprüfe die Adresse.</translation>
+    </message>
+    <message>
+        <source>That's %1 days of watching</source>
+        <translation>Das sind %1 Tage Sehzeit</translation>
+    </message>
+    <message>
+        <source>That's 1 day of watching</source>
+        <translation>Das ist 1 Tag Sehzeit</translation>
     </message>
     <message>
         <source>The Channels plugin isn't running on the server.</source>
@@ -2876,8 +3352,16 @@
         <translation>Dadurch wird entfernt:</translation>
     </message>
     <message>
+        <source>This server can't search for new titles yet.</source>
+        <translation>Dieser Server kann noch nicht nach neuen Titeln suchen.</translation>
+    </message>
+    <message>
         <source>This server doesn't allow you to delete this.</source>
         <translation>Dieser Server erlaubt dir nicht, das zu löschen.</translation>
+    </message>
+    <message>
+        <source>This server doesn't have the Watchlist.</source>
+        <translation>Dieser Server hat keine Merkliste.</translation>
     </message>
     <message>
         <source>This server's Channels plugin can't manage channels yet. Update the plugin and try again.</source>
@@ -2886,6 +3370,10 @@
     <message>
         <source>This show has no episodes to add yet.</source>
         <translation>Diese Serie hat noch keine Folgen zum Hinzufügen.</translation>
+    </message>
+    <message>
+        <source>This show has no episodes to play yet.</source>
+        <translation>Diese Serie hat noch keine abspielbaren Folgen.</translation>
     </message>
     <message>
         <source>This title is on %1. Opening it makes %1 your active server, and Sashimi reloads there.</source>
@@ -2926,6 +3414,10 @@
     <message>
         <source>Too many streams</source>
         <translation>Zu viele Streams</translation>
+    </message>
+    <message>
+        <source>Top genre</source>
+        <translation>Top-Genre</translation>
     </message>
     <message>
         <source>Trailer</source>
@@ -3004,6 +3496,10 @@
         <translation>Unbekannter Videostream</translation>
     </message>
     <message>
+        <source>Unsubscribed</source>
+        <translation>Abo beendet</translation>
+    </message>
+    <message>
         <source>Unwatched</source>
         <translation>Ungesehen</translation>
     </message>
@@ -3034,6 +3530,10 @@
     <message>
         <source>Use Episode Ratings</source>
         <translation>Folgenbewertungen verwenden</translation>
+    </message>
+    <message>
+        <source>Use Plex too?</source>
+        <translation>Auch Plex verwenden?</translation>
     </message>
     <message>
         <source>Use a Seerr username instead</source>
@@ -3144,6 +3644,14 @@
         <translation>Gesehen</translation>
     </message>
     <message>
+        <source>Watched %1 times</source>
+        <translation>%1-mal gesehen</translation>
+    </message>
+    <message>
+        <source>Watched once</source>
+        <translation>Einmal gesehen</translation>
+    </message>
+    <message>
         <source>Watchlist</source>
         <translation>Merkliste</translation>
     </message>
@@ -3188,12 +3696,32 @@
         <translation>Das ist bei dieser Anfrage nicht möglich.</translation>
     </message>
     <message>
+        <source>You watched</source>
+        <translation>Du hast gesehen</translation>
+    </message>
+    <message>
+        <source>You watched for</source>
+        <translation>Deine Sehzeit</translation>
+    </message>
+    <message>
         <source>You've used all %1 of your movie requests</source>
         <translation>Du hast alle %1 deiner Filmanfragen verbraucht</translation>
     </message>
     <message>
         <source>You've used all %1 of your season requests</source>
         <translation>Du hast alle %1 deiner Staffelanfragen verbraucht</translation>
+    </message>
+    <message>
+        <source>Your %1 Wrapped</source>
+        <translation>Dein %1 Wrapped</translation>
+    </message>
+    <message>
+        <source>Your %1 on Sashimi</source>
+        <translation>Dein %1 auf Sashimi</translation>
+    </message>
+    <message>
+        <source>Your %1, wrapped</source>
+        <translation>Dein %1, wrapped</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>
@@ -3212,8 +3740,20 @@
         <translation>Deine Merkliste</translation>
     </message>
     <message>
+        <source>Your Watchlist now syncs with Plex</source>
+        <translation>Deine Merkliste wird jetzt mit Plex synchronisiert</translation>
+    </message>
+    <message>
         <source>Your Watchlist stays as it is and stops syncing with Plex.</source>
         <translation>Deine Merkliste bleibt, wie sie ist, und wird nicht mehr mit Plex synchronisiert.</translation>
+    </message>
+    <message>
+        <source>Your list: %1</source>
+        <translation>Deine Liste: %1</translation>
+    </message>
+    <message>
+        <source>Your lists</source>
+        <translation>Deine Listen</translation>
     </message>
     <message>
         <source>Your server</source>
@@ -3234,6 +3774,14 @@
     <message>
         <source>Your sign-in to this server expired. Sign in again.</source>
         <translation>Deine Anmeldung bei diesem Server ist abgelaufen. Melde dich erneut an.</translation>
+    </message>
+    <message>
+        <source>Your top %1 shows</source>
+        <translation>Deine Top-%1-Serien</translation>
+    </message>
+    <message>
+        <source>Your viewing style</source>
+        <translation>Dein Sehstil</translation>
     </message>
     <message>
         <source>Yours</source>

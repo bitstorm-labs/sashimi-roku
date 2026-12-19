@@ -97,9 +97,9 @@ sub onApiResponse()
             m.t.onWatchlist = true
             m.t.entryId = r.entry.id
             m.global.listsVersion = m.global.listsVersion + 1
-            m.global.toastMessage = { message: "Added to your Watchlist" }
+            m.global.toastMessage = { message: tr("Added to your Watchlist") }
         else
-            m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
         end if
         draw()
     else if r.action = "lists" and r.op = "watchlistRemove"
@@ -108,9 +108,9 @@ sub onApiResponse()
             m.t.onWatchlist = false
             m.t.entryId = ""
             m.global.listsVersion = m.global.listsVersion + 1
-            m.global.toastMessage = { message: "Removed from your Watchlist" }
+            m.global.toastMessage = { message: tr("Removed from your Watchlist") }
         else
-            m.global.toastMessage = { message: "Couldn't update. Check your connection." }
+            m.global.toastMessage = { message: tr("Couldn't update. Check your connection.") }
         end if
         draw()
     end if
@@ -145,10 +145,10 @@ end sub
 sub draw()
     t = m.t
     if t = invalid then return
-    note = "Not on your server"
-    if m.requested then note = "Requested"
+    note = tr("Not on your server")
+    if m.requested then note = tr("Requested")
     overview = t.overview
-    if m.loaded and not t.found and overview = "" then overview = "Details aren't available."
+    if m.loaded and not t.found and overview = "" then overview = tr("Details aren't available.")
     d = detailsLike()
     m.titleLabel.text = textOf(t.title)
     m.metaLabel.text = Watchlist.titlePageMeta(d)

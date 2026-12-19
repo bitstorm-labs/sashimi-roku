@@ -16,6 +16,7 @@ sub init()
     end for
     m.emptyIcon = m.top.findNode("emptyIcon")
     m.newTileLabel = m.top.findNode("newTileLabel")
+    m.newTileLabel.text = tr("+ New List")
     m.focusRing = m.top.findNode("focusRing")
     m.subPill = m.top.findNode("subPill")
     m.subLabel = m.top.findNode("subLabel")
@@ -52,7 +53,7 @@ sub onContentChanged()
     subscribed = (c.doesExist("subscribed") and c.subscribed = true)
     m.subPill.visible = subscribed
     m.subLabel.visible = subscribed
-    if subscribed then m.subLabel.text = Chr(10003) + " Subscribed" else m.subLabel.text = ""
+    if subscribed then m.subLabel.text = Chr(10003) + " " + tr("Subscribed") else m.subLabel.text = ""
     onFocusChanged()
 end sub
 

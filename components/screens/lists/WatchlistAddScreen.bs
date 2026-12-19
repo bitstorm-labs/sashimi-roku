@@ -15,6 +15,9 @@ sub init()
     m.keyboard = m.top.findNode("keyboard")
     m.queryLabel = m.top.findNode("queryLabel")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.top.findNode("titleLabel").text = tr("Add to Watchlist")
+    m.queryLabel.text = tr("Search movies and shows")
+    m.statusLabel.text = tr("Find a movie or show, on your server or not.")
     m.results = m.top.findNode("results")
     m.debounce = m.top.findNode("debounce")
     m.keySink = m.top.findNode("keySink")
@@ -64,7 +67,7 @@ sub onText()
     q = m.keyboard.text
     if q = invalid then q = ""
     if q = ""
-        m.queryLabel.text = "Search movies and shows"
+        m.queryLabel.text = tr("Search movies and shows")
         m.queryLabel.color = "#666666FF"
     else
         m.queryLabel.text = q
@@ -89,7 +92,7 @@ sub search(q as string)
     m.searching = true
     m.queued = ""
     if m.last = invalid then
-        m.statusLabel.text = "Searching..."
+        m.statusLabel.text = tr("Searching...")
         m.statusLabel.visible = true
     end if
     m.searchTask.request = { action: "lists", op: "watchlistSearch", query: q }
@@ -108,8 +111,8 @@ sub onSearchResponse()
     if current = invalid then current = ""
     if r.available = true and r.query <> current.Trim() then return
     if r.available <> true
-        m.statusLabel.text = "Couldn't search. Check your connection."
-        if r.failed <> true then m.statusLabel.text = "This server can't search for new titles yet."
+        m.statusLabel.text = tr("Couldn't search. Check your connection.")
+        if r.failed <> true then m.statusLabel.text = tr("This server can't search for new titles yet.")
         m.statusLabel.visible = true
         m.rows = []
         m.hits = []
@@ -260,7 +263,7 @@ sub activate()
     if row = invalid then return
     if m.col = 1
         if row.added
-            m.global.toastMessage = { message: "Already on your Watchlist" }
+            m.global.toastMessage = { message: tr("Already on your Watchlist") }
             return
         end if
         if m.adding then return
@@ -285,11 +288,11 @@ sub onApiResponse()
         m.added[m.pendingKey] = true
         m.global.listsVersion = m.global.listsVersion + 1
         m.loadedVersion = m.global.listsVersion
-        m.global.toastMessage = { message: "Added to your Watchlist" }
+        m.global.toastMessage = { message: tr("Added to your Watchlist") }
         rebuild()
         drawRows()
     else
-        m.global.toastMessage = { message: "Couldn't add it. Check your connection." }
+        m.global.toastMessage = { message: tr("Couldn't add it. Check your connection.") }
     end if
 end sub
 

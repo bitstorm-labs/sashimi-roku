@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' How lists look (owner, 2026-11-10): the Lists page's "Poster stack" cover
 ' and the "Spotlight" list page, shared by every list and the Watchlist. Pure
 ' functions only, so tests/ListLayoutTests.brs runs them off-device; the
@@ -63,9 +65,9 @@ namespace ListLayout
         if mins <= 0 then return ""
         h = Int(mins / 60)
         rest = mins - h * 60
-        if h = 0 then return rest.ToStr() + "m"
-        if rest = 0 then return h.ToStr() + "h"
-        return h.ToStr() + "h " + rest.ToStr() + "m"
+        if h = 0 then return tr("%1m").Replace("%1", rest.ToStr())
+        if rest = 0 then return tr("%1h").Replace("%1", h.ToStr())
+        return I18n.fmt(tr("%1h %2m"), [h, rest])
     end function
 
     ' The focused title's line under its name: year, runtime (a show's
@@ -76,7 +78,7 @@ namespace ListLayout
         parts = []
         kind = textOf(item.Type)
         if kind = "Episode"
-            if isNum(item.ParentIndexNumber) and isNum(item.IndexNumber) then parts.push("S" + Int(item.ParentIndexNumber).ToStr() + ":E" + Int(item.IndexNumber).ToStr())
+            if isNum(item.ParentIndexNumber) and isNum(item.IndexNumber) then parts.push(I18n.fmt(tr("S%1:E%2"), [Int(item.ParentIndexNumber), Int(item.IndexNumber)]))
             if textOf(item.Name) <> "" then parts.push(item.Name)
         else if isNum(item.ProductionYear) and item.ProductionYear > 0
             parts.push(Int(item.ProductionYear).ToStr())
@@ -84,7 +86,7 @@ namespace ListLayout
         if kind = "Series"
             if isNum(item.ChildCount) and item.ChildCount > 0
                 n = Int(item.ChildCount)
-                if n = 1 then parts.push("1 Season") else parts.push(n.ToStr() + " Seasons")
+                if n = 1 then parts.push(tr("1 Season")) else parts.push(tr("%1 Seasons").Replace("%1", n.ToStr()))
             end if
         else
             rt = runtime(item.RunTimeTicks)
@@ -106,7 +108,7 @@ namespace ListLayout
     function missingMeta(entry as object) as string
         parts = []
         if isNum(entry.year) and entry.year > 0 then parts.push(Int(entry.year).ToStr())
-        if entry.type = "Series" then parts.push("Show") else parts.push("Movie")
+        if entry.type = "Series" then parts.push(tr("Show")) else parts.push(tr("Movie"))
         return parts.Join(" " + Chr(183) + " ")
     end function
 
@@ -132,7 +134,7 @@ namespace ListLayout
     ' A list's line in the headline: whose it is when it isn't yours.
     function listLine(isMine as boolean, ownerName as string, line as string) as string
         if isMine or ownerName = "" then return line
-        return "By " + ownerName + " " + Chr(183) + " " + line
+        return tr("By %1").Replace("%1", ownerName) + " " + Chr(183) + " " + line
     end function
 
     ' The focused title's own button. f: { item } for a library title, or
@@ -141,17 +143,17 @@ namespace ListLayout
     function titleAction(f as object) as object
         item = f.item
         if type(item) = "roAssociativeArray"
-            if textOf(item.Type) = "Series" then return { kind: "playSeries", label: "Play" }
+            if textOf(item.Type) = "Series" then return { kind: "playSeries", label: tr("Play") }
             played = 0
             if type(item.UserData) = "roAssociativeArray" and isNum(item.UserData.PlaybackPositionTicks) then played = item.UserData.PlaybackPositionTicks
-            if played > 0 then return { kind: "resume", label: "Resume" }
-            return { kind: "play", label: "Play" }
+            if played > 0 then return { kind: "resume", label: tr("Resume") }
+            return { kind: "play", label: tr("Play") }
         end if
         e = f.entry
         if type(e) <> "roAssociativeArray" or textOf(e.tmdbId) = "" then return { kind: "none", label: "" }
-        if f.seerrActive <> true then return { kind: "signin", label: "Sign in to Requests" }
-        if f.requested = true then return { kind: "requested", label: "Requested" }
-        return { kind: "request", label: "Request" }
+        if f.seerrActive <> true then return { kind: "signin", label: tr("Sign in to Requests") }
+        if f.requested = true then return { kind: "requested", label: tr("Requested") }
+        return { kind: "request", label: tr("Request") }
     end function
 
     ' A list's buttons: the focused title's, then Shuffle, Subscribe and the
@@ -159,13 +161,13 @@ namespace ListLayout
     function listButtons(action as object, isMine as boolean, subscribed as boolean, hasItems as boolean) as object
         defs = []
         if action.kind <> "none" then defs.push({ kind: action.kind, label: action.label, primary: true })
-        if hasItems then defs.push({ kind: "shuffle", label: "Shuffle", primary: false })
+        if hasItems then defs.push({ kind: "shuffle", label: tr("Shuffle"), primary: false })
         if subscribed
-            defs.push({ kind: "unsubscribe", label: Chr(10003) + " Subscribed", primary: defs.count() = 0 })
+            defs.push({ kind: "unsubscribe", label: Chr(10003) + " " + tr("Subscribed"), primary: defs.count() = 0 })
         else
-            defs.push({ kind: "subscribe", label: "Subscribe", primary: defs.count() = 0 })
+            defs.push({ kind: "subscribe", label: tr("Subscribe"), primary: defs.count() = 0 })
         end if
-        if isMine then defs.push({ kind: "edit", label: "Edit List", primary: false })
+        if isMine then defs.push({ kind: "edit", label: tr("Edit List"), primary: false })
         return defs
     end function
 
@@ -176,9 +178,9 @@ namespace ListLayout
     function watchlistButtons(action as object, anyOnServer as boolean, canAdd as boolean) as object
         defs = []
         if action.kind <> "none" then defs.push({ kind: action.kind, label: action.label, primary: action.kind <> "requested" })
-        if canAdd then defs.push({ kind: "add", label: "+ Add", primary: defs.count() = 0 })
-        if anyOnServer then defs.push({ kind: "shuffle", label: "Shuffle", primary: false })
-        defs.push({ kind: "options", label: "More", primary: false })
+        if canAdd then defs.push({ kind: "add", label: tr("+ Add"), primary: defs.count() = 0 })
+        if anyOnServer then defs.push({ kind: "shuffle", label: tr("Shuffle"), primary: false })
+        defs.push({ kind: "options", label: tr("More"), primary: false })
         return defs
     end function
 

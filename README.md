@@ -173,6 +173,8 @@ dashboard.
   *Settings → Servers*. Signed in to Plex, Switch Server also lists the
   account's other Plex servers under **More Plex servers**; picking one adds
   it and switches to it.
+- **Your language.** English, Deutsch, Español, Français and Português
+  (Brasil) follow the Roku's language setting.
 - **Deep linking** through Roku's ECP. `movie`, `episode`, `series` (resolved
   to your next unwatched episode) and similar types start playback at once.
   `season` opens its detail screen.

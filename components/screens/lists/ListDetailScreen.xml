@@ -30,7 +30,7 @@
             drawFocusFeedback="false"
             itemComponentName="GridItem"
         />
-        <Label id="statusLabel" text="Loading..." color="#888888FF" width="1680" translation="[120, 700]">
+        <Label id="statusLabel" text="" color="#888888FF" width="1680" translation="[120, 700]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
         <JellyfinApi id="apiTask" />

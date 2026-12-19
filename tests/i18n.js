@@ -11,6 +11,9 @@
 //     a %n placeholder;
 //   - a regional copy (es_MX of es_ES, fr_FR of fr_CA) differs from its
 //     language's main file;
+//   - English is set straight onto a node: an XML text/title attribute, or
+//     `.text = "..."` / `.title = "..."` / `.message = "..."` in code (a
+//     SceneGraph attribute is never translated by itself).
 // I18N_CODE_ONLY=1 runs only the code checks (while strings are being added).
 // `node tests/i18n.js --list` prints every tr() string with where it is used.
 const fs = require('fs');
@@ -32,6 +35,9 @@ const LOCALES = {
     ja_JP: 'ja_JP',
     pt_BR: 'pt_BR',
 };
+
+// Names that read the same in every language.
+const BRANDS = new Set(['Sashimi', 'YouTube', 'Plex', 'Jellyfin', 'Seerr', 'SashimiTV', 'Sashimi Wrapped']);
 
 function walk(dir, out) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -65,10 +71,21 @@ const used = new Map(); // source text -> ["file:line", ...]
 const files = ['components', 'source'].flatMap((d) => walk(path.join(root, d), []));
 const trCall = /(^|[^.\w])tr\s*\(/gi;
 const literalArg = /^\s*"((?:[^"\n]|"")*)"\s*\)/;
+const setText = /\.(text|title|message|hintText)\s*=\s*"((?:[^"]|"")*)"/gi;
 
 for (const f of files) {
     const lines = fs.readFileSync(f, 'utf8').split('\n');
-    if (f.endsWith('.xml')) continue;
+    if (f.endsWith('.xml')) {
+        lines.forEach((line, i) => {
+            for (const m of line.matchAll(/\b(text|title|hintText)\s*=\s*"([^"]*)"/g)) {
+                const v = m[2].replace(/&amp;/g, '&');
+                if (/[A-Za-z]/.test(v) && !BRANDS.has(v)) {
+                    fail(`${rel(f)}:${i + 1}: ${m[1]}="${m[2]}" is never translated; set it in code with tr()`);
+                }
+            }
+        });
+        continue;
+    }
     lines.forEach((raw, i) => {
         const line = codeOf(raw);
         const where = `${rel(f)}:${i + 1}`;
@@ -89,6 +106,12 @@ for (const f of files) {
             }
             if (!used.has(text)) used.set(text, []);
             used.get(text).push(where);
+        }
+        for (const m of line.matchAll(setText)) {
+            const v = m[2];
+            if (/[A-Za-z]{2}/.test(v) && !BRANDS.has(v)) {
+                fail(`${where}: .${m[1]} = "${v}" is never translated; use tr()`);
+            }
         }
     });
 }
