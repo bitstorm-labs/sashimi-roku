@@ -18,6 +18,7 @@ import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/DetailActions.bs"
 import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/TaskGuard.bs"
+import "pkg:/source/utils/Redact.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -292,7 +293,7 @@ function probePublicInfo(serverUrl as string) as object
 
     ' URL only in debug builds: PlaybackInfo paths carry ?UserId=
     #if DEBUG
-        print "[API] GET " + url
+        print "[API] GET " + Redact.secrets(url)
     #end if
 
     transfer = CreateObject("roUrlTransfer")

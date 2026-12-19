@@ -18,6 +18,7 @@ import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/TrackMemory.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/Redact.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -1123,7 +1124,7 @@ sub onVideoState()
         #if DEBUG
             ' Not on Plex at all: its token is the account's, not a session's.
             if not Caps.isPlex(activeServerKind())
-                print "[Player] errMsg: "; m.video.errorMsg
+                print "[Player] errMsg: "; Redact.secrets(m.video.errorMsg)
                 if ei <> invalid then print "[Player] errCode: "; ei.errorCode
             end if
         #end if

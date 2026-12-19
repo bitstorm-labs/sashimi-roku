@@ -26,6 +26,12 @@ namespace PlainHttp
         return tr("%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?").Replace("%1", serverUrl)
     end function
 
+    ' Quick Connect sends no password, but the session the approved code
+    ' grants comes back over the same unencrypted connection, so it asks too.
+    function quickConnectMessage(serverUrl as string) as string
+        return tr("%1 is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?").Replace("%1", serverUrl)
+    end function
+
     function confirmLabel() as string
         return tr("Sign In Anyway")
     end function

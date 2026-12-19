@@ -1,0 +1,47 @@
+' Debug output with the credentials taken out. Stream and image urls carry
+' the session token as a query parameter (api_key=, X-Plex-Token=), and a
+' Video node's errorMsg / errorInfo can echo such a url back; a DEBUG print
+' of one would put the token on the LAN-readable console (port 8085). Pure,
+' so tests/RedactTests.brs runs it off-device.
+namespace Redact
+
+    ' `text` with the value of every credential query parameter replaced by
+    ' "***". Parameter names match case-insensitively; anything that is not
+    ' a string comes back as "".
+    function secrets(text as dynamic) as string
+        if type(text) <> "String" and type(text) <> "roString" then return ""
+        out = text
+        for each name in ["api_key", "ApiKey", "X-Plex-Token", "X-Emby-Token", "X-MediaBrowser-Token", "access_token", "token"]
+            out = maskParam(out, name)
+        end for
+        return out
+    end function
+
+    ' Masks every "name=value" where name starts a query parameter (after
+    ' ?, &, ; or a quote / space, as in a JSON dump or a sentence).
+    function maskParam(text as string, name as string) as string
+        lower = LCase(text)
+        key = LCase(name) + "="
+        out = ""
+        cursor = 1
+        while true
+            at = Instr(cursor, lower, key)
+            if at = 0 then exit while
+            valueAt = at + Len(key)
+            if at > 1 and Instr(1, "?&;"" ", Mid(text, at - 1, 1)) = 0
+                out += Mid(text, cursor, valueAt - cursor)
+                cursor = valueAt
+                continue while
+            end if
+            valueEnd = valueAt
+            while valueEnd <= Len(text) and Instr(1, "&#;"" ", Mid(text, valueEnd, 1)) = 0
+                valueEnd += 1
+            end while
+            out += Mid(text, cursor, valueAt - cursor)
+            if valueEnd > valueAt then out += "***"
+            cursor = valueEnd
+        end while
+        return out + Mid(text, cursor)
+    end function
+
+end namespace

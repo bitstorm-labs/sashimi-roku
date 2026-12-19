@@ -190,6 +190,14 @@ metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a
 password sent over plain http to a host off the local network (the host test
 is `StreamQuality.isLocalServer`); the dialog is Cancel-first like `Confirm.bs`.
+Quick Connect asks the same before it requests a code (its own message: no
+password goes out, but the session comes back over that connection).
+`TaskGuard.holdsPassword` lets a screen clear a task's `request` field once a
+sign-in is answered, so a password doesn't stay readable there.
+`source/utils/Redact.bs` masks api_key / X-Plex-Token style parameters: wrap
+any url or player error a DEBUG print shows in `Redact.secrets(...)`.
+`ImageUrl.tmdbSized` fetches a Watchlist plugin image only over https from a
+host off the local network (`ImageUrl.isProviderImage`).
 The Requests address a Jellyfin server sets (`/SashimiLists/Config`) is
 stricter: plain http only for a literal private address or a `.local` name
 (`Seerr.plainHttpAllowed`), and before a Plex token or Seerr password goes to

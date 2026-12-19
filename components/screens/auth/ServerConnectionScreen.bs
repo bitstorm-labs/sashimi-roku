@@ -2,6 +2,7 @@ import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/PlainHttp.bs"
+import "pkg:/source/utils/TaskGuard.bs"
 
 sub init()
     m.formButtons = m.top.findNode("formButtons")
@@ -47,6 +48,8 @@ sub init()
     m.plainHttpUrl = invalid
     m.plainHttpAccepted = ""
     m.plainHttpAttempt = -1
+    ' The plain-http address a Quick Connect warning is open about.
+    m.qcWarnUrl = invalid
 
     ' Which field is being edited
     m.editingField = ""
@@ -383,6 +386,23 @@ sub onQuickConnectPressed()
         return
     end if
 
+    ' No password goes out, but the session the code grants comes back over
+    ' the same connection: plain http off the local network asks first, as
+    ' a password sign-in does (PlainHttp).
+    serverUrl = m.resolvedServerUrl
+    if PlainHttp.needsWarning(serverUrl) and m.plainHttpAccepted <> serverUrl
+        m.qcWarnUrl = serverUrl
+        dialog = CreateObject("roSGNode", "StandardMessageDialog")
+        dialog.title = PlainHttp.title()
+        dialog.message = [PlainHttp.quickConnectMessage(serverUrl)]
+        dialog.buttons = Confirm.buttons(PlainHttp.confirmLabel())
+        dialog.observeFieldScoped("buttonSelected", "onQuickConnectPlainHttpButton")
+        ' Back closes it without a button: that is a Cancel too.
+        dialog.observeFieldScoped("wasClosed", "onQuickConnectPlainHttpClosed")
+        m.top.getScene().dialog = dialog
+        return
+    end if
+
     m.qcActive = true
     m.qcSecret = ""
     m.qcCodeLabel.text = ""
@@ -398,6 +418,30 @@ sub onQuickConnectPressed()
     m.top.setFocus(true)
 
     enqueue({ action: "quickConnectInitiate", serverUrl: m.resolvedServerUrl })
+end sub
+
+sub onQuickConnectPlainHttpButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    confirmed = Confirm.isConfirmed(dialog.buttonSelected)
+    url = m.qcWarnUrl
+    m.qcWarnUrl = invalid
+    dialog.close = true
+    ' The address changed while the dialog was up: ask about the new one.
+    if url = invalid or url <> m.resolvedServerUrl then return
+    if confirmed
+        m.plainHttpAccepted = url
+        onQuickConnectPressed()
+    else
+        m.formButtons.setFocus(true)
+        showStatus(tr("Quick Connect cancelled."), false)
+    end if
+end sub
+
+sub onQuickConnectPlainHttpClosed()
+    if m.qcWarnUrl = invalid then return
+    m.qcWarnUrl = invalid
+    m.formButtons.setFocus(true)
 end sub
 
 sub onQuickConnectInitiated(response as object)
@@ -501,6 +545,11 @@ sub onApiResponse()
     m.reqBusy = false
     sent = m.inFlight
     m.inFlight = invalid
+    ' The password has done its job once its request is answered (or
+    ' dropped): not kept in the task's field or the sign-in in progress.
+    ' The form's own copy stays, so a failed sign-in can be retried.
+    if TaskGuard.holdsPassword(m.apiTask.request) then m.apiTask.request = invalid
+    if sent <> invalid and sent.attempt = m.attempt and sent.action = "authenticate" then m.pendingPassword = ""
     if response = invalid
         pumpQueue()
         return
@@ -636,6 +685,9 @@ sub completeLogin(response as object)
         response.userId,
         response.userName
     )
+    ' Signed in: nothing on this screen needs the password any more.
+    m.password = ""
+    m.pendingPassword = ""
     ' A Jellyfin sign-in: clear any Plex kind left by the previous active server.
     Registry.write("auth", "serverKind", "jellyfin")
 
@@ -676,6 +728,7 @@ end function
 ' by the attempt check in onApiResponse.
 sub abandonSignIn()
     abandonPending()
+    m.pendingPassword = ""
     showLoading(false)
     showStatus("")
     m.formButtons.setFocus(true)

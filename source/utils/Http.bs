@@ -1,3 +1,5 @@
+import "pkg:/source/utils/Redact.bs"
+
 namespace Http
 
     ' A JellyfinApi request may name its own server ({ url, token, userId }),
@@ -195,7 +197,7 @@ namespace Http
                     return { _statusCode: code }
                 else
                     #if DEBUG
-                        print "HTTP POST error: " + str(code) + " for " + url
+                        print "HTTP POST error: " + str(code) + " for " + Redact.secrets(url)
                     #end if
                     return invalid
                 end if
@@ -205,7 +207,7 @@ namespace Http
                 request.AsyncCancel()
                 if meta <> invalid then meta.statusCode = 0
                 #if DEBUG
-                    print "HTTP POST timeout for " + url
+                    print "HTTP POST timeout for " + Redact.secrets(url)
                 #end if
                 return invalid
             end if

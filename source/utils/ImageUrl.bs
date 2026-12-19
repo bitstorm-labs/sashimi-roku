@@ -1,3 +1,5 @@
+import "pkg:/source/utils/StreamQuality.bs"
+
 ' Jellyfin image URLs. Every builder takes the image's TAG (from the item's
 ' ImageTags / BackdropImageTags / Parent*ImageTag fields) and appends it as
 ' &tag=. The tag is a hash of the image file, so a replaced image (a metadata
@@ -169,13 +171,30 @@ namespace ImageUrl
     ' backdrop or a 2000x3000 poster of a few MB that a low-end Roku has to
     ' download and decode to draw a 1360-wide backdrop or a 210-wide tile.
     ' TMDB serves the same picture at its fixed sizes ("w1280" for a backdrop,
-    ' "w342" / "w500" for a poster). Any other url is returned as it is.
+    ' "w342" / "w500" for a poster). Any other provider's url is returned as
+    ' it is. These urls come from the server's Watchlist plugin, so only an
+    ' https image on the internet is fetched (isProviderImage): never plain
+    ' http, and never a host on the local network.
     function tmdbSized(url as dynamic, size as string) as string
         if url = invalid or GetInterface(url, "ifString") = invalid then return ""
+        if not isProviderImage(url) then return ""
         marker = "image.tmdb.org/t/p/original/"
         at = Instr(1, url, marker)
         if at = 0 then return url
         return Left(url, at - 1) + "image.tmdb.org/t/p/" + size + "/" + Mid(url, at + Len(marker))
+    end function
+
+    ' An absolute https url whose host is not on the local network (and
+    ' hides no user info, which could disguise the host).
+    function isProviderImage(url as string) as boolean
+        if LCase(Left(url, 8)) <> "https://" then return false
+        authority = Mid(url, 9)
+        for each sep in ["/", "?", "#"]
+            p = Instr(1, authority, sep)
+            if p > 0 then authority = Left(authority, p - 1)
+        end for
+        if authority = "" or Instr(1, authority, "@") > 0 then return false
+        return not StreamQuality.isLocalServer(url)
     end function
 
     function imageAt(serverUrl as string, itemId as string, imageType as string, maxWidth as integer, tag = "" as dynamic) as string

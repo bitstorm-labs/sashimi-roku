@@ -92,6 +92,10 @@
         <translation>%1 não está na sua rede doméstica e não usa https, então sua senha seria enviada sem criptografia. Entrar mesmo assim?</translation>
     </message>
     <message>
+        <source>%1 is not on your home network and doesn't use https, so your sign-in would travel unencrypted. Sign in anyway?</source>
+        <translation>%1 não está na sua rede doméstica e não usa https, então seu login seria enviado sem criptografia. Entrar mesmo assim?</translation>
+    </message>
+    <message>
         <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
         <translation>%1 é o último título em %2 e nada mais o alimenta, então o canal sairá do ar.</translation>
     </message>

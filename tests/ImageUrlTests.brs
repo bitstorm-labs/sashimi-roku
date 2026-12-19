@@ -120,6 +120,17 @@ sub testTmdbSized(t as object)
     eq(t, "other hosts are kept", ImageUrl_tmdbSized("https://example.test/t/p/original/abc.jpg", "w1280"), "https://example.test/t/p/original/abc.jpg")
     eq(t, "empty", ImageUrl_tmdbSized("", "w1280"), "")
     eq(t, "invalid", ImageUrl_tmdbSized(invalid, "w1280"), "")
+    ' The url comes from the server's Watchlist plugin: only an https image
+    ' on the internet is fetched, never plain http or a local-network host.
+    eq(t, "another provider over https", ImageUrl_tmdbSized("https://assets.fanart.example/p.jpg", "w342"), "https://assets.fanart.example/p.jpg")
+    eq(t, "upper-case scheme", ImageUrl_tmdbSized("HTTPS://image.tmdb.org/t/p/original/p.jpg", "w342"), "HTTPS://image.tmdb.org/t/p/w342/p.jpg")
+    eq(t, "plain http refused", ImageUrl_tmdbSized("http://image.tmdb.org/t/p/original/p.jpg", "w342"), "")
+    eq(t, "local address refused", ImageUrl_tmdbSized("https://192.168.1.1/p.jpg", "w342"), "")
+    eq(t, "local name refused", ImageUrl_tmdbSized("https://router.local/p.jpg", "w342"), "")
+    eq(t, "single-label host refused", ImageUrl_tmdbSized("https://router/p.jpg", "w342"), "")
+    eq(t, "user info hiding a local host", ImageUrl_tmdbSized("https://image.tmdb.org@10.0.0.1/t/p/original/p.jpg", "w342"), "")
+    eq(t, "other scheme refused", ImageUrl_tmdbSized("file:///tmp/p.jpg", "w342"), "")
+    eq(t, "relative refused", ImageUrl_tmdbSized("/t/p/original/p.jpg", "w342"), "")
 end sub
 
 ' Plex artwork goes through the server's photo transcoder: the image's path
