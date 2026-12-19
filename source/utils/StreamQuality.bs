@@ -152,6 +152,10 @@ namespace StreamQuality
         octets = []
         for each part in parts
             if part = "" or part.Len() > 3 then return false
+            ' "010" is 10 here but octal 8 to resolvers that read a leading
+            ' zero that way, so "010.0.0.1" could pass for the LAN while
+            ' reaching 8.0.0.1. No real address is written like that.
+            if part.Len() > 1 and Left(part, 1) = "0" then return false
             for i = 1 to part.Len()
                 c = Asc(Mid(part, i, 1))
                 if c < 48 or c > 57 then return false

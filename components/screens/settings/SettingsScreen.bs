@@ -671,13 +671,11 @@ sub onSignOutButton()
         ' goes too: left behind, Plex sign-in would skip the code and list the
         ' account's servers to whoever holds the remote. clearAllAuth takes
         ' every saved server, Plex ones included.
-        if not Caps.isPlex(m.global.serverKind)
-            m.apiTask.request = {
-                action: "logout"
-                serverUrl: m.global.serverUrl
-                token: m.global.authToken
-            }
-        end if
+        ' Every saved Jellyfin login is revoked, not just the active one:
+        ' clearAllAuth drops their tokens here, and a session nobody revokes
+        ' stays valid on its server (ServerKind.signOutSessions).
+        sessions = ServerKind.signOutSessions(Servers.getAll(), m.global.serverUrl, m.global.authToken, m.global.serverKind)
+        if sessions.count() > 0 then m.apiTask.request = { action: "logout", sessions: sessions }
         Registry.clearAllAuth()
         PlexAccount.clear()
         ' The Requests session goes too, or the next person to sign in on this

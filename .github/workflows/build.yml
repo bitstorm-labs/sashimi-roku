@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only by default; only `release` writes (it publishes the Release).
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -60,6 +64,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # The signer releases whatever this zip holds: never a DEBUG build, and
+      # never one whose manifest version differs from the tag.
+      - name: Check the manifest against the tag
+        run: node tests/manifest.js --tag "$GITHUB_REF_NAME"
 
       - name: Package
         run: npm run package

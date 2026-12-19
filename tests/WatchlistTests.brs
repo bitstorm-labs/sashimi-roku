@@ -533,6 +533,15 @@ sub testRequestsAddress(t as object)
     eq(t, "http remote refused", Watchlist_requestsAddress(200, { requestsUrl: "http://requests.example.com" }), "")
     eq(t, "http lan allowed", Watchlist_requestsAddress(200, { requestsUrl: "http://192.168.1.20:5055" }), "http://192.168.1.20:5055")
     eq(t, "http .local allowed", Watchlist_requestsAddress(200, { requestsUrl: "http://mediabox.local:5055" }), "http://mediabox.local:5055")
+    ' Plain http only for a literal private address or a .local name: other
+    ' spellings of loopback, userinfo tricks and look-alike names need https.
+    for each refused in ["http://2130706433", "http://0x7f000001", "http://user@evil.example", "http://192.168.1.5@evil.example", "http://192.168.1.5.evil.example", "http://010.0.0.1", "http://192.168.01.5", "http://0177.0.0.1", "http://mediabox", "http://localhost:5055", "http://172.32.0.1", "http://100.64.1.2", "http://[2001:db8::1]", "http://256.1.1.1", "http://evil.example/x.local"]
+        eq(t, "http refused " + refused, Watchlist_requestsAddress(200, { requestsUrl: refused }), "")
+    end for
+    for each allowed in ["http://10.0.0.5:5055", "http://172.16.4.2", "http://172.31.255.1", "http://127.0.0.1:5055", "http://[::1]:5055", "http://[fe80::1]", "http://[fd12::3]:5055", "http://Mediabox.Local"]
+        eq(t, "http allowed " + allowed, Watchlist_requestsAddress(200, { requestsUrl: allowed }) <> "", true)
+    end for
+    eq(t, "https anywhere", Watchlist_requestsAddress(200, { requestsUrl: "https://user@requests.example.com" }) <> "", true)
     eq(t, "older plugin", Watchlist_requestsAddress(404, invalid), "")
     eq(t, "failure", Watchlist_requestsAddress(500, invalid), "")
 end sub

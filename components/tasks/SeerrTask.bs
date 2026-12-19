@@ -356,6 +356,10 @@ function finishSignIn(res as object, method as string) as object
 end function
 
 function doSignInLocal(r as object) as object
+    ' The screen asks first; this holds if the server changed the address
+    ' since (Seerr.signInRefusal).
+    refusal = SeerrStore.signInRefusal(r.address)
+    if refusal <> "" then return { success: false, error: Seerr.signInRefusalMessage(refusal), kind: refusal }
     body = { email: Seerr.getStr(r, "email").Trim(), password: Seerr.getStr(r, "password") }
     return finishSignIn(send("POST", apiUrl("auth/local"), body, false), "local")
 end function
@@ -427,6 +431,10 @@ function doPlexCheck(r as object) as object
         return out
     end if
     if route = "noServer" then return { success: false, error: tr("Set your Seerr server's address first.") }
+    ' Never a Plex token to an address other than the one the viewer chose,
+    ' or to a server-set one they haven't confirmed.
+    refusal = SeerrStore.signInRefusal(r.address)
+    if refusal <> "" then return { success: false, error: Seerr.signInRefusalMessage(refusal), kind: refusal }
     signIn = send("POST", apiUrl("auth/plex"), { authToken: token }, false)
     out = finishSignIn(signIn, "plex")
     #if DEBUG

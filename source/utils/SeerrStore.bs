@@ -37,6 +37,30 @@ namespace SeerrStore
         Registry.write(SECTION, "server", url)
     end sub
 
+    ' Server-set Requests addresses the viewer agreed to sign in to
+    ' (Seerr.credentialsNeedConfirm).
+    function trustedServers() as object
+        raw = Registry.read(SECTION, "trusted")
+        if raw = "" then return []
+        list = ParseJSON(raw)
+        if type(list) <> "roArray" then return []
+        return list
+    end function
+
+    sub trustServer(url as string)
+        Registry.write(SECTION, "trusted", FormatJSON(Seerr.trustedAfter(trustedServers(), url)))
+    end sub
+
+    ' Whether a sign-in may send credentials to the address in use now.
+    function credentialsNeedConfirm() as boolean
+        return Seerr.credentialsNeedConfirm(lockedServer(), trustedServers())
+    end function
+
+    ' Seerr.signInRefusal against what is stored now.
+    function signInRefusal(asked as dynamic) as string
+        return Seerr.signInRefusal(asked, server(), lockedServer(), trustedServers())
+    end function
+
     function cookie() as string
         return Registry.read(SECTION, Seerr.cookieKey(server()))
     end function

@@ -95,4 +95,32 @@ namespace ServerKind
         return ""
     end function
 
+    ' Sign Out's server-side revokes: every saved Jellyfin login (and the
+    ' active one, if it is Jellyfin and somehow not saved), once each. Sign
+    ' Out clears every saved token on this Roku, so a session it doesn't
+    ' revoke stays valid on its server with nothing left that can end it
+    ' (Remove Server already revoked its own). Plex entries have no Jellyfin
+    ' session; their tokens are the account's.
+    function signOutSessions(list as dynamic, activeUrl as dynamic, activeToken as dynamic, activeKind as dynamic) as object
+        out = []
+        seen = {}
+        if type(list) = "roArray"
+            for each s in list
+                if type(s) = "roAssociativeArray" and kindOf(s) = "jellyfin" then addSession(out, seen, s.url, s.token)
+            end for
+        end if
+        if text(activeKind) <> "plex" then addSession(out, seen, activeUrl, activeToken)
+        return out
+    end function
+
+    sub addSession(out as object, seen as object, url as dynamic, token as dynamic)
+        u = text(url)
+        tk = text(token)
+        if u = "" or tk = "" then return
+        key = u + Chr(10) + tk
+        if seen.DoesExist(key) then return
+        seen[key] = true
+        out.push({ serverUrl: u, token: tk })
+    end sub
+
 end namespace

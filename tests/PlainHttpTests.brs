@@ -28,6 +28,10 @@ sub testNeedsWarning(t as object)
     eq(t, "public ip", PlainHttp_needsWarning("http://203.0.113.9:8096"), true)
     eq(t, "upper-case scheme", PlainHttp_needsWarning("HTTP://jellyfin.example.com"), true)
     eq(t, "cgnat is not local", PlainHttp_needsWarning("http://100.64.1.2:8096"), true)
+    ' A leading zero may be octal to the resolver: 010 = 8, a public address.
+    eq(t, "leading-zero octet is not local", PlainHttp_needsWarning("http://010.0.0.1:8096"), true)
+    eq(t, "leading zero in a later octet", PlainHttp_needsWarning("http://192.168.01.5"), true)
+    eq(t, "plain zero octet still local", PlainHttp_needsWarning("http://10.0.0.1"), false)
     eq(t, "172.32 is public", PlainHttp_needsWarning("http://172.32.0.1:8096"), true)
     ' The host is where the password goes, not what the address hides
     ' it behind.

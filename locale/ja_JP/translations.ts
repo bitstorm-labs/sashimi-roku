@@ -832,6 +832,10 @@
         <translation>指揮</translation>
     </message>
     <message>
+        <source>Confirm the Requests server before signing in.</source>
+        <translation>サインインする前にリクエストサーバーを確認してください。</translation>
+    </message>
+    <message>
         <source>Connect</source>
         <translation>接続</translation>
     </message>
@@ -878,6 +882,10 @@
     <message>
         <source>Container not supported</source>
         <translation>コンテナには対応していません</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>続行</translation>
     </message>
     <message>
         <source>Continue Watching</source>
@@ -2928,6 +2936,10 @@
         <translation>リクエストにサインイン</translation>
     </message>
     <message>
+        <source>Sign in to this Requests server?</source>
+        <translation>このリクエストサーバーにサインインしますか？</translation>
+    </message>
+    <message>
         <source>Sign in with Plex</source>
         <translation>Plexでサインイン</translation>
     </message>
@@ -3250,6 +3262,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>Plexのコードの有効期限が切れました。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The Requests address changed. Try again.</source>
+        <translation>リクエストのアドレスが変更されました。もう一度お試しください。</translation>
     </message>
     <message>
         <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
@@ -3722,6 +3738,10 @@
     <message>
         <source>Your %1, wrapped</source>
         <translation>あなたの%1のまとめ</translation>
+    </message>
+    <message>
+        <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
+        <translation>Jellyfinサーバーがリクエストのアドレスを%1に設定しました。サインインすると、PlexのサインインまたはSeerrのパスワードがそこに送信されます。信頼できる場合のみ続行してください。</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>

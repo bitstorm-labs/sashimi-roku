@@ -1,5 +1,4 @@
 import "pkg:/source/utils/Seerr.bs"
-import "pkg:/source/utils/StreamQuality.bs"
 import "pkg:/source/utils/I18n.bs"
 
 ' The Watchlist (the Sashimi Lists plugin's /SashimiLists/Watchlist): one
@@ -686,7 +685,7 @@ namespace Watchlist
         if Instr(1, url, "://") = 0 or (scheme <> "http" and scheme <> "https") then return ""
         ' Any server can set this, and Requests sign-in sends a Plex account
         ' token or a password to it: plain http only on the local network.
-        if scheme = "http" and not StreamQuality.isLocalServer(url) then return ""
+        if scheme = "http" and not Seerr.plainHttpAllowed(url) then return ""
         return Seerr.normalizedServer(url)
     end function
 

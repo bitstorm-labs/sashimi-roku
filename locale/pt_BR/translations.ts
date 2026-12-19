@@ -832,6 +832,10 @@
         <translation>Maestro</translation>
     </message>
     <message>
+        <source>Confirm the Requests server before signing in.</source>
+        <translation>Confirme o servidor de pedidos antes de entrar.</translation>
+    </message>
+    <message>
         <source>Connect</source>
         <translation>Conectar</translation>
     </message>
@@ -878,6 +882,10 @@
     <message>
         <source>Container not supported</source>
         <translation>Contêiner não compatível</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuar</translation>
     </message>
     <message>
         <source>Continue Watching</source>
@@ -2928,6 +2936,10 @@
         <translation>Entrar em Solicitações</translation>
     </message>
     <message>
+        <source>Sign in to this Requests server?</source>
+        <translation>Entrar neste servidor de pedidos?</translation>
+    </message>
+    <message>
         <source>Sign in with Plex</source>
         <translation>Entrar com Plex</translation>
     </message>
@@ -3250,6 +3262,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>O código do Plex expirou. Tente novamente.</translation>
+    </message>
+    <message>
+        <source>The Requests address changed. Try again.</source>
+        <translation>O endereço de pedidos mudou. Tente novamente.</translation>
     </message>
     <message>
         <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
@@ -3722,6 +3738,10 @@
     <message>
         <source>Your %1, wrapped</source>
         <translation>Seu %1, wrapped</translation>
+    </message>
+    <message>
+        <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
+        <translation>Seu servidor Jellyfin definiu o endereço de pedidos como %1. Ao entrar, seu login do Plex ou sua senha do Seerr são enviados para lá. Continue somente se você confiar nele.</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>

@@ -30,6 +30,7 @@ sub init()
     m.btnIdx = 0
     m.buttons = []
     m.conflictOpen = false   ' the "Switch to ...?" dialog is up
+    m.signInAddress = ""     ' the Requests address a sign-in was started for
     m.checking = false       ' a plexCheck is with the task
     m.reusing = false        ' that check uses the stored Plex sign-in
     m.global.observeFieldScoped("seerrState", "render")
@@ -167,11 +168,21 @@ sub activate()
     if kind = "server"
         m.editing = "server"
         showKeyboard(tr("Server Address"), "https://requests.example.com", m.global.seerrServer, false)
-    else if kind = "plex"
-        startPlex()
-    else if kind = "local"
-        m.editing = "email"
-        showKeyboard(tr("Seerr Email or Username"), "", m.email, false)
+    else if kind = "plex" or kind = "local"
+        ' A server-set address is shown and confirmed once before a Plex
+        ' token or password goes to it (Seerr.credentialsNeedConfirm).
+        if not forWatchlist() and SeerrStore.credentialsNeedConfirm()
+            m.confirmKind = kind
+            m.confirmAddress = SeerrStore.lockedServer()
+            dialog = CreateObject("roSGNode", "StandardMessageDialog")
+            dialog.title = Seerr.addressConfirmTitle()
+            dialog.message = [Seerr.addressConfirmMessage(m.confirmAddress)]
+            dialog.buttons = Confirm.buttons(tr("Continue"))
+            dialog.observeFieldScoped("buttonSelected", "onAddressButton")
+            m.top.getScene().dialog = dialog
+            return
+        end if
+        startSignIn(kind, SeerrStore.server())
     else if kind = "cancelPlex"
         stopPlex()
         if forWatchlist()
@@ -187,6 +198,31 @@ sub activate()
         dialog.observeFieldScoped("buttonSelected", "onSignOutButton")
         m.top.getScene().dialog = dialog
     end if
+end sub
+
+' The sign-in is bound to the address in use when the viewer chose it: the
+' task refuses it if that has changed by the time credentials would go.
+sub startSignIn(kind as string, address as string)
+    m.signInAddress = address
+    if kind = "plex"
+        startPlex()
+    else
+        m.editing = "email"
+        showKeyboard(tr("Seerr Email or Username"), "", m.email, false)
+    end if
+end sub
+
+sub onAddressButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    confirmed = Confirm.isConfirmed(dialog.buttonSelected)
+    dialog.close = true
+    if not confirmed then return
+    ' The yes is for the address shown; one the server changed meanwhile
+    ' asks again.
+    if m.confirmAddress <> SeerrStore.lockedServer() then return
+    SeerrStore.trustServer(m.confirmAddress)
+    startSignIn(m.confirmKind, m.confirmAddress)
 end sub
 
 sub onSignOutButton()
@@ -237,7 +273,7 @@ sub onKeyboardButton()
         m.busy = true
         render()
         ' The password goes straight to the task and is not kept here.
-        m.task.request = { action: "signInLocal", email: m.email, password: text }
+        m.task.request = { action: "signInLocal", email: m.email, password: text, address: m.signInAddress }
     end if
 end sub
 
@@ -287,7 +323,7 @@ sub onPoll()
     end if
     m.checking = true
     m.checkStarted = now
-    m.task.request = { action: "plexCheck", pinId: m.pin.id, purpose: m.top.purpose, context: m.pin.id }
+    m.task.request = { action: "plexCheck", pinId: m.pin.id, purpose: m.top.purpose, context: m.pin.id, address: m.signInAddress }
 end sub
 
 sub restartTask()
@@ -315,7 +351,7 @@ sub onResponse()
             m.busy = true
             ' The poll timer only watches this check for going silent.
             m.pollTimer.control = "start"
-            m.task.request = { action: "plexCheck", reuse: true, purpose: m.top.purpose, context: "reuse" }
+            m.task.request = { action: "plexCheck", reuse: true, purpose: m.top.purpose, context: "reuse", address: m.signInAddress }
             render()
             return
         else if r.success = true
