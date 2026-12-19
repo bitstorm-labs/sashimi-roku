@@ -525,6 +525,13 @@ sub testPlex(t as object)
     eq(t, "big pin id", big.id, "3000000123")
     eq(t, "big pin url", Seerr_plexPinUrl(big.id), "https://plex.tv/api/v2/pins/3000000123")
     eq(t, "string pin id", Seerr_plexPin({ id: "77", code: "AB12" }).id, "77")
+    ' A parser that reads the id as a Float or Double: its digits, never
+    ' exponent notation ("3.00000e+09" made a PIN url plex.tv answered 404).
+    eq(t, "double pin id", Seerr_plexPinId(3000000123#), "3000000123")
+    eq(t, "float pin id", Seerr_plexPinId(42!), "42")
+    eq(t, "float pin read", Seerr_plexPin({ id: 1237053369#, code: "AB12" }).id, "1237053369")
+    eq(t, "fraction is no id", Seerr_plexPinId(4.5#), "")
+    eq(t, "negative is no id", Seerr_plexPinId(-3#), "")
     ' One check at a time: a linked code makes a check sign in and link the
     ' Watchlist, which must not run again on every tick while it is going.
     eq(t, "poll: check", Seerr_plexPollStep(100, 130, false), "check")

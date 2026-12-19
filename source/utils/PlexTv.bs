@@ -180,9 +180,12 @@ namespace PlexTv
         return "Couldn't reach " + name + ". Check it's on."
     end function
 
-    ' Servers ticked by default on the pick list.
+    ' Servers ticked by default on the pick list: the ones online. An
+    ' offline one (even the account's own) costs Add a 6 s address race it
+    ' cannot win, and the only one ticked ended in "Couldn't reach"; it can
+    ' still be ticked by hand.
     function preselect(server as object) as boolean
-        return server.owned = true or server.online = true
+        return server.online = true
     end function
 
     function strOf(v as dynamic) as string

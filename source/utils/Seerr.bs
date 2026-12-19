@@ -1251,11 +1251,36 @@ namespace Seerr
         return "https://plex.tv/api/v2/pins/" + pinId
     end function
 
-    ' A JSON number or string id as its digits ("" when it is neither).
+    ' A JSON number or string id as its digits ("" when it is neither). A
+    ' parser may hand a large id back as a Float or Double, whose ToStr()
+    ' is exponent notation ("3.00000e+09"): its whole digits are written
+    ' out instead. A fraction or a negative is no PIN id.
     function plexPinId(v as dynamic) as string
         t = type(v)
         if t = "roString" or t = "String" then return v.Trim()
         if t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" then return v.ToStr().Trim()
+        if t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double"
+            ' Digit by digit with Double arithmetic only: Fix() and Int()
+            ' answer a 32-bit Integer, which a PIN id overflows.
+            d = v * 1#
+            if d < 0 or d >= 1e15 then return ""
+            p = 1#
+            while p * 10# <= d
+                p = p * 10#
+            end while
+            digits = ""
+            while p >= 1#
+                n = 0
+                while d >= p
+                    d = d - p
+                    n = n + 1
+                end while
+                digits = digits + Chr(48 + n)
+                p = p / 10#
+            end while
+            if d <> 0 then return ""
+            return digits
+        end if
         return ""
     end function
 

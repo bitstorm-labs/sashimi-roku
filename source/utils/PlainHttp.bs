@@ -1,0 +1,33 @@
+import "pkg:/source/utils/StreamQuality.bs"
+
+' A Jellyfin password typed on this Roku goes to the server in the clear
+' over plain http. On the local network that is the usual setup; to any
+' other host it crosses the internet readable by anyone on the path, so the
+' sign-in asks first (Cancel first, Confirm.bs). Pure, so
+' tests/PlainHttpTests.brs runs it off-device; the host test is
+' StreamQuality.isLocalServer (loopback, RFC 1918, link-local, .local,
+' localhost, single-label names).
+namespace PlainHttp
+
+    ' True when signing in at serverUrl would send the password unencrypted
+    ' to a host outside the local network.
+    function needsWarning(serverUrl as dynamic) as boolean
+        if type(serverUrl) <> "roString" and type(serverUrl) <> "String" then return false
+        url = serverUrl.Trim()
+        if LCase(Left(url, 7)) <> "http://" then return false
+        return not StreamQuality.isLocalServer(url)
+    end function
+
+    function title() as string
+        return "Unencrypted connection"
+    end function
+
+    function message(serverUrl as string) as string
+        return serverUrl + " is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?"
+    end function
+
+    function confirmLabel() as string
+        return "Sign In Anyway"
+    end function
+
+end namespace

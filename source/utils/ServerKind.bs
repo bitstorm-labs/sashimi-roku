@@ -79,10 +79,11 @@ namespace ServerKind
         return "jellyfin"
     end function
 
-    ' The per-request server for a Jellyfin sign-in made while a Plex server
-    ' is active: its own address and no token, because Http.authHeader would
-    ' otherwise send the active Plex server's token to the Jellyfin address.
-    ' invalid (no override) on Jellyfin, which keeps its headers as they were.
+    ' The per-request server for a Jellyfin sign-in, whatever kind is
+    ' active: its own address and no token, because Http.authHeader would
+    ' otherwise send the active session's token (Plex or Jellyfin) to the
+    ' typed address. invalid (no override) for any other action, or when the
+    ' request names no address.
     function signInServer(action as dynamic, activeKind as dynamic, serverUrl as dynamic) as dynamic
         if not isSignInAction(action) then return invalid
         if text(serverUrl) = "" then return invalid

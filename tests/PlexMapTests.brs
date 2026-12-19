@@ -21,9 +21,30 @@ sub main()
     testTrailers(t)
     testNextEpisode(t)
     testTheme(t)
+    testChapters(t)
+    testVideoItem(t)
+    testMixedTypes(t)
+    testShowShuffle(t)
+    testRandomPick(t)
+    testRegularFirstWindows(t)
+    testLeafCounts(t)
+    testResumeRow(t)
+    testOverfetch(t)
+    testShowOnDeck(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
+end sub
+
+' Fractional seconds are compared to a tolerance: 2441616 / 1000.0 is a
+' single-precision float, and = on floats passes or fails on rounding.
+sub near(t as object, name as string, actual as dynamic, expected as dynamic)
+    if PlexMap_isNum(actual) and Abs(actual - expected) < 0.01
+        t.passed = t.passed + 1
+    else
+        t.failed = t.failed + 1
+        print "FAIL "; name; ": expected "; expected; " got "; actual
+    end if
 end sub
 
 sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
@@ -234,10 +255,11 @@ sub testMarkers(t as object)
     ] })
     eq(t, "segment count", seg.Count(), 2)
     eq(t, "intro type", seg[0].segType, "Introduction")
-    eq(t, "intro start", seg[0].startSec, 0.0)
-    eq(t, "intro end", seg[0].endSec, 90.0)
+    near(t, "intro start", seg[0].startSec, 0.0)
+    near(t, "intro end", seg[0].endSec, 90.0)
     eq(t, "credits type", seg[1].segType, "Credits")
-    eq(t, "credits start", seg[1].startSec, 2441.616)
+    near(t, "credits start", seg[1].startSec, 2441.616)
+    near(t, "credits end", seg[1].endSec, 2466.24)
     eq(t, "no markers", PlexMap_segments({}).Count(), 0)
 end sub
 
@@ -328,7 +350,7 @@ sub testItemsQuery(t as object)
     eq(t, "q leaves size", c.query["X-Plex-Container-Size"], "1")
     eq(t, "q leaves no type", type(c.query.type), "Invalid")
     eq(t, "q leaves ordered by default", type(c.query.sort), "Invalid")
-    eq(t, "q leaves random", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "Random", limit: 1 }).query.sort, "random")
+    eq(t, "q leaves random picked here", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "Random", limit: 1 }).pickRandom, 1)
     ' a show's seasons
     d = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Season" })
     eq(t, "q seasons path", d.path, "/library/metadata/77/children")
@@ -408,4 +430,187 @@ sub testTheme(t as object)
     s = PlexMap_item({ ratingKey: "5", type: "show", theme: "/library/metadata/5/theme/1700000000" })
     eq(t, "theme path", s.PlexTheme, "/library/metadata/5/theme/1700000000")
     eq(t, "no theme", PlexMap_item({ ratingKey: "6", type: "show" }).PlexTheme, "")
+end sub
+
+sub testChapters(t as object)
+    md = movieMd()
+    md.Chapter = [
+        { id: 1, tag: "Opening", index: 1, startTimeOffset: 0, endTimeOffset: 300000 }
+        { id: 2, tag: "", index: 2, startTimeOffset: 300000, endTimeOffset: 600000 }
+        { id: 3, tag: "Broken" }
+    ]
+    mv = PlexMap_item(md)
+    eq(t, "chapters mapped", mv.Chapters.Count(), 2)
+    eq(t, "chapter name", mv.Chapters[0].Name, "Opening")
+    eq(t, "chapter start", mv.Chapters[0].StartPositionTicks, 0&)
+    ' 300,000 ms = 3,000,000,000 ticks: past 32 bits
+    eq(t, "chapter 2 start", mv.Chapters[1].StartPositionTicks, 3000000000&)
+    eq(t, "unnamed chapter", mv.Chapters[1].Name, "")
+    eq(t, "no chapters", PlexMap_chapters(invalid).Count(), 0)
+end sub
+
+' Plex's other video kinds (clips, home videos, trailers) read as Video:
+' their own art and logo, like a movie, and playable media.
+sub testVideoItem(t as object)
+    v = PlexMap_item({
+        ratingKey: "61", type: "clip", title: "Clip", duration: 90000
+        thumb: "/library/metadata/61/thumb/1700000060", art: "/library/metadata/61/art/1700000061"
+        Image: [{ type: "clearLogo", url: "/library/metadata/61/clearLogo/1700000062" }]
+        Media: [{ container: "mp4", Part: [{ id: 7, key: "/library/parts/7/file.mp4" }] }]
+    })
+    eq(t, "video item type", v.Type, "Video")
+    eq(t, "video item backdrop", v.BackdropImageTags[0], "1700000061")
+    eq(t, "video item logo", v.ImageTags.Logo, "1700000062")
+    eq(t, "video item primary", v.ImageTags.Primary, "1700000060")
+    eq(t, "video item ticks", v.RunTimeTicks, 900000000&)
+    eq(t, "video item part", v.MediaSources[0].PlexPartKey, "/library/parts/7/file.mp4")
+    eq(t, "video item no series", type(v.SeriesId), "Invalid")
+    eq(t, "unknown kind is video", PlexMap_item({ ratingKey: "62", type: "photo" }).Type, "Video")
+end sub
+
+sub testMixedTypes(t as object)
+    ' A section is movies or shows: a mixed filter asks for the section's own
+    ' kind, not movies (type=1 on a TV section listed nothing).
+    eq(t, "mixed no type", type(PlexMap_itemsQuery({ parentId: "4", includeItemTypes: "Movie,Series" }).query.type), "Invalid")
+    eq(t, "mixed reversed", type(PlexMap_itemsQuery({ parentId: "4", includeItemTypes: "Series,Movie" }).query.type), "Invalid")
+    eq(t, "movie alone", PlexMap_itemsQuery({ parentId: "4", includeItemTypes: "Movie" }).query.type, "1")
+    eq(t, "series alone", PlexMap_itemsQuery({ parentId: "4", includeItemTypes: "Series" }).query.type, "2")
+end sub
+
+sub testShowShuffle(t as object)
+    ' Shuffle on a show (or a list's series): allLeaves ignores sort=random,
+    ' so the whole list is read and pickRandom says how many to pick.
+    q = PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "Random", limit: 1 })
+    eq(t, "show shuffle path", q.path, "/library/metadata/77/allLeaves")
+    eq(t, "show shuffle picks", q.pickRandom, 1)
+    eq(t, "show shuffle unpaged", q.query.DoesExist("X-Plex-Container-Size"), false)
+    eq(t, "show shuffle no start", q.query.DoesExist("X-Plex-Container-Start"), false)
+    eq(t, "show shuffle no sort", q.query.DoesExist("sort"), false)
+    ' An unwatched filter still rides along.
+    eq(t, "show shuffle unwatched", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode", sortBy: "Random", isPlayed: false }).query.unwatched, "1")
+    ' A library section honours sort=random itself: one random episode.
+    lib = PlexMap_itemsQuery({ parentId: "4", parentIsLibrary: true, includeItemTypes: "Episode", sortBy: "Random", limit: 1 })
+    eq(t, "library shuffle server-side", lib.pickRandom, invalid)
+    eq(t, "library shuffle sort", lib.query.sort, "random")
+    ' Ordinary episode lists stay paged and unpicked.
+    eq(t, "episodes not picked", PlexMap_itemsQuery({ parentId: "77", includeItemTypes: "Episode" }).pickRandom, invalid)
+end sub
+
+sub testRandomPick(t as object)
+    eps = [{ Id: "a" }, { Id: "b" }, { Id: "c" }, { Id: "d" }]
+    eq(t, "pick by draw", PlexMap_randomPick(eps, 1, [0.6])[0].Id, "c")
+    eq(t, "pick last", PlexMap_randomPick(eps, 1, [0.99])[0].Id, "d")
+    eq(t, "pick first", PlexMap_randomPick(eps, 1, [0.0])[0].Id, "a")
+    two = PlexMap_randomPick(eps, 2, [0.0, 0.0])
+    eq(t, "picks distinct", two[0].Id + two[1].Id, "ab")
+    eq(t, "list untouched", eps.Count(), 4)
+    eq(t, "more than there are", PlexMap_randomPick(eps, 9, []).Count(), 4)
+    eq(t, "empty", PlexMap_randomPick([], 1).Count(), 0)
+    eq(t, "invalid", PlexMap_randomPick(invalid, 1).Count(), 0)
+    ' With Rnd: one of the list, not always the first.
+    seen = {}
+    for i = 1 to 60
+        seen[PlexMap_randomPick(eps, 1)[0].Id] = true
+    end for
+    eq(t, "rnd varies", seen.Count() > 1, true)
+end sub
+
+sub testRegularFirstWindows(t as object)
+    ' 2 specials then 5 regular episodes, as Plex's allLeaves lists them.
+    w = PlexMap_regularFirstWindows(2, 7, 0, 1)
+    eq(t, "first regular", w.Count(), 1)
+    eq(t, "first regular start", w[0].start, 2)
+    eq(t, "first regular size", w[0].size, 1)
+    w = PlexMap_regularFirstWindows(2, 7, 3, 4)
+    eq(t, "page crosses into specials", w.Count(), 2)
+    eq(t, "regular tail", w[0].start, 5)
+    eq(t, "regular tail size", w[0].size, 2)
+    eq(t, "specials head", w[1].start, 0)
+    eq(t, "specials head size", w[1].size, 2)
+    w = PlexMap_regularFirstWindows(2, 7, 6, 2)
+    eq(t, "specials only page", w.Count(), 1)
+    eq(t, "second special", w[0].start, 1)
+    eq(t, "second special size", w[0].size, 1)
+    eq(t, "past the end", PlexMap_regularFirstWindows(2, 7, 9, 1).Count(), 0)
+    w = PlexMap_regularFirstWindows(0, 5, 0, 50)
+    eq(t, "no specials", w[0].start, 0)
+    eq(t, "no specials size", w[0].size, 5)
+    w = PlexMap_regularFirstWindows(3, 3, 0, 1)
+    eq(t, "only specials", w[0].start, 0)
+    ' Same answer as regularFirst over the whole list.
+    eps = [
+        { Id: "s1", ParentIndexNumber: 0 }, { Id: "s2", ParentIndexNumber: 0 }
+        { Id: "a1", ParentIndexNumber: 1 }, { Id: "a2", ParentIndexNumber: 1 }, { Id: "b1", ParentIndexNumber: 2 }
+    ]
+    for start = 0 to 5
+        for size = 1 to 5
+            want = ""
+            for each e in PlexMap_regularFirst(eps, start, size)
+                want += e.Id
+            end for
+            got = ""
+            for each win in PlexMap_regularFirstWindows(2, 5, start, size)
+                for i = win.start to win.start + win.size - 1
+                    got += eps[i].Id
+                end for
+            end for
+            eq(t, "windows = regularFirst " + start.ToStr() + "," + size.ToStr(), got, want)
+        end for
+    end for
+end sub
+
+sub testLeafCounts(t as object)
+    seasons = PlexMap_items({ Metadata: [
+        { ratingKey: "200", type: "season", index: 0, leafCount: 3, viewedLeafCount: 1 }
+        { ratingKey: "201", type: "season", index: 1, leafCount: 10, viewedLeafCount: 10 }
+        { ratingKey: "202", type: "season", index: 2, leafCount: 8, viewedLeafCount: 2 }
+    ] }).Items
+    all = PlexMap_leafCounts(seasons, invalid)
+    eq(t, "all specials", all.specials, 3)
+    eq(t, "all total", all.total, 21)
+    eq(t, "seasons", all.seasons, 3)
+    un = PlexMap_leafCounts(seasons, false)
+    eq(t, "unwatched specials", un.specials, 2)
+    eq(t, "unwatched total", un.total, 8)
+    w = PlexMap_leafCounts(seasons, true)
+    eq(t, "watched specials", w.specials, 1)
+    eq(t, "watched total", w.total, 13)
+    ' A season's children are episodes: not a show.
+    eps = PlexMap_items({ Metadata: [{ ratingKey: "301", type: "episode" }] }).Items
+    eq(t, "not a show", PlexMap_leafCounts(eps, invalid).seasons, 0)
+    eq(t, "invalid", PlexMap_leafCounts(invalid, invalid).total, 0)
+end sub
+
+sub testResumeRow(t as object)
+    found = PlexMap_items({ Metadata: [
+        { ratingKey: "1", type: "episode", viewOffset: 60000, viewCount: 2 }
+        { ratingKey: "2", type: "episode" }
+        { ratingKey: "3", type: "movie", viewOffset: 1000 }
+        { ratingKey: "4", type: "movie", viewOffset: 5000 }
+    ] }).Items
+    eq(t, "rewatch reads watched", found[0].UserData.Played, true)
+    row = PlexMap_resumeRow(found, 2)
+    eq(t, "resume row size", row.Count(), 2)
+    eq(t, "unstarted dropped", row[1].Id, "3")
+    ' A title watched before and being watched again: no tick on its card.
+    eq(t, "rewatch not played", row[0].UserData.Played, false)
+    eq(t, "rewatch keeps count", row[0].UserData.PlayCount, 2)
+    eq(t, "resume row all", PlexMap_resumeRow(found, 10).Count(), 3)
+    eq(t, "resume row invalid", PlexMap_resumeRow(invalid, 5).Count(), 0)
+end sub
+
+sub testOverfetch(t as object)
+    eq(t, "small row", PlexMap_overfetch(5), 30)
+    eq(t, "row of 20", PlexMap_overfetch(20), 60)
+    eq(t, "capped", PlexMap_overfetch(100), 150)
+    eq(t, "never under the row", PlexMap_overfetch(200), 200)
+end sub
+
+sub testShowOnDeck(t as object)
+    md = { ratingKey: "11", type: "show", OnDeck: { Metadata: [{ ratingKey: "305", type: "episode", parentIndex: 2, index: 3, grandparentRatingKey: "11" }] } }
+    d = PlexMap_showOnDeck(md)
+    eq(t, "on deck id", d.Id, "305")
+    eq(t, "on deck series", d.SeriesId, "11")
+    eq(t, "no on deck", PlexMap_showOnDeck({ ratingKey: "11", type: "show" }), invalid)
+    eq(t, "invalid", PlexMap_showOnDeck(invalid), invalid)
 end sub
