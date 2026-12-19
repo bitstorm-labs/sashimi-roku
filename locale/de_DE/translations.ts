@@ -3881,7 +3881,7 @@
     </message>
     <message>
         <source>your server</source>
-        <translation>deinen Server</translation>
+        <translation>Server</translation>
     </message>
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
