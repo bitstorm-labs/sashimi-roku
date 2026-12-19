@@ -8,6 +8,8 @@ sub main()
     testLabel(t)
     testFraction(t)
     testTimeLeft(t)
+    testAutoSkipSetting(t)
+    testWantsSegments(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -60,4 +62,25 @@ sub testTimeLeft(t as object)
     eq(t, "over", SkipPill_timeLeft(455, 455), "0:00")
     eq(t, "past the end", SkipPill_timeLeft(460, 455), "0:00")
     eq(t, "no position", SkipPill_timeLeft(invalid, 455), "0:00")
+end sub
+
+' Apple and Android: Auto-Skip Intro = Intro + Recap, Auto-Skip Credits =
+' Credits (Outro) + Preview. Anything else is never skipped automatically.
+sub testAutoSkipSetting(t as object)
+    eq(t, "intro", SkipPill_autoSkipSetting("Introduction"), "intro")
+    eq(t, "recap", SkipPill_autoSkipSetting("Recap"), "intro")
+    eq(t, "credits", SkipPill_autoSkipSetting("Credits"), "credits")
+    eq(t, "preview with credits", SkipPill_autoSkipSetting("Preview"), "credits")
+    eq(t, "case", SkipPill_autoSkipSetting("preview"), "credits")
+    eq(t, "unknown", SkipPill_autoSkipSetting("Commercial"), "")
+    eq(t, "none", SkipPill_autoSkipSetting(invalid), "")
+end sub
+
+' Segments are asked for movies as well as episodes (Apple and Android).
+sub testWantsSegments(t as object)
+    eq(t, "episode", SkipPill_wantsSegments("Episode"), true)
+    eq(t, "movie", SkipPill_wantsSegments("Movie"), true)
+    eq(t, "video", SkipPill_wantsSegments("Video"), true)
+    eq(t, "live channel", SkipPill_wantsSegments("TvChannel"), false)
+    eq(t, "no type", SkipPill_wantsSegments(invalid), false)
 end sub

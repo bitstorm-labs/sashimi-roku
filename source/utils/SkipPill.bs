@@ -15,6 +15,28 @@ namespace SkipPill
         return tr("Skip Intro")
     end function
 
+    ' Which Auto-Skip setting skips a segment: "intro" (Auto-Skip Intro:
+    ' Introduction and Recap), "credits" (Auto-Skip Credits: Credits and
+    ' Preview), or "" (none). The Apple and Android apps' mapping; the
+    ' setting syncs between devices, and Roku used to skip Previews under
+    ' Intro, so the same choice skipped different things per device.
+    function autoSkipSetting(segType as dynamic) as string
+        t = ""
+        if type(segType) = "String" or type(segType) = "roString" then t = LCase(segType)
+        if t = "introduction" or t = "recap" then return "intro"
+        if t = "credits" or t = "preview" then return "credits"
+        return ""
+    end function
+
+    ' Whether the player asks for skip segments for an item. Movies carry
+    ' them too (credits, and intros on some): Roku asked for episodes only,
+    ' so a movie never showed Skip Credits there while Apple and Android
+    ' did. Live channels run on the clock and never skip.
+    function wantsSegments(itemType as dynamic) as boolean
+        if type(itemType) <> "String" and type(itemType) <> "roString" then return false
+        return itemType = "Episode" or itemType = "Movie" or itemType = "Video" or itemType = "MusicVideo"
+    end function
+
     ' Share of the segment already played, 0 at its start to 1 at its end,
     ' clamped either side (a seek can land anywhere).
     function fraction(posSecs as dynamic, startSec as dynamic, endSec as dynamic) as float

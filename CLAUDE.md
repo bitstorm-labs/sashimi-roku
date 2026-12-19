@@ -58,7 +58,9 @@ field, so a replaced image gets a new url instead of a cached stale copy;
 a Watchlist title's TMDB backdrop asked for at w1280, not the original)
 and `source/utils/RowWindow.bs` (the leftmost visible card of a floatingFocus
 episode row, where focus lands on entering it) and `source/utils/SkipPill.bs`
-(the player's skip pill: label, m:ss left, the fill's share of the segment)
+(the player's skip pill: label, m:ss left, the fill's share of the segment,
+which Auto-Skip setting a segment follows -- Intro + Recap, Credits + Preview,
+as on Apple and Android -- and which items ask for segments: movies too)
 and `source/utils/StreamLine.bs` (the player's top info lines, Apple's
 PlayerInfoBar strings: "S1:E1 · Title", then date · resolution · Finishes at ·
 the delivery chip "Converted → 1080p H264 8 Mbps (bitrate limit)" with its

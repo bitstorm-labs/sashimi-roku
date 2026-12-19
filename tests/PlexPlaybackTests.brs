@@ -169,7 +169,24 @@ sub testDecisionQuery(t as object)
     q = PlexPlayback_decisionQuery(o)
     eq(t, "forceDirectPlay", q.directPlay, "1")
     eq(t, "no cap", q.maxVideoBitrate, invalid)
+
     eq(t, "offset seconds", q.offset, "61")
+
+    ' Always Play Original under Auto's 4 Mbps: Plex judges direct play
+    ' against the cap and the size, so neither is sent.
+    o = opts()
+    o.forceDirectPlay = true
+    o.maxBitrateKbps = 4000
+    o.maxWidth = 854
+    o.maxHeight = 480
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "original: no bitrate cap", q.maxVideoBitrate, invalid)
+    eq(t, "original: no size cap", q.videoResolution, invalid)
+    ' A burned subtitle needs the re-encode, which keeps the cap.
+    o.subtitleStreamId = 7
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "original + burn keeps the cap", q.maxVideoBitrate, "4000")
+    eq(t, "original + burn keeps the size", q.videoResolution, "854x480")
 
     o = opts()
     o.clientId = "client-abc"
@@ -335,6 +352,20 @@ sub testProfileExtra(t as object)
     ac3 = PlexPlayback_profileExtra({ ac3: true, eac3: false })
     eq(t, "ac3 only target", ac3.Instr("audioCodec=ac3)") > 0, true)
     eq(t, "ac3 only direct", ac3.Instr("audioCodec=aac,mp3,ac3)") > 0, true)
+
+    ' Gated by the device like the Jellyfin profile: hevc only when decoded,
+    ' 1080p unless the output is 4K, 2-channel AAC unless six decode.
+    hd = PlexPlayback_profileExtra({ hevc: false, uhd: false, aac6: false })
+    eq(t, "no hevc anywhere", hd.Instr("hevc"), -1)
+    eq(t, "hd width cap", hd.Instr("add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.width&value=1920)") >= 0, true)
+    eq(t, "hd height cap", hd.Instr("scopeName=h264&type=upperBound&name=video.height&value=1080)") >= 0, true)
+    eq(t, "stereo aac", hd.Instr("add-limitation(scope=videoAudioCodec&scopeName=aac&type=upperBound&name=audio.channels&value=2)") >= 0, true)
+    uhd = PlexPlayback_profileExtra({ hevc: true, uhd: true, aac6: true })
+    eq(t, "hevc when decoded", uhd.Instr("videoCodec=h264,hevc&") > 0, true)
+    eq(t, "4k: no size cap", uhd.Instr("video.width"), -1)
+    eq(t, "aac6: no channel cap", uhd.Instr("audio.channels"), -1)
+    hevcHd = PlexPlayback_profileExtra({ hevc: true, uhd: false })
+    eq(t, "hevc capped too", hevcHd.Instr("scopeName=hevc&type=upperBound&name=video.width&value=1920") >= 0, true)
 end sub
 
 ' A Roku keeps an associative array's unquoted keys in lower case (literal
