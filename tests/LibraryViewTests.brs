@@ -17,6 +17,8 @@ sub main()
     testMenu(t)
     testEnableImageTypes(t)
     testSwitch(t)
+    testStaleAnswers(t)
+    testRefresh(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -287,4 +289,34 @@ sub testSwitch(t as object)
     eq(t, "an index past the loaded pages is stale", LibraryView_focusAfterSwitch(60, false, -1, 50), -1)
     eq(t, "an empty grid has nothing to focus", LibraryView_focusAfterSwitch(-1, false, -1, 0), -1)
     eq(t, "invalid focus", LibraryView_focusAfterSwitch(invalid, false, -1, 50), -1)
+end sub
+
+' A page or refresh from before a new sort, filter or letter is dropped.
+sub testStaleAnswers(t as object)
+    ctx = LibraryView_answerContext("", 3)
+    eq(t, "current page", LibraryView_isCurrentAnswer(ctx, 3), true)
+    eq(t, "page from the old sort", LibraryView_isCurrentAnswer(ctx, 4), false)
+    eq(t, "page kind", LibraryView_answerKind(ctx), "")
+    r = LibraryView_answerContext("refresh", 12)
+    eq(t, "refresh kind", LibraryView_answerKind(r), "refresh")
+    eq(t, "refresh current", LibraryView_isCurrentAnswer(r, 12), true)
+    eq(t, "refresh gen 1 vs 12", LibraryView_isCurrentAnswer(LibraryView_answerContext("refresh", 1), 12), false)
+    ' Shuffle's own context carries no generation and never reaches here.
+    eq(t, "no generation", LibraryView_isCurrentAnswer("shuffle", 0), false)
+    eq(t, "missing context", LibraryView_isCurrentAnswer(invalid, 0), false)
+end sub
+
+' The re-entry refresh asks for the first pages only and patches them in.
+sub testRefresh(t as object)
+    eq(t, "small library whole", LibraryView_refreshLimit(50), 50)
+    eq(t, "long browse capped", LibraryView_refreshLimit(1500), 200)
+    loaded = ["a", "b", "c", "d"]
+    eq(t, "same titles patch", LibraryView_refreshPatchable(loaded, 4, ["a", "b", "c", "d"], 4), true)
+    ' A capped refresh of a longer grid: its first items, in order.
+    eq(t, "prefix of a long grid", LibraryView_refreshPatchable(["a", "b"], 1500, ["a", "b"], 2), true)
+    eq(t, "order changed", LibraryView_refreshPatchable(loaded, 4, ["b", "a", "c", "d"], 4), false)
+    eq(t, "new title on top", LibraryView_refreshPatchable(loaded, 4, ["z", "a", "b", "c"], 4), false)
+    ' The last title went away: the grid would keep it.
+    eq(t, "title removed", LibraryView_refreshPatchable(loaded, 4, ["a", "b", "c"], 4), false)
+    eq(t, "missing id", LibraryView_refreshPatchable(["", "b"], 2, ["", "b"], 2), false)
 end sub

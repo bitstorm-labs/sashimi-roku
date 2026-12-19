@@ -151,7 +151,12 @@ answering: a handler that throws still answers `success: false` with its
 action and context, and a task loop works on the request its field event
 carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
 reaper stops when a screen is retired: every task node under it, whatever its
-id (`tests/tasks.js` fails on a Task component it doesn't list).
+id (`tests/tasks.js` fails on a Task component it doesn't list), and when
+(`reapDue`: after 5 s, once the tasks' `busy` has been false two ticks
+running, 90 s at most, so a last report on a slow server finishes). A
+screen that observes `m.global` declares a `retired` field that
+`retireScreen` sets, and unobserves each of those fields there
+(`tests/globalObservers.js`, part of `npm test`).
 `source/utils/TrackMemory.bs` is Apple's PlaybackTrackMemory: the player's
 subtitle/audio picks by content, kept per item and per series (Plex keys
 scoped by server), 12 h lifetime, 20 entries, matched into another episode's
@@ -185,6 +190,9 @@ mode needs another item component (`LibraryThumbItem`, `LibraryRowItem`,
 `LibraryBannerItem`); a retired grid stays in the tree, hidden, because a
 closing dialog hands focus back to the node that had it, and a removed node
 takes the remote with it (`onFocusDelegate` forwards it to the live grid).
+`source/utils/GuideWindow.bs` is where the Stations guide's time window
+starts after a reload (kept unless it is the first load or already past)
+and which jump chip stays picked.
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a

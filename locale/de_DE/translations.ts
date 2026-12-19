@@ -1088,6 +1088,10 @@
         <translation>Einschalten nicht möglich. Prüfe deine Verbindung.</translation>
     </message>
     <message>
+        <source>Couldn't tune in. Try again.</source>
+        <translation>Einschalten nicht möglich. Versuche es erneut.</translation>
+    </message>
+    <message>
         <source>Couldn't update the channel</source>
         <translation>Der Sender konnte nicht aktualisiert werden</translation>
     </message>

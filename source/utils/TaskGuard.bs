@@ -36,7 +36,25 @@ namespace TaskGuard
     ' double Approve, two plex.tv PINs).
     function requestOf(msg as dynamic) as dynamic
         if type(msg) <> "roSGNodeEvent" then return invalid
-        return msg.getData()
+        return actionable(msg.getData())
+    end function
+
+    ' The request a task works on when its thread starts: what is already in
+    ' its `request` field (a screen may write it in the same tick as RUN,
+    ' before the thread observes the field), but only a real request. A
+    ' watchdog restart (STOP, clear the field, RUN) leaves it empty, so the
+    ' request that stalled is never sent again: a replayed channelsMutate
+    ' added, removed or reordered twice, and its answer landed on a screen
+    ' that had already been reset.
+    function startRequest(field as dynamic) as dynamic
+        return actionable(field)
+    end function
+
+    ' A request with an action, else invalid. A cleared field reads as
+    ' invalid or as an empty assocarray, and neither is a request.
+    function actionable(request as dynamic) as dynamic
+        if actionOf(request) = "" then return invalid
+        return request
     end function
 
     ' True when a request still sitting in a task's `request` field carries a

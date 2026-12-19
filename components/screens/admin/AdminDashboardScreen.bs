@@ -171,6 +171,13 @@ sub onApiResponse()
     r = m.apiTask.response
     m.reqActive = false
     if r = invalid or m.closed then return
+    if AdminDash.isExpired(r.statusCode)
+        ' MainScene routes an expired session to sign-in; the account is
+        ' still an administrator, so the entry stays.
+        m.global.sessionExpired = true
+        close()
+        return
+    end if
     if AdminDash.isDenied(r.statusCode)
         ' The server is the real gate: no longer an administrator, so nothing
         ' more is shown and the entry point goes away.

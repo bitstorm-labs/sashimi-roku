@@ -72,6 +72,13 @@ sub init()
 
     m.reqQueue = []
     m.reqActive = false
+    ' A change whose answer never comes (the task died) left OK dead and
+    ' "Saving..." up for good. One change is up to three requests of up to
+    ' 30 s each, so the watchdog waits longer than that without an answer.
+    m.workWatchdog = CreateObject("roSGNode", "Timer")
+    m.workWatchdog.duration = 100
+    m.workWatchdog.observeFieldScoped("fire", "onWorkWatchdog")
+    m.top.appendChild(m.workWatchdog)
 end sub
 
 sub onConfig()
@@ -131,6 +138,7 @@ sub mutate(req as object)
     if m.working then return
     m.working = true
     m.workingLabel.visible = true
+    m.workWatchdog.control = "start"
     req.action = "channelsMutate"
     req.refreshItemId = targetItemId()
     enqueue(req)
@@ -140,6 +148,8 @@ sub onApiResponse()
     r = m.apiTask.response
     if r = invalid then return
     m.reqActive = false
+    ' The task is alive: give a change still queued its full wait.
+    if m.working then m.workWatchdog.control = "start"
     if r.action = "channelsLoad"
         onLoaded(r)
     else if r.action = "channelsMutate"
@@ -172,6 +182,7 @@ end sub
 sub onMutated(r as object)
     m.working = false
     m.workingLabel.visible = false
+    m.workWatchdog.control = "stop"
     if not r.success
         showError(r.error)
         render(currentKey())
@@ -1040,6 +1051,23 @@ sub onConfirmButton()
     else if pending.kind = "delete"
         mutate({ op: "delete", channelId: pending.channelId })
     end if
+end sub
+
+' No answer for the watchdog's whole wait: restart the task (it is not
+' answering; a restart drops what it held), free the screen and say so.
+sub onWorkWatchdog()
+    if not m.working then return
+    m.reqQueue = []
+    m.reqActive = false
+    m.apiTask.control = "STOP"
+    ' Cleared, or the new thread would send the stalled change again (a
+    ' second add, remove or reorder) after the screen has given up on it.
+    m.apiTask.request = invalid
+    m.apiTask.control = "RUN"
+    m.working = false
+    m.workingLabel.visible = false
+    m.global.toastMessage = { message: tr("Couldn't reach the server. Try again.") }
+    render(currentKey())
 end sub
 
 sub showError(message as dynamic)

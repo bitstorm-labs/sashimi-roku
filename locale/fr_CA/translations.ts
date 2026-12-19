@@ -1088,6 +1088,10 @@
         <translation>Impossible de lancer la chaîne. Vérifiez votre connexion.</translation>
     </message>
     <message>
+        <source>Couldn't tune in. Try again.</source>
+        <translation>Impossible de lancer la chaîne. Réessayez.</translation>
+    </message>
+    <message>
         <source>Couldn't update the channel</source>
         <translation>Impossible de mettre à jour la chaîne</translation>
     </message>

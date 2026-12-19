@@ -64,7 +64,8 @@ const suites = {
     'MeasureTests.brs': ['out/source/utils/Measure.brs'],
     'TaskGuardTests.brs': ['out/source/utils/TaskGuard.brs'],
     'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs'],
-    'RedactTests.brs': ['out/source/utils/Redact.brs']
+    'RedactTests.brs': ['out/source/utils/Redact.brs'],
+    'GuideWindowTests.brs': ['out/source/utils/GuideWindow.brs']
 };
 
 // Every module may format its text with I18n (templates, dates), so every

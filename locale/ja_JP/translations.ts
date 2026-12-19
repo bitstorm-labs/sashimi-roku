@@ -1088,6 +1088,10 @@
         <translation>チャンネルを再生できませんでした。接続を確認してください。</translation>
     </message>
     <message>
+        <source>Couldn't tune in. Try again.</source>
+        <translation>チャンネルを再生できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
         <source>Couldn't update the channel</source>
         <translation>チャンネルを更新できませんでした</translation>
     </message>

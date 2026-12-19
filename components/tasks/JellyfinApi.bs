@@ -29,10 +29,10 @@ sub taskLoop()
     port = CreateObject("roMessagePort")
     m.top.observeFieldScoped("request", port)
 
-    ' Process initial request if already set
-    if m.top.request <> invalid
-        answerRequest(m.top.request)
-    end if
+    ' A request written before the thread observed the field; never one a
+    ' watchdog restart cleared (TaskGuard.startRequest).
+    initial = TaskGuard.startRequest(m.top.request)
+    if initial <> invalid then answerRequest(initial)
 
     ' Wait for new requests: each event carries its own request (TaskGuard.requestOf).
     while true
@@ -45,8 +45,10 @@ end sub
 ' A handler that throws still answers (TaskGuard.call): an uncaught error
 ' ended this thread and left every screen on its spinner.
 sub answerRequest(request as object)
+    m.top.busy = true
     failed = TaskGuard.call(processRequest, request, genericFailureMessage())
     if failed <> invalid then m.top.response = failed
+    m.top.busy = false
 end sub
 
 sub processRequest(request as object)
@@ -85,7 +87,10 @@ sub processRequest(request as object)
         return
     end if
     if route = "plex"
-        m.top.response = PlexApi.handle(request)
+        resp = PlexApi.handle(request)
+        ' The side menu tells a stale server's libraries by their context.
+        if action = "getLibraryViews" and resp <> invalid then resp.context = request.context
+        m.top.response = resp
         return
     end if
     ' A sign-in goes to the typed address with no token: the active session's
@@ -113,7 +118,7 @@ sub processRequest(request as object)
     else if action = "getPublicInfo"
         doGetPublicInfo(request)
     else if action = "getLibraryViews"
-        doGetLibraryViews()
+        doGetLibraryViews(request)
     else if action = "getVirtualFolders"
         doGetVirtualFolders()
     else if action = "getResumeItems"
@@ -701,7 +706,7 @@ sub doValidateSession()
     end if
 end sub
 
-sub doGetLibraryViews()
+sub doGetLibraryViews(request as object)
     #if DEBUG
         print "[API] Getting library views"
     #end if
@@ -712,7 +717,7 @@ sub doGetLibraryViews()
         #if DEBUG
             print "[API] Found " + str(result.Items.count()) + " libraries"
         #end if
-        m.top.response = { success: true, action: "getLibraryViews", items: result.Items }
+        m.top.response = { success: true, action: "getLibraryViews", items: result.Items, context: request.context }
     else
         ' Surface the status so the UI can tell "log in again" (401) from
         ' "server unreachable" (0/5xx) instead of spinning forever.
@@ -720,7 +725,7 @@ sub doGetLibraryViews()
         if meta.statusCode <> invalid then code = meta.statusCode
         msg = tr("Could not reach your server.")
         if code = 401 or code = 403 then msg = tr("Your session has expired. Please sign in again.")
-        m.top.response = { success: false, action: "getLibraryViews", error: msg, statusCode: code }
+        m.top.response = { success: false, action: "getLibraryViews", error: msg, statusCode: code, context: request.context }
     end if
 end sub
 

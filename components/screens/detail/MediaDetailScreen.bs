@@ -447,6 +447,13 @@ sub onItemLoaded(response as object)
     end if
     hideLoadError()
 
+    ' Another title reloaded in place (showInPlace): the last one's Request
+    ' Missing Seasons target must not carry over to a series whose own check
+    ' fails or finds nothing.
+    if m.item = invalid or response.item = invalid or m.item.Id <> response.item.Id
+        m.missingTarget = invalid
+        m.missingCheckedFor = ""
+    end if
     m.item = response.item
     item = m.item
     m.itemType = ""
@@ -2413,4 +2420,13 @@ sub applyEpisodeRefresh(response as object)
     end for
     m.selectedEpisodes = response.items
     updateSeasonState()
+end sub
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("watchStateVersion")
+    m.global.unobserveFieldScoped("isAdministrator")
 end sub

@@ -13,6 +13,10 @@ namespace HomeLoad
     const NEWEST_SCAN_S = 600
     ' Coming back to Home after this long refreshes Continue Watching.
     const RETURN_STALE_S = 20
+    ' A load with no answer for this long is stuck (its task died or was
+    ' stopped): longer than any one handler's requests take to time out
+    ' (Http waits 30 s each), so a slow but living load is never cut off.
+    const LOAD_WATCHDOG_S = 90
 
     ' Whether something last done at `lastSecs` (0: never) is due again.
     function due(lastSecs as integer, nowSecs as integer, intervalSecs as integer) as boolean
@@ -53,6 +57,14 @@ namespace HomeLoad
         if dirty then return "full"
         if ageSecs > RETURN_STALE_S then return "light"
         return "none"
+    end function
+
+    ' Whether a load that is `busy` has gone `LOAD_WATCHDOG_S` without an
+    ' answer (`lastAnswerSecs`: when it started or last heard back). Left
+    ' set, its busy flag would make every refresh a no-op for the session.
+    function stalled(busy as boolean, lastAnswerSecs as integer, nowSecs as integer) as boolean
+        if not busy then return false
+        return nowSecs - lastAnswerSecs >= LOAD_WATCHDOG_S
     end function
 
     ' What a row shows after a fetch: the fresh answer when the request

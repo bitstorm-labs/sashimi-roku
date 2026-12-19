@@ -4,6 +4,7 @@ import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/Reminders.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/GuideWindow.bs"
 ' The Stations guide: channels down, time across.
 '
 ' Focus is managed by hand rather than by a RowList. The cells are not uniform —
@@ -82,6 +83,10 @@ sub init()
     m.jumpIndex = 0
     m.chips = []
     m.chipNodes = []
+    ' Serialized requests (enqueue/pumpQueue): a reload and a tune in the same
+    ' tick would otherwise coalesce on the task's request field.
+    m.reqQueue = []
+    m.reqActive = false
     m.chipsGroup = m.top.createChild("Group")
     m.chipsGroup.translation = [CHIPS_X, CHIPS_Y]
     m.viewportW = CONTENT_W - GRID_X - 20
@@ -98,6 +103,9 @@ sub init()
     m.global.observeFieldScoped("channelsRefresh", "onChannelsRefresh")
     ' The Manage Channels chip appears once the administrator flag arrives.
     m.global.observeFieldScoped("isAdministrator", "onAdministratorChanged")
+    ' The clock tick repaints every cell: only while the guide is on screen
+    ' (it is cached, and sits hidden under the player).
+    m.top.observeFieldScoped("visible", "onVisibleChanged")
 
     load()
 end sub
@@ -117,11 +125,33 @@ sub load()
     m.statusLabel.visible = true
     m.statusLabel.text = tr("Loading guide...")
     m.grid.visible = false
-    m.apiTask.request = { action: "getGuide", hours: FETCH_HOURS }
+    enqueue({ action: "getGuide", hours: FETCH_HOURS })
+end sub
+
+sub onVisibleChanged()
+    if m.top.visible and m.rows.count() > 0
+        onTick()
+        m.tickTimer.control = "start"
+    else
+        m.tickTimer.control = "stop"
+    end if
+end sub
+
+sub enqueue(req as object)
+    m.reqQueue.push(req)
+    pumpQueue()
+end sub
+
+sub pumpQueue()
+    if m.reqActive or m.reqQueue.count() = 0 then return
+    m.reqActive = true
+    m.apiTask.request = m.reqQueue.shift()
 end sub
 
 sub onApiResponse()
     r = m.apiTask.response
+    m.reqActive = false
+    pumpQueue()
     if r = invalid then return
     if r.action = "getGuide"
         onGuideLoaded(r)
@@ -154,19 +184,23 @@ sub onGuideLoaded(r as object)
         m.grid.visible = false
         return
     end if
+    hadRows = m.rows.count() > 0
     m.rows = r.rows
-    m.windowStart = nowEpoch()
-    m.jumpIndex = 0
+    now = nowEpoch()
+    m.windowStart = GuideWindow.startAfterLoad(m.windowStart, now, hadRows)
+    kept = hadRows and m.windowStart <> now
     ' A reload (a channel deleted from Manage Channels) can leave focus on a
     ' row that no longer exists.
     if m.rowIndex > m.rows.count() - 1 then m.rowIndex = m.rows.count() - 1
     if m.rowIndex < 0 then m.rowIndex = 0
     buildChips()
+    m.jumpIndex = GuideWindow.jumpAfterLoad(m.jumpIndex, kept, m.chips.count())
+    updateChips()
     buildGrid()
     clampColumn()
     m.statusLabel.visible = false
     m.grid.visible = true
-    m.tickTimer.control = "start"
+    if m.top.visible then m.tickTimer.control = "start"
     updateFocus()
 end sub
 
@@ -771,7 +805,7 @@ sub activate()
     end if
 
     m.pendingChannel = m.rows[m.rowIndex]
-    m.apiTask.request = { action: "getChannelNowPlaying", channelId: m.rows[m.rowIndex].id }
+    enqueue({ action: "getChannelNowPlaying", channelId: m.rows[m.rowIndex].id })
 end sub
 
 sub showDetail(row as object, prog as object)
@@ -801,7 +835,11 @@ sub onTuneResolved(r as object)
 
     itemId = ""
     if r.nowPlaying.ItemId <> invalid then itemId = r.nowPlaying.ItemId
-    if itemId = "" then return
+    if itemId = ""
+        ' Returning silently made OK look dead.
+        m.global.toastMessage = { message: tr("Couldn't tune in. Try again.") }
+        return
+    end if
 
     start = 0
     if r.nowPlaying.StartPositionSeconds <> invalid then start = Int(r.nowPlaying.StartPositionSeconds)
@@ -813,7 +851,7 @@ sub onTuneResolved(r as object)
         breakUntil: r.nowPlaying.BreakUntil
     }
     if r.nowPlaying.NextItemId <> invalid then m.pendingContext.nextItemId = r.nowPlaying.NextItemId
-    m.apiTask.request = { action: "getItem", itemId: itemId, context: "guideTune" }
+    enqueue({ action: "getItem", itemId: itemId, context: "guideTune" })
 end sub
 
 sub onTuneItemLoaded(r as object)
@@ -873,4 +911,13 @@ end function
 sub onOverlayChanged()
     m.top.findNode("background").visible = not m.top.overlay
     m.top.findNode("scrim").visible = m.top.overlay
+end sub
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("channelsRefresh")
+    m.global.unobserveFieldScoped("isAdministrator")
 end sub

@@ -1151,3 +1151,17 @@ sub removeServer(removedId as string)
     if m.svIndex > m.svList.count() then m.svIndex = m.svList.count()
     renderServers()
 end sub
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("wrapped")
+    m.global.unobserveFieldScoped("serverUrl")
+    m.global.unobserveFieldScoped("userId")
+    m.global.unobserveFieldScoped("seerrState")
+    m.global.unobserveFieldScoped("seerrUser")
+    m.global.unobserveFieldScoped("settingsSyncVersion")
+    m.global.unobserveFieldScoped("isAdministrator")
+end sub

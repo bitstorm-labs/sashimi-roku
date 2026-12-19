@@ -87,6 +87,7 @@ function currentTab() as string
 end function
 
 sub onAccountChanged()
+    m.pagingRows = {}
     m.discover = invalid
     m.rows = invalid
     m.searchItems = invalid
@@ -134,6 +135,9 @@ end sub
 sub loadTab()
     if not Seerr.isActive(m.global.seerrState) then return
     m.gen = m.gen + 1
+    ' A row's page that never answered would block that row's paging for
+    ' good; its late answer is dropped by the generation check.
+    m.pagingRows = {}
     tabId = currentTab()
     if tabId = "discover" and m.discover = invalid
         m.messageLabel.text = tr("Loading...")
@@ -174,7 +178,10 @@ sub onResponse()
         end if
         render()
     else if r.action = "discoverMore"
-        m.pagingRows.Delete(r.slider)
+        ' A page asked for before a reload belongs to rows no longer shown:
+        ' appended, it would land in the new rows.
+        if r.context <> m.gen.ToStr() then return
+        if r.slider <> invalid then m.pagingRows.Delete(r.slider)
         if r.success = true then appendDiscover(r)
     else if r.action = "requestList"
         if r.context <> m.gen.ToStr() then return
@@ -484,7 +491,7 @@ sub onDiscoverFocused()
     if not Seerr.rowCanLoadMore(row) or m.pagingRows.DoesExist(row.id) then return
     if not Seerr.nearEnd(f[1], row.items.count()) then return
     m.pagingRows[row.id] = true
-    m.task.request = { action: "discoverMore", slider: row.id, page: row.page + 1 }
+    m.task.request = { action: "discoverMore", slider: row.id, page: row.page + 1, context: m.gen.ToStr() }
 end sub
 
 sub onRequestFocused()
@@ -670,3 +677,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     return false
 end function
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("seerrState")
+    m.global.unobserveFieldScoped("seerrVersion")
+end sub

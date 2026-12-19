@@ -9,6 +9,7 @@ sub main()
     testThrowingHandlerStillAnswers(t)
     testOddRequests(t)
     testHoldsPassword(t)
+    testRestartNeverReplays(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -59,4 +60,16 @@ sub testHoldsPassword(t as object)
     eq(t, "empty password", TaskGuard_holdsPassword({ action: "authenticate", password: "" }), false)
     eq(t, "no password", TaskGuard_holdsPassword({ action: "getItem" }), false)
     eq(t, "cleared field", TaskGuard_holdsPassword(invalid), false)
+end sub
+
+' A watchdog restart clears the request field before RUN; the new thread
+' must not send the stalled request again. A request written before the
+' thread started (RUN and request in one tick) still runs.
+sub testRestartNeverReplays(t as object)
+    eq(t, "cleared to invalid", TaskGuard_startRequest(invalid), invalid)
+    eq(t, "cleared to an empty assocarray", TaskGuard_startRequest({}), invalid)
+    eq(t, "no action", TaskGuard_startRequest({ context: "x" }), invalid)
+    eq(t, "empty action", TaskGuard_startRequest({ action: "" }), invalid)
+    req = { action: "channelsMutate", op: "add" }
+    eq(t, "a written request runs", TaskGuard_actionOf(TaskGuard_startRequest(req)), "channelsMutate")
 end sub
