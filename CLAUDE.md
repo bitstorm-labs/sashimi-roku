@@ -109,7 +109,10 @@ cards from a list's viewer-filtered entries, counts that never read
 DisplayPreferences body that keeps other keys, the 404 prune, creators'
 names, the owner (the Sashimi Lists plugin first, then the self-share, then
 `/Playlists/{id}/Users/{me}`; your own wiped self-share is put back), the
-poster-stack cover's first three titles, the Public toggle's re-read and single re-apply, the copy
+poster-stack cover's first three titles, the Public toggle's re-read and single re-apply (the
+screen's timer asks `publicCheck`; the task never sleeps), which lists skip the
+playlist read (`needsPlaylistInfo`: the plugin names someone else) and the
+Lists page's 50-list cap (`capLists`), the copy
 ("Your list: ..." on your own Home row), the create body that never carries items (12.4 drops the
 self-share otherwise), the Edit List menu, Home rows for
 subscriptions and where they sit, and the owner's moves)

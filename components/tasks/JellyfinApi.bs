@@ -820,10 +820,14 @@ sub doGetNextUp(request as object)
     if result <> invalid and result.Items <> invalid
         ' Jellyfin's Next Up hands a never-started show's special (S0E1, S0E9)
         ' as its next episode. Specials come after the regular seasons.
+        ' Each costs two requests on the task Home shares, so a series is
+        ' looked up once per answer.
+        regularBySeries = {}
         for i = 0 to result.Items.count() - 1
             ep = result.Items[i]
             if ep.ParentIndexNumber <> invalid and ep.ParentIndexNumber = 0 and ep.SeriesId <> invalid
-                regular = firstRegularEpisode(ep.SeriesId, true)
+                if not regularBySeries.DoesExist(ep.SeriesId) then regularBySeries[ep.SeriesId] = firstRegularEpisode(ep.SeriesId, true)
+                regular = regularBySeries[ep.SeriesId]
                 if regular <> invalid then result.Items[i] = regular
             end if
         end for
@@ -875,6 +879,10 @@ sub doGetChannelNowPlaying(request as object)
     }
 end sub
 
+' Each channel's NowPlaying on Home's SashimiTV row: a request per channel on
+' the task Home shares, so each gets less than the usual 30 s.
+const CHANNEL_NOW_TIMEOUT_MS = 6000
+
 ' Everything the Stations row needs, in one request.
 '
 ' The row needs three things the server keeps apart: the channel list, what
@@ -903,7 +911,7 @@ sub doGetChannelCards()
         if id = "" then continue for
 
         meta = {}
-        now = Http.getJson(Http.apiUrl("/VirtualChannels/" + id + "/NowPlaying"), meta)
+        now = Http.getJson(Http.apiUrl("/VirtualChannels/" + id + "/NowPlaying"), meta, CHANNEL_NOW_TIMEOUT_MS)
         card = {
             channelId: id,
             channelLogo: valueOr(channel.Logo, ""),
@@ -927,8 +935,11 @@ sub doGetChannelCards()
             if card.nextItemId <> "" then wantedIds[card.nextItemId] = true
         else if meta.statusCode <> 204 and not isOkStatus(valueOrNumber(meta.statusCode, 0))
             ' Not off air: the schedule could not be read, and a card that
-            ' said "off air" would be a guess.
+            ' said "off air" would be a guess. One failure fails the row, so
+            ' the other channels are not asked (with the server gone, that
+            ' was a timeout per channel while Home waited on this task).
             failed = true
+            exit for
         end if
         cards.push(card)
     end for
@@ -2432,13 +2443,27 @@ function specialsCount(parentId as string, isPlayed as dynamic) as integer
     return 0
 end function
 
+' specialsCount for a series, in one request instead of two: its episodes
+' numbered in season 0 (/Items filters on ParentIndexNumber). Only for a
+' series id: doGetItems may pass a season, which specialsCount answers 0 for.
+function seriesSpecialsCount(seriesId as string, isPlayed as dynamic) as integer
+    url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + seriesId
+    url += "&Recursive=true&IncludeItemTypes=Episode&ParentIndexNumber=0&Limit=0&EnableImages=false&EnableUserData=false"
+    if isPlayed <> invalid
+        if isPlayed then url += "&IsPlayed=true" else url += "&IsPlayed=false"
+    end if
+    counted = Http.getJson(url)
+    if counted <> invalid and counted.TotalRecordCount <> invalid then return counted.TotalRecordCount
+    return 0
+end function
+
 ' The first regular (non-special) episode of a series, optionally unwatched.
 ' `status` (optional AA) gets failed = true when the request itself failed,
 ' which invalid alone cannot say apart from "no such episode".
 function firstRegularEpisode(seriesId as string, unplayedOnly as boolean, status = invalid as dynamic) as dynamic
     isPlayed = invalid
     if unplayedOnly then isPlayed = false
-    skip = specialsCount(seriesId, isPlayed)
+    skip = seriesSpecialsCount(seriesId, isPlayed)
     url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + seriesId
     url += "&Recursive=true&IncludeItemTypes=Episode&SortBy=ParentIndexNumber,IndexNumber&Limit=1"
     url += "&StartIndex=" + skip.toStr()

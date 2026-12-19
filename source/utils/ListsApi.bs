@@ -17,6 +17,11 @@ import "pkg:/source/utils/Quality.bs"
 ' /Users is readable by every user.
 namespace ListsApi
 
+    ' The most lists the Lists page loads: the viewer's own and subscribed
+    ' ones always, then others' public lists in name order up to this. Each
+    ' list costs at least one request on the shared task.
+    const OVERVIEW_LIST_CAP = 50
+
     function handle(request as object, me as string) as object
         op = request.op
         if op = "overview" then return overview(me)
@@ -28,6 +33,7 @@ namespace ListsApi
         if op = "subscribe" or op = "unsubscribe" then return editSubs(me, request)
         if op = "rename" then return update(request.listId, { Name: request.name })
         if op = "setPublic" then return setPublic(request.listId, request.isPublic = true)
+        if op = "publicCheck" then return publicCheck(request.listId, request.isPublic = true, request.reapplied = true)
         if op = "remove" then return result(Http.send("DELETE", "/Playlists/" + request.listId + "/Items?entryIds=" + request.entryId))
         if op = "move" then return result(Http.send("POST", "/Playlists/" + request.listId + "/Items/" + request.entryId + "/Move/" + request.index.ToStr()))
         if op = "delete" then return result(Http.send("DELETE", "/Items/" + request.listId))
@@ -50,24 +56,26 @@ namespace ListsApi
         return result(Http.send("POST", "/Playlists/" + listId, body))
     end function
 
-    ' Public/Private as the server has it (ListsModel.publicStep): sent, re-read
-    ' ~2 s later, re-sent once if a queued refresh undid it, and re-read again.
-    ' isPublic is what the server ended up with; the page reloads from it.
+    ' Public/Private as the server has it (ListsModel.publicStep): sent here,
+    ' then the screen re-reads it ~2 s later with publicCheck (a timer there).
+    ' Sleeping between the two here held the task, and every request queued
+    ' behind it, for 4-6 s.
     function setPublic(listId as string, wanted as boolean) as object
         r = update(listId, { IsPublic: wanted })
         if not r.success then return r
-        reapplied = false
-        while true
-            sleep(2000)
-            pi = info(listId)
-            if not pi.ok or type(pi.data) <> "roAssociativeArray" then return { success: true, isPublic: wanted, step: "done" }
-            server = (pi.data.OpenAccess = true)
-            said = ListsModel.publicStep(wanted, server, reapplied)
-            if said <> "reapply" then return { success: true, isPublic: server, step: said }
-            update(listId, { IsPublic: wanted })
-            reapplied = true
-        end while
-        return r
+        return { success: true, isPublic: wanted, step: "sent" }
+    end function
+
+    ' One re-read after setPublic: "done", "reverted", or "reapply" (a queued
+    ' refresh undid it, so it is sent once more and the screen checks again
+    ' with reapplied). isPublic is what the server has; the page reloads from it.
+    function publicCheck(listId as string, wanted as boolean, reapplied as boolean) as object
+        pi = info(listId)
+        if not pi.ok or type(pi.data) <> "roAssociativeArray" then return { success: true, isPublic: wanted, step: "done" }
+        server = (pi.data.OpenAccess = true)
+        said = ListsModel.publicStep(wanted, server, reapplied)
+        if said = "reapply" then update(listId, { IsPublic: wanted })
+        return { success: true, isPublic: server, step: said }
     end function
 
     ' ---------- Who made it ----------
@@ -130,10 +138,17 @@ namespace ListsApi
     end function
 
     ' The viewer's own titles on the list, parental limits applied by the server.
-    function entries(listId as string, me as string) as object
+    ' light: only what a count, a cover or the duplicate check reads (the
+    ' Lists page, Add to List) -- no streams, paths, Spotlight text or user
+    ' data, which made each list's answer many times larger.
+    function entries(listId as string, me as string, light = false as boolean) as object
         path = "/Playlists/" + listId + "/Items?userId=" + me
-        path += "&Fields=PrimaryImageAspectRatio,MediaStreams,Path," + ListLayout.SPOTLIGHT_FIELDS()
-        path += "&EnableImageTypes=Primary,Backdrop,Thumb&EnableUserData=true"
+        if light
+            path += "&EnableImageTypes=Primary&EnableUserData=false"
+        else
+            path += "&Fields=PrimaryImageAspectRatio,MediaStreams,Path," + ListLayout.SPOTLIGHT_FIELDS()
+            path += "&EnableImageTypes=Primary,Backdrop,Thumb&EnableUserData=true"
+        end if
         r = Http.send("GET", path)
         items = []
         if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray" then items = Quality.slim(r.data.Items)
@@ -178,16 +193,26 @@ namespace ListsApi
         all = allLists(me)
         if all = invalid then return { success: false }
         owners = pluginOwners(idsOf(all))
-        for each p in all
-            pi = info(p.Id)
-            if not pi.ok then continue for
-            e = entries(p.Id, me)
-            o = ownerOf(p.Id, owners[p.Id], pi.data, who, me)
+        for each p in ListsModel.capLists(all, owners, subscribed, me, OVERVIEW_LIST_CAP)
+            if ListsModel.needsPlaylistInfo(owners[p.Id], me)
+                pi = info(p.Id)
+                if not pi.ok then continue for
+                e = entries(p.Id, me, true)
+                o = ownerOf(p.Id, owners[p.Id], pi.data, who, me)
+                isPublic = (pi.data.OpenAccess = true)
+            else
+                ' Someone else's, by the plugin: no playlist read. Its
+                ' visibility is never drawn on another's card.
+                e = entries(p.Id, me, true)
+                if not e.ok then continue for
+                o = ListsModel.resolveOwner(owners[p.Id], invalid, who, me, invalid)
+                isPublic = true
+            end if
             lists.push({
                 id: p.Id,
                 name: textOf(p.Name),
                 cover: ListsModel.coverArt(e.items),
-                isPublic: (pi.data.OpenAccess = true),
+                isPublic: isPublic,
                 ownerName: o.name,
                 isMine: o.isMine,
                 count: ListsModel.visibleCount(e.items),
@@ -331,10 +356,16 @@ namespace ListsApi
             end for
         end if
         for each s in prefs.subs
-            pi = info(s.id)
-            if not pi.ok
-                if ListsModel.isGone(pi.code) then missing.push(s.id)
-                continue for
+            ' The playlist read is only for its owner (and a 404); with the
+            ' plugin naming someone else, the entries' own 404 says gone.
+            playlist = invalid
+            if ListsModel.needsPlaylistInfo(owners[s.id], me)
+                pi = info(s.id)
+                if not pi.ok
+                    if ListsModel.isGone(pi.code) then missing.push(s.id)
+                    continue for
+                end if
+                playlist = pi.data
             end if
             e = entries(s.id, me)
             if not e.ok
@@ -343,7 +374,7 @@ namespace ListsApi
             end if
             name = ""
             if listNames.DoesExist(s.id) then name = listNames[s.id]
-            o = ownerOf(s.id, owners[s.id], pi.data, who, me)
+            o = ownerOf(s.id, owners[s.id], playlist, who, me)
             rows.push({ id: s.id, name: name, ownerName: o.name, isMine: o.isMine, items: e.items, seen: s.seen })
         end for
         if missing.count() > 0 then writeSubs(me, { op: "prune", missing: missing })
@@ -373,10 +404,13 @@ namespace ListsApi
         if all = invalid then all = []
         owners = pluginOwners(idsOf(all))
         for each p in all
+            ' Only the viewer's own lists are offered: one the plugin says is
+            ' someone else's costs no request at all.
+            if not ListsModel.needsPlaylistInfo(owners[p.Id], me) then continue for
             pi = info(p.Id)
             if not pi.ok then continue for
             if not ownerOf(p.Id, owners[p.Id], pi.data, who, me).isMine then continue for
-            e = entries(p.Id, me)
+            e = entries(p.Id, me, true)
             lists.push({
                 id: p.Id,
                 name: textOf(p.Name),

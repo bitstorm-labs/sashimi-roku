@@ -893,6 +893,7 @@ namespace Seerr
         size = 0#
         sizeLeft = 0#
         for each dl in getArr(media, "downloadStatus")
+            if not isAA(dl) then continue for
             sz = dbl(dl.size)
             if sz <= 0 then continue for
             sl = dbl(dl.sizeLeft)
@@ -1266,6 +1267,16 @@ namespace Seerr
             end if
         end for
         return out
+    end function
+
+    ' Whether any of Discover's calls got an HTTP answer (code 0 is a timeout,
+    ' below that the transfer never connected). None did: Seerr is down, and
+    ' nothing more is asked of it.
+    function anyAnswered(codes as object) as boolean
+        for each c in codes
+            if c > 0 then return true
+        end for
+        return false
     end function
 
     ' A row with nothing in it (a watchlist the account doesn't have, say) is

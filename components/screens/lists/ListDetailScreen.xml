@@ -33,6 +33,8 @@
         <Label id="statusLabel" text="" color="#888888FF" width="1680" translation="[120, 700]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
+        <!-- The Public toggle's re-read (ListsApi.publicCheck). -->
+        <Timer id="publicTimer" repeat="false" duration="2" />
         <JellyfinApi id="apiTask" />
     </children>
 </component>

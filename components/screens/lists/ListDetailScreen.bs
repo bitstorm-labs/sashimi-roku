@@ -21,6 +21,9 @@ sub init()
     m.apiTask = m.top.findNode("apiTask")
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
+    m.publicTimer = m.top.findNode("publicTimer")
+    m.publicTimer.observeFieldScoped("fire", "onPublicTimer")
+    m.publicCheck = invalid ' { isPublic, reapplied } while a Public toggle settles
     m.buttons.observeFieldScoped("activatedKind", "onButton")
     m.buttons.observeFieldScoped("goDown", "onButtonsDown")
     m.grid.observeFieldScoped("itemSelected", "onGridSelected")
@@ -109,16 +112,30 @@ sub onApiResponse()
                 toast(tr("Couldn't delete the list. Check your connection."))
             end if
         else if r.op = "setPublic"
-            ' The task re-read the server; the reload shows what it has.
+            ' Sent: the server is re-read in ~2 s (a queued refresh can undo
+            ' it), off the task so nothing else waits on the settle.
             if r.success
+                m.publicCheck = { isPublic: r.isPublic = true, reapplied: false }
+                m.publicTimer.control = "stop"
+                m.publicTimer.control = "start"
+            else
+                toast(tr("Couldn't update. Check your connection."))
+                load()
+            end if
+        else if r.op = "publicCheck"
+            if r.step = "reapply" and m.publicCheck <> invalid
+                ' Sent again; one more look.
+                m.publicCheck.reapplied = true
+                m.publicTimer.control = "stop"
+                m.publicTimer.control = "start"
+            else
+                m.publicCheck = invalid
                 changed()
                 said = ""
                 if r.step <> invalid then said = r.step
                 toast(ListsModel.publicMessage(r.isPublic = true, said))
-            else
-                toast(tr("Couldn't update. Check your connection."))
+                load()
             end if
-            load()
         else
             ' rename / remove / move
             if r.success then changed() else toast(tr("Couldn't update. Check your connection."))
@@ -338,6 +355,11 @@ function menuPick() as string
     if items = invalid or idx = invalid or idx < 0 or idx >= items.count() then return ""
     return items[idx].kind
 end function
+
+sub onPublicTimer()
+    if m.publicCheck = invalid then return
+    send({ action: "lists", op: "publicCheck", isPublic: m.publicCheck.isPublic, reapplied: m.publicCheck.reapplied })
+end sub
 
 sub onEditButton()
     kind = menuPick()
