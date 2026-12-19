@@ -298,4 +298,54 @@ namespace LibraryView
         return Int(LibraryView.number(value))
     end function
 
+    ' ---------- Loading: stale answers and the re-entry refresh ----------
+
+    ' The watch-state refresh on re-entry asks for at most this many items.
+    ' It used to ask for every page the viewer had scrolled through in one
+    ' request (1500 titles after a long browse) and rebuild every ContentNode,
+    ' a hitch and a memory spike on a low-end Roku.
+    const REFRESH_CAP = 200
+
+    function refreshLimit(loaded as integer) as integer
+        if loaded > REFRESH_CAP then return REFRESH_CAP
+        return loaded
+    end function
+
+    ' A getItems request's context: what it is ("", "refresh") and the load
+    ' generation it belongs to. A new sort, filter or letter starts a new
+    ' generation, so a page still in flight from the old one is recognised
+    ' and dropped instead of appended after the fresh first page.
+    function answerContext(kind as string, gen as integer) as string
+        return kind + "@" + gen.ToStr()
+    end function
+
+    function answerKind(context as dynamic) as string
+        if not LibraryView.isText(context) then return ""
+        at = Instr(1, context, "@")
+        if at = 0 then return context
+        return Left(context, at - 1)
+    end function
+
+    function isCurrentAnswer(context as dynamic, gen as integer) as boolean
+        if not LibraryView.isText(context) then return false
+        at = Instr(1, context, "@")
+        if at = 0 then return false
+        return Mid(context, at + 1) = gen.ToStr()
+    end function
+
+    ' Whether a refresh's answer (`freshIds`, asked for `limit` items) can be
+    ' patched into the grid's first items in place (`loadedIds`, the ids of
+    ' the first of the `loadedCount` items on the grid): the same titles in
+    ' the same order. Fewer than asked for and fewer than are loaded means titles
+    ' went away; any difference means the order changed. Either way the grid
+    ' is rebuilt from the answer instead.
+    function refreshPatchable(loadedIds as object, loadedCount as integer, freshIds as object, limit as integer) as boolean
+        if freshIds.count() > loadedCount or freshIds.count() > loadedIds.count() then return false
+        if freshIds.count() < limit and freshIds.count() < loadedCount then return false
+        for i = 0 to freshIds.count() - 1
+            if freshIds[i] = "" or freshIds[i] <> loadedIds[i] then return false
+        end for
+        return true
+    end function
+
 end namespace

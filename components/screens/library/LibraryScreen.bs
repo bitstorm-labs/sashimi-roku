@@ -48,6 +48,9 @@ sub init()
     m.isLoading = false
     m.gridContent = invalid
     m.reqQueue = []             ' serialized API requests (avoid coalescing)
+    ' Bumped by every load from the top (sort, filter, letter, retry): an
+    ' answer from an older generation is dropped (LibraryView.isCurrentAnswer).
+    m.loadGen = 0
     m.reqActive = false
     m.refreshFocusIndex = -1    ' grid index to restore after a watch-state refresh
     ' This library's view mode (#140), read from the registry once the
@@ -234,6 +237,7 @@ sub loadItems(startIndex as integer)
     m.isLoading = true
     m.lastLoadTime = CreateObject("roDateTime").AsSeconds()
     if startIndex = 0
+        m.loadGen = m.loadGen + 1
         m.loadingLabel.visible = true
         m.posterGrid.visible = false
         hideStatus()
@@ -243,8 +247,9 @@ sub loadItems(startIndex as integer)
 end sub
 
 ' Watch-state refresh on re-entry. Re-fetching just the first page would throw
-' away every page the user had scrolled through, so ask for exactly the window
-' they already have and restore the focused index once it lands.
+' away every page the user had scrolled through, so the first
+' LibraryView.REFRESH_CAP items are asked for and patched into the grid in
+' place (onRefreshLoaded); pages past them keep what they had.
 sub refreshItems()
     if m.loadedItems = 0
         loadItems(0)
@@ -255,7 +260,7 @@ sub refreshItems()
     m.refreshFocusIndex = m.posterGrid.itemFocused
     ' No spinner and no hidden grid: the current view stays usable, and a failed
     ' refresh then changes nothing on screen.
-    enqueue(itemsRequest(0, m.loadedItems, "refresh"))
+    enqueue(itemsRequest(0, LibraryView.refreshLimit(m.loadedItems), "refresh"))
 end sub
 
 function itemsRequest(startIndex as integer, limit as integer, context as string) as object
@@ -274,7 +279,7 @@ function itemsRequest(startIndex as integer, limit as integer, context as string
     ' inside the letter view and keep the active filters.
     if m.nameStartsWith <> "" then req.nameStartsWith = m.nameStartsWith
     if m.nameLessThan <> "" then req.nameLessThan = m.nameLessThan
-    if context <> "" then req.context = context
+    req.context = LibraryView.answerContext(context, m.loadGen)
     return req
 end function
 
@@ -308,7 +313,11 @@ sub onShuffleResult(response as object)
 end sub
 
 sub onItemsLoaded(response as object)
-    isRefresh = (response.context <> invalid and response.context = "refresh")
+    ' A page or refresh from before a new sort, filter or letter: the load
+    ' that replaced it is in flight and owns the grid.
+    if not LibraryView.isCurrentAnswer(response.context, m.loadGen) then return
+    isRefresh = (LibraryView.answerKind(response.context) = "refresh")
+    if isRefresh and response.success and onRefreshLoaded(response) then return
     m.isLoading = false
     m.loadingLabel.visible = false
     if not response.success
@@ -352,7 +361,8 @@ sub onItemsLoaded(response as object)
         child.description = Entities.decode(item.Overview)
         child.HDPosterUrl = modeUrl(child)
 
-        child.addFields({ itemJson: "", isCircular: false })
+        child.addFields({ itemJson: "", isCircular: false, itemId: "" })
+        if item.Id <> invalid then child.itemId = item.Id
         child.isCircular = m.isYouTube
         ' Thread forceYouTubeStyle to the detail screen (tvOS parity)
         if m.isYouTube then item._forceYouTube = true
@@ -382,6 +392,44 @@ sub onItemsLoaded(response as object)
         focusContent()
     end if
 end sub
+
+' A refresh whose titles are the grid's first ones, in order: their watch
+' state is patched into the existing ContentNodes instead of rebuilding the
+' grid. False when it cannot be (onItemsLoaded rebuilds from the answer).
+function onRefreshLoaded(response as object) as boolean
+    if m.gridContent = invalid or response.items = invalid then return false
+    freshIds = []
+    for each item in response.items
+        if item.Id <> invalid then freshIds.push(item.Id) else freshIds.push("")
+    end for
+    loadedIds = []
+    n = freshIds.count()
+    if n > m.loadedItems then n = m.loadedItems
+    for i = 0 to n - 1
+        loadedIds.push(m.gridContent.getChild(i).itemId)
+    end for
+    limit = LibraryView.refreshLimit(m.loadedItems)
+    if not LibraryView.refreshPatchable(loadedIds, m.loadedItems, freshIds, limit) then return false
+    m.isLoading = false
+    m.loadingLabel.visible = false
+    for i = 0 to freshIds.count() - 1
+        item = response.items[i]
+        child = m.gridContent.getChild(i)
+        child.infoLine = LibraryView.infoLine(item)
+        child.played = LibraryView.played(item)
+        child.progress = LibraryView.progress(item)
+        if m.isYouTube then item._forceYouTube = true
+        child.itemJson = FormatJSON(item)
+    end for
+    ' The item components draw a node's fields when it is handed to them, so
+    ' the grid is given its (same) content again and put back where it was.
+    focusIndex = m.refreshFocusIndex
+    m.refreshFocusIndex = -1
+    if m.artworkReleased then return true   ' restoreArtwork re-assigns it
+    m.posterGrid.content = m.gridContent
+    if focusIndex > 0 then m.posterGrid.jumpToItem = focusIndex
+    return true
+end function
 
 ' A failed load used to hide the spinner and return, leaving a bare dark screen
 ' with focus on nothing. Whatever is already on screen stays; only an empty grid
