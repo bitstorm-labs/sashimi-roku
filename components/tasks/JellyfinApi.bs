@@ -1360,9 +1360,6 @@ sub doGetItems(request as object)
 
     if parentId <> "" then url += "&ParentId=" + parentId
 
-    if request.includeTypes <> invalid and request.includeTypes <> ""
-        url += "&IncludeItemTypes=" + request.includeTypes
-    end if
     if request.isPlayed <> invalid
         if request.isPlayed
             url += "&IsPlayed=true"
@@ -1705,11 +1702,12 @@ sub doSearch(request as object)
 end sub
 
 ' The Auto streaming-bitrate cap: measured downstream (m.global.measuredBitrate)
-' with headroom, or a default keyed on where the server is until measured.
-function autoBitrateCapBps(serverUrl as string) as integer
+' with headroom; until measured, the link's sustained readings for a remote
+' server, else a default keyed on where the server is.
+function autoBitrateCapBps(serverUrl as string, sustained as integer) as integer
     measured = 0
     if m.global.measuredBitrate <> invalid then measured = m.global.measuredBitrate
-    return StreamQuality.autoCapBps(measured, StreamQuality.isLocalServer(serverUrl))
+    return StreamQuality.autoCapWithReadings(measured, StreamQuality.isLocalServer(serverUrl), sustained)
 end function
 
 ' Estimate downstream bandwidth (bits/sec) from Playback/BitrateTest. Runs on
@@ -1830,7 +1828,8 @@ sub doGetPlaybackStream(request as object)
     ' Wi-Fi it is also held to what playback has sustained there before
     ' (StreamQuality.linkCapBps): the burst probe reads Wi-Fi's peak.
     wired = Throughput.isWired()
-    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(Http.baseUrl()), wired, Throughput.sustainedBps(Http.baseUrl(), wired))
+    sustained = Throughput.sustainedBps(Http.baseUrl(), wired)
+    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(Http.baseUrl(), sustained), wired, sustained)
     maxWidth = StreamQuality.autoMaxWidth(streamingBitrate)
     if maxBitrate > 0
         streamingBitrate = maxBitrate
@@ -1912,11 +1911,9 @@ sub doGetPlaybackStream(request as object)
         streamFormat = "mp4"
         playMethod = "DirectStream"
     else
-        container = "mp4"
-        if ms.Container <> invalid and ms.Container <> "" then container = ms.Container
         msId = ""
         if ms.Id <> invalid then msId = ms.Id
-        streamUrl = Http.apiUrl("/Videos/" + itemId + "/stream." + container) + "?Static=true&MediaSourceId=" + msId + "&api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
+        streamUrl = Http.apiUrl("/Videos/" + itemId + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + msId + "&api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
         streamFormat = "mp4"
         ' Static=true = original file untouched -> Direct Play (not a remux)
         playMethod = "DirectPlay"
@@ -1960,7 +1957,9 @@ sub doGetPlaybackStream(request as object)
                 subTracks.push({ index: s.Index, title: t, isForced: forced, isDefault: isDef, language: lang })
             else if s.Type = "Audio"
                 if t = "" then t = tr("Audio %1").Replace("%1", str(s.Index).Trim())
-                audTracks.push({ index: s.Index, title: t, isDefault: isDef, language: lang })
+                ' name: the stream's own title ("Commentary"), which tells a
+                ' commentary apart (LanguagePrefs.isCommentary).
+                audTracks.push({ index: s.Index, title: t, name: s.Title, isDefault: isDef, language: lang })
             else if s.Type = "Video" and videoRes = ""
                 w = 0
                 h = 0
@@ -2116,10 +2115,16 @@ end function
 ' re-encode alike, since the audio was copied each time).
 function rokuCapabilities() as object
     di = CreateObject("roDeviceInfo")
-    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, surround: false, uhd: false, dolbyVision: false }
+    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
     if di = invalid then return deviceCaps
     deviceCaps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
     deviceCaps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
+    ' Every Roku decodes H.264 High to level 4.1; many HD models to 4.2, 4K
+    ' models to 5.1. Asked in that order, highest first.
+    decodes51 = canDecode(di.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "5.1" }))
+    decodes42 = false
+    if not decodes51 then decodes42 = canDecode(di.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "4.2" }))
+    deviceCaps.h264Level = StreamQuality.h264MaxLevel(decodes51, decodes42)
     deviceCaps.aac6 = canDecode(di.CanDecodeAudio({ Codec: "aac", ChCnt: 6 }))
     deviceCaps.hevc = canDecode(di.CanDecodeVideo({ Codec: "hevc" }))
     channels = LCase(di.GetAudioOutputChannel())
@@ -2153,11 +2158,12 @@ function rokuDeviceProfile(streamingBitrate as integer, deviceCaps = invalid as 
     ' bitrate cap alone leaves the server encoding at the source resolution).
     codecProfiles = sound.profiles
     conditions = StreamQuality.videoConditions(deviceCaps.uhd, maxWidth)
-    if conditions.count() > 0
-        for each codec in ["h264", "hevc"]
-            codecProfiles.push({ Type: "Video", Codec: codec, Conditions: conditions })
-        end for
-    end if
+    ' H.264 always carries the decoder's own limits (bit depth, profile,
+    ' level) on top of the size limits.
+    h264 = StreamQuality.h264Conditions(deviceCaps.h264Level)
+    h264.append(conditions)
+    codecProfiles.push({ Type: "Video", Codec: "h264", Conditions: h264 })
+    if conditions.count() > 0 then codecProfiles.push({ Type: "Video", Codec: "hevc", Conditions: conditions })
     ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
     if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
 

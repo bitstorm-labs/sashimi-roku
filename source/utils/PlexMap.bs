@@ -299,6 +299,9 @@ namespace PlexMap
                         Codec: txt(s.codec)
                         Language: txt(s.languageCode)
                         DisplayTitle: txt(s.displayTitle)
+                        ' The stream's own title ("Commentary"); Plex leaves it
+                        ' out of displayTitle.
+                        Title: txt(s.title)
                         IsDefault: s.default = true
                         IsForced: s.forced = true
                         IsExternal: kind = "Subtitle" and txt(s.key) <> ""

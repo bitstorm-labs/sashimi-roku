@@ -22,6 +22,23 @@ sub main()
     eq(t, "preferred present beats untagged default", LanguagePrefs_audioChipLabel([aud(1, invalid, true), aud(2, "jpn", false)], "ja"), "Japanese")
     eq(t, "unknown code shows upper-cased", LanguagePrefs_audioChipLabel([aud(1, "tlh", true)], ""), "TLH")
 
+    ' The player's start-of-playback pick in the preferred language: the
+    ' default-flagged track, then the first, never a commentary or audio
+    ' description while an ordinary track has the language.
+    film = [aud(1, "eng", false), aud(2, "eng", true), aud(3, "fra", false)]
+    film[0].title = "English - Commentary - AAC - Stereo"
+    eq(t, "default-flagged in language", LanguagePrefs_preferredAudioIndex(film, "en"), 2)
+    film[1].isDefault = false
+    eq(t, "commentary first, main second", LanguagePrefs_preferredAudioIndex(film, "en"), 2)
+    plex = [aud(4, "eng", false), aud(5, "eng", false)]
+    plex[0].title = "English (AAC Stereo)"
+    plex[0].name = "Audio Description"
+    eq(t, "Plex stream title marks description", LanguagePrefs_preferredAudioIndex(plex, "en"), 5)
+    eq(t, "only commentary in language still plays", LanguagePrefs_preferredAudioIndex([film[0], film[2]], "en"), 1)
+    eq(t, "first ordinary track without a default", LanguagePrefs_preferredAudioIndex([aud(7, "eng", false), aud(8, "eng", false)], "en"), 7)
+    eq(t, "no match", LanguagePrefs_preferredAudioIndex(film, "de"), -1)
+    eq(t, "no preference", LanguagePrefs_preferredAudioIndex(film, ""), -1)
+
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
 end sub

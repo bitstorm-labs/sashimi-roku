@@ -94,24 +94,27 @@ namespace PlexPlayback
 
     ' The query of /video/:/transcode/universal/decision, and of start.m3u8
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
-    ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, forceDirectPlay,
-    ' subtitleStreamId?, audioStreamId?, offsetMs, clientId?, audioCaps? }.
+    ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, noVideoCopy?,
+    ' forceDirectPlay, subtitleStreamId?, audioStreamId?, offsetMs, clientId?,
+    ' audioCaps? }.
     ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
     ' subtitles=none: with "burn" Plex burned the part's stored subtitle
     ' (the one this Roku had just picked, or another client's) whatever the
     ' query said, so Off left it on screen.
     function decisionQuery(o as object) as object
         burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
-        ' A forced transcode (a direct-play failure retry, a step-down, the
-        ' hero trailer's cap) and a burned subtitle both need the video
-        ' re-encoded, so a copy is not allowed either, as on Jellyfin.
-        reencode = o.forceTranscode = true or burn
+        ' A forced transcode (a direct-play failure retry, a step-down) rules
+        ' out direct play only, as Jellyfin's does: a remux into HLS is still
+        ' allowed, and Plex re-encodes anyway when the video breaks the cap
+        ' or the profile. Forbidding the copy made every retry a full video
+        ' encode (slow starts, "transcoder busy" on a weak server). A burned
+        ' subtitle and the hero trailer's cap (noVideoCopy) do need the
+        ' video re-encoded.
+        reencode = burn or o.noVideoCopy = true
         directPlay = "1"
         directStream = "1"
-        if reencode
-            directPlay = "0"
-            directStream = "0"
-        end if
+        if reencode or o.forceTranscode = true then directPlay = "0"
+        if reencode then directStream = "0"
         ' Always Play Original asks for the file, unless a burned subtitle
         ' needs the re-encode (the explicit choice wins, as on Jellyfin).
         if o.forceDirectPlay = true and not burn then directPlay = "1"
@@ -234,7 +237,7 @@ namespace PlexPlayback
                 out.subtitleTracks.Push({ index: s.Index, title: title, isForced: s.IsForced = true, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Audio"
                 if title = "" then title = tr("Audio %1").Replace("%1", PlexMap.txt(s.Index))
-                out.audioTracks.Push({ index: s.Index, title: title, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
+                out.audioTracks.Push({ index: s.Index, title: title, name: PlexMap.txt(s.Title), isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Video" and out.videoResolution = ""
                 out.videoResolution = resolutionLabel(intOf(s.Width), intOf(s.Height))
                 out.videoCodec = UCase(PlexMap.txt(s.Codec))

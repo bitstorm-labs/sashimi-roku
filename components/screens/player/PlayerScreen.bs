@@ -240,6 +240,10 @@ sub init()
     m.curSegment = invalid
     m.skipVisible = false
     m.forceTranscode = false
+    ' A copied-video stream failed to start: re-encode from now on, so a
+    ' retry never asks for the same remux (PlayerSession.errorRetry).
+    m.noVideoCopy = false
+    m.streamFormat = ""
     ' Auto-skip guard: each segment is auto-skipped at most once per playback
     ' (keyed by segType+startSec) so a user who seeks back into it isn't yanked
     ' forward again — the manual pill still lets them re-skip.
@@ -255,6 +259,9 @@ sub init()
     ' Serialized API requests (task field coalesces back-to-back sets)
     m.reqQueue = []
     m.reqBusy = false
+    ' Stream requests sent and not yet answered: an answer with a newer one
+    ' still out is superseded (PlayerSession.streamSuperseded).
+    m.streamReqs = 0
 
     ' One terminal-error modal at a time: the stall watchdog and the video's
     ' own error state can both fire for the same failure.
@@ -264,7 +271,7 @@ end sub
 ' ---------- Request queue ----------
 
 sub enqueue(req as object)
-    m.reqQueue.push(req)
+    m.reqQueue = PlayerSession.enqueued(m.reqQueue, req)
     pumpQueue()
 end sub
 
@@ -343,6 +350,7 @@ sub requestStream(item as object)
     if m.closed then return
     req = { action: "getPlaybackStream", itemId: item.Id }
     if m.forceTranscode then req.forceTranscode = true
+    if m.noVideoCopy then req.allowVideoStreamCopy = false
     ' Force Direct Play: ask the server for a direct-play/direct-stream source
     ' and never proactively transcode. The adaptive fallbacks (HLS retry /
     ' bitrate step-down) are also disabled while this is on (see onVideoState).
@@ -364,6 +372,7 @@ sub requestStream(item as object)
     ' queue is serialized) so the server is not running two.
     stopLiveEncode()
     m.lastJumpAt = m.clock.TotalSeconds()
+    m.streamReqs = m.streamReqs + 1
     enqueue(req)
     armStallWatchdog()
 end sub
@@ -482,16 +491,18 @@ sub considerSustainedUpgrade()
     if m.lastQualityChangeAt >= 0 then sinceChange = now - m.lastQualityChangeAt
     probed = 0
     if m.global.probedBitrate <> invalid then probed = m.global.probedBitrate
+    sustained = sustainedForUpgrade()
     ctx = {
         ' A quality the viewer picked (here or in Settings) is never overridden.
         isAuto: (m.qualityBps = 0 and AppSettings.maxBitrateBps() = 0)
         isWired: m.isWired
         isTranscoding: (m.playMethod = "Transcode")
         isBusy: (m.video.state <> "playing" or m.isPaused or m.errorDialogUp or m.pendingStartSecs >= 0)
-        autoCap: StreamQuality.autoCapBps(probed, StreamQuality.isLocalServer(m.global.serverUrl))
+        ' No probe reading: what this link has sustained stands in for it.
+        autoCap: StreamQuality.autoCapWithReadings(probed, StreamQuality.isLocalServer(m.global.serverUrl), sustained)
         activeCap: m.activeCapBps
         sourceBps: m.sourceBps
-        sustainedBps: sustainedForUpgrade()
+        sustainedBps: sustained
         secondsSinceRecovery: sinceRecovery
         secondsSinceQualityChange: sinceChange
         failedUpgrades: m.failedUpgrades
@@ -690,6 +701,7 @@ sub onApiResponse()
     if r = invalid then return
     if m.closed and not PlayerSession.actsAfterClose(r.action) then return
     if r.action = "getPlaybackStream"
+        if m.streamReqs > 0 then m.streamReqs = m.streamReqs - 1
         onStreamReady(r)
     else if r.action = "getSiblingEpisodes"
         onSiblingsLoaded(r)
@@ -792,6 +804,16 @@ sub onChannelNextItem(r as object)
 end sub
 
 sub onStreamReady(r as object)
+    ' A restart made while this answer was on its way (a second track or
+    ' quality change, the next episode) has its own request out: playing this
+    ' one would start a session that the newer answer replaces at once, and
+    ' whose encode nothing stops. End it instead and wait for the newer one.
+    if PlayerSession.streamSuperseded(m.streamReqs)
+        if r.success = true and r.playSessionId <> invalid and r.playSessionId <> "" and PlayerSession.isEncode(r.playMethod, r.streamFormat)
+            enqueue({ action: "stopEncoding", playSessionId: r.playSessionId })
+        end if
+        return
+    end if
     if not r.success or r.url = invalid or r.url = ""
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Unable to play this item.")
@@ -804,6 +826,7 @@ sub onStreamReady(r as object)
     end if
     m.playSessionId = r.playSessionId
     m.playMethod = r.playMethod
+    m.streamFormat = r.streamFormat
     m.runTimeTicks = r.runTimeTicks
     if r.runTimeTicks <> invalid and r.runTimeTicks > 0 then m.durationSecs = Int(r.runTimeTicks / 10000000&)
     setTrickplay(r.trickplay, r.itemId)
@@ -907,7 +930,7 @@ sub onStreamReady(r as object)
     m.video.control = "play"
     ' Any HLS is a server session to end (a Plex remux is "DirectStream"
     ' over HLS; on Jellyfin HLS is always "Transcode").
-    m.encodeLive = (m.playMethod = "Transcode" or r.streamFormat = "hls")
+    m.encodeLive = PlayerSession.isEncode(m.playMethod, r.streamFormat)
     m.lastJumpAt = m.clock.TotalSeconds()
     ' Focus stays on the screen — children never take it.
     m.top.setFocus(true)
@@ -1135,10 +1158,20 @@ sub onVideoState()
         ' JellyfinApi), keep the fallbacks — there's no direct-play purity
         ' left to protect.
         directPlayOnly = AppSettings.forceDirectPlay() and m.playMethod <> "Transcode"
+        retry = PlayerSession.errorRetry({
+            directPlayOnly: directPlayOnly
+            forced: m.forceTranscode
+            playMethod: m.playMethod
+            streamFormat: m.streamFormat
+            videoCopied: m.videoCopied
+            started: m.startedReported
+            nearEnd: nearEnd
+        })
+        if retry.forbidCopy then m.noVideoCopy = true
 
         ' Direct-played container the hardware rejected (mkv edge cases):
         ' retry ONCE via forced HLS transcode before surfacing an error.
-        if not directPlayOnly and not m.forceTranscode and m.playMethod <> "Transcode"
+        if retry.action = "transcode"
             m.forceTranscode = true
             m.statusLabel.visible = true
             m.statusLabel.text = tr("Loading...")
@@ -1158,13 +1191,13 @@ sub onVideoState()
         '      Stepping the cap down forces the server to RE-ENCODE the video to
         '      a bitrate the hardware can actually start. (Same file plays on
         '      iPad, which has no trouble with 15Mbps — this is device-specific.)
-        onTranscode = (m.playMethod = "Transcode" or m.forceTranscode)
+        ' A cold fail after the forced retry re-encodes (noVideoCopy), so
+        ' the step-down never asks for the same remux again. Resumes where
+        ' it was on a mid-stream stall; a cold t=0 fail honours the original
+        ' play/resume intent (see retryStartSecs). Only (a) says anything
+        ' about the link.
         stallAfterStart = (m.startedReported and not nearEnd)
-        coldTranscodeFail = (not m.startedReported and onTranscode)
-        ' Resumes where it was on a mid-stream stall; a cold t=0 fail honours
-        ' the original play/resume intent (see retryStartSecs). Only (a) says
-        ' anything about the link.
-        if not directPlayOnly and (stallAfterStart or coldTranscodeFail) and stepDown(stallAfterStart) then return
+        if retry.action = "stepDown" and stepDown(stallAfterStart) then return
 
         #if DEBUG
             if directPlayOnly then print "[Player] Force Direct Play on - skipping HLS/step-down fallback; surfacing playback error"
@@ -1978,16 +2011,9 @@ sub setTrickplay(info as object, itemId as dynamic)
         return
     end if
 
-    best = invalid
-    for each srcId in info
-        byWidth = info[srcId]
-        for each w in byWidth
-            cand = byWidth[w]
-            if cand.Width <> invalid and cand.TileWidth <> invalid and cand.Interval <> invalid and cand.Interval > 0
-                if best = invalid or cand.Width > best.Width then best = cand
-            end if
-        end for
-    end for
+    ' Only a resolution whose whole sheet fits the texture limit; none (a
+    ' server set to big sheets) means scrubbing on the timestamp alone.
+    best = PlayerSession.trickplayPick(info)
     if best = invalid then return
 
     tileW = best.TileWidth
@@ -2448,6 +2474,7 @@ sub playEpisode(nextEp as object)
     ' leaving the chapters set makes the Chapters menu seek to the previous
     ' episode's timestamps.
     m.forceTranscode = false
+    m.noVideoCopy = false
     m.stepDownBps = 0
     m.pendingNotice = ""
     m.rebufferTimes = []

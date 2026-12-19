@@ -62,10 +62,42 @@ namespace LanguagePrefs
     ' default track playing (no preference, or nothing matches).
     function preferredAudioIndex(tracks as object, preferred as string) as integer
         if preferred = "" or tracks = invalid then return -1
+        return audioInLanguage(tracks, preferred)
+    end function
+
+    ' The audio track to play in a language, or -1 when none has it: the
+    ' default-flagged one, then the first, passing over commentary and audio
+    ' description. A film's English commentary often sits right after its
+    ' main English track, and taking the first in language could start
+    ' playback on it. Only commentary in that language is still taken.
+    function audioInLanguage(tracks as object, language as dynamic) as integer
+        first = -1
+        firstAny = -1
         for each t in tracks
-            if matches(t.language, preferred) then return t.index
+            if matches(t.language, language)
+                if firstAny = -1 then firstAny = t.index
+                if not isCommentary(t)
+                    if t.isDefault = true then return t.index
+                    if first = -1 then first = t.index
+                end if
+            end if
         end for
-        return -1
+        if first >= 0 then return first
+        return firstAny
+    end function
+
+    ' A commentary or audio-description track, by its title (Jellyfin's
+    ' DisplayTitle carries the stream's own title; Plex's is in `name`).
+    function isCommentary(t as object) as boolean
+        for each field in [t.title, t.name]
+            if field <> invalid and GetInterface(field, "ifString") <> invalid
+                s = LCase(field)
+                for each word in ["commentary", "description", "descriptive", "described"]
+                    if Instr(1, s, word) > 0 then return true
+                end for
+            end if
+        end for
+        return false
     end function
 
     ' Subtitle stream index to burn in once the caller has decided subtitles

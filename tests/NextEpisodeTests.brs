@@ -86,6 +86,13 @@ sub testQueueFiltersAndOrders(t as object)
 end sub
 
 sub testQueueEdgeCases(t as object)
+    ' YouTube-style numbering: the season is the year and indexes run past
+    ' 100000 (S2025:E102999), so a combined season * 100000 + index key ran
+    ' one year into the next.
+    yt = [ep("y25a", 2025, 102998), ep("y25b", 2025, 102999), ep("y26a", 2026, 1015), ep("y26b", 2026, 101001)]
+    eq(t, "last of a year rolls into the next year", ids(NextEpisode_queueAfter(yt, ep("y25b", 2025, 102999))), "y26a,y26b")
+    eq(t, "within a year past 100000", ids(NextEpisode_queueAfter(yt, ep("y25a", 2025, 102998))), "y25b,y26a,y26b")
+    eq(t, "next year's uploads not taken as earlier", ids(NextEpisode_queueAfter(yt, ep("y26a", 2026, 1015))), "y26b")
     eq(t, "invalid items", NextEpisode_queueAfter(invalid, ep("a", 1, 1)).count(), 0)
     eq(t, "invalid current", NextEpisode_queueAfter([ep("a", 1, 1)], invalid).count(), 0)
     eq(t, "current without index", NextEpisode_queueAfter([ep("b", 1, 2)], ep("a", 1, invalid)).count(), 0)

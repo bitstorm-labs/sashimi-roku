@@ -101,6 +101,18 @@ sub testAutoCap(t as object)
     eq(t, "measured 10M local", StreamQuality_autoCapBps(10000000, true), 8500000)
     ' A slow link is asked for what it can carry, not a 3 Mbps floor.
     eq(t, "measured 2.5M", StreamQuality_autoCapBps(2500000, false), 2125000)
+
+    ' A probe with no reading: a remote server's cap follows what playback
+    ' has sustained instead of staying at 4 Mbps for the session.
+    eq(t, "unprobed remote, sustained 20M", StreamQuality_autoCapWithReadings(0, false, 20000000), 17000000)
+    eq(t, "unprobed remote, nothing sustained", StreamQuality_autoCapWithReadings(0, false, 0), 4000000)
+    eq(t, "unprobed local stays at the ceiling", StreamQuality_autoCapWithReadings(0, true, 3000000), 100000000)
+    eq(t, "a probe reading wins", StreamQuality_autoCapWithReadings(10000000, false, 30000000), 8500000)
+    ' And the step-back-up it bounds can now rise past 4 Mbps (Wi-Fi: half
+    ' the sustained rate).
+    up = { isAuto: true, isWired: false, isTranscoding: true, isBusy: false, autoCap: StreamQuality_autoCapWithReadings(0, false, 20000000), activeCap: 4000000, sourceBps: 15000000, sustainedBps: 20000000, secondsSinceRecovery: -1, secondsSinceQualityChange: -1, failedUpgrades: 0 }
+    eq(t, "unprobed remote can step up", StreamQuality_sustainedUpgrade(up), 0)
+    eq(t, "to half the sustained rate", StreamQuality_upgradeTargetBps(up), 10000000)
     eq(t, "measured 1.2M", StreamQuality_autoCapBps(1200000, false), 1020000)
     eq(t, "floor", StreamQuality_autoCapBps(300000, false), 720000)
     eq(t, "ceiling", StreamQuality_autoCapBps(900000000, true), 100000000)
@@ -276,6 +288,40 @@ sub testAudioProfile(t as object)
     eq(t, "stereo channels", tv.channels, "2")
     eq(t, "stereo stream", tv.stream, "aac,ac3")
     eq(t, "stereo aac profile", tv.profiles.Count(), 1)
+    ' DTS and TrueHD stay with the server even where the device claims them:
+    ' CanDecodeAudio can say yes with a TV or soundbar that cannot take DTS,
+    ' and the file would play silent.
+    dts = audioCaps(true, false, false, true)
+    dts.dts = true
+    dts.truehd = true
+    d = StreamQuality_audioProfile(dts)
+    eq(t, "no dts or truehd direct", d.direct, "aac,mp3,ac3")
+    eq(t, "no dts in the transcode", d.stream, "ac3,aac")
+
+    ' H.264: 8-bit, the usual profiles, the device's level (Jellyfin's 41).
+    h = StreamQuality_h264Conditions(41)
+    eq(t, "h264 conditions", h.Count(), 3)
+    if h.Count() = 3
+        eq(t, "h264 bit depth", h[0].Property + " " + h[0].Condition + " " + h[0].Value, "VideoBitDepth LessThanEqual 8")
+        eq(t, "h264 profiles", h[1].Property + " " + h[1].Condition + " " + h[1].Value, "VideoProfile EqualsAny high|main|baseline|constrained baseline")
+        eq(t, "h264 level", h[2].Property + " " + h[2].Condition + " " + h[2].Value, "VideoLevel LessThanEqual 41")
+        eq(t, "unknown values still play", h[0].IsRequired or h[1].IsRequired or h[2].IsRequired, false)
+    end if
+    eq(t, "4K device level", StreamQuality_h264Conditions(51)[2].Value, "51")
+    ' The level offered: 5.1, else 4.2 (many HD Rokus), 4.1 only when the
+    ' device says neither, so a level-4.2 file still direct-plays there.
+    eq(t, "decodes 5.1", StreamQuality_h264MaxLevel(true, false), 51)
+    eq(t, "5.1 wins over 4.2", StreamQuality_h264MaxLevel(true, true), 51)
+    eq(t, "HD Roku with 4.2", StreamQuality_h264MaxLevel(false, true), 42)
+    eq(t, "neither: 4.1", StreamQuality_h264MaxLevel(false, false), 41)
+
+    ' The last-resort direct-play url's extension: Jellyfin's Container can be
+    ' ffprobe's comma list, which is no path.
+    eq(t, "comma list: first name", StreamQuality_staticExtension("mov,mp4,m4a,3gp,3g2,mj2"), "mov")
+    eq(t, "single container", StreamQuality_staticExtension("mkv"), "mkv")
+    eq(t, "no container", StreamQuality_staticExtension(invalid), "mp4")
+    eq(t, "empty container", StreamQuality_staticExtension(""), "mp4")
+    eq(t, "spaces and case", StreamQuality_staticExtension(" MP4 , m4v"), "mp4")
 end sub
 
 ' Dolby Vision with a base layer must be listed, or Jellyfin re-encodes 54

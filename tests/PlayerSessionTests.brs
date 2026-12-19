@@ -8,6 +8,11 @@ sub main()
     testPlaybackNeverRestartsAfterClose(t)
     testWatchStateWritesStillLand(t)
     testPositionDuringRestart(t)
+    testProgressReportsCollapse(t)
+    testStreamRequestsJumpTheQueue(t)
+    testSupersededStreamAnswer(t)
+    testTrickplayFitsTexture(t)
+    testErrorRetry(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -60,4 +65,105 @@ sub testPositionDuringRestart(t as object)
     eq(t, "and ends the wait", PlayerSession_awaitAfter(1920.4, 1920), -1)
     eq(t, "nothing awaited", PlayerSession_awaitAfter(0, -1), -1)
     eq(t, "restart at the start awaits nothing", PlayerSession_trackedPosition(0, -1, 0), 0.0)
+end sub
+
+function actions(q as object) as string
+    names = []
+    for each r in q
+        names.push(r.action)
+    end for
+    return names.Join(",")
+end function
+
+' Every 5 s a progress report; on a stalled link each waits up to 30 s, so
+' only the newest one is kept waiting.
+sub testProgressReportsCollapse(t as object)
+    q = []
+    q = PlayerSession_enqueued(q, { action: "reportProgress", positionTicks: 1 })
+    q = PlayerSession_enqueued(q, { action: "getIntroSegments" })
+    q = PlayerSession_enqueued(q, { action: "reportProgress", positionTicks: 2 })
+    q = PlayerSession_enqueued(q, { action: "reportProgress", positionTicks: 3 })
+    eq(t, "one progress report waits", actions(q), "getIntroSegments,reportProgress")
+    eq(t, "and it is the newest", q[1].positionTicks, 3)
+    q = PlayerSession_enqueued(q, { action: "reportStopped" })
+    eq(t, "other reports queue behind it", actions(q), "getIntroSegments,reportProgress,reportStopped")
+    eq(t, "an empty queue takes one", actions(PlayerSession_enqueued(invalid, { action: "reportProgress" })), "reportProgress")
+end sub
+
+' The step-down's stop and stream request go ahead of what is queued, in the
+' order they were made.
+sub testStreamRequestsJumpTheQueue(t as object)
+    q = []
+    q = PlayerSession_enqueued(q, { action: "reportStart" })
+    q = PlayerSession_enqueued(q, { action: "reportProgress" })
+    q = PlayerSession_enqueued(q, { action: "stopEncoding" })
+    eq(t, "stop goes first", actions(q), "stopEncoding,reportStart,reportProgress")
+    q = PlayerSession_enqueued(q, { action: "getPlaybackStream" })
+    eq(t, "stream request after the stop", actions(q), "stopEncoding,getPlaybackStream,reportStart,reportProgress")
+    q = PlayerSession_enqueued(q, { action: "markPlayed" })
+    eq(t, "others still at the back", actions(q), "stopEncoding,getPlaybackStream,reportStart,reportProgress,markPlayed")
+    eq(t, "alone in the queue", actions(PlayerSession_enqueued([], { action: "getPlaybackStream" })), "getPlaybackStream")
+    eq(t, "behind other stream requests", actions(PlayerSession_enqueued([{ action: "getPlaybackStream" }], { action: "stopEncoding" })), "getPlaybackStream,stopEncoding")
+end sub
+
+' A second restart before the first one's answer: that answer is never
+' played, so its encode is the one to stop.
+sub testSupersededStreamAnswer(t as object)
+    eq(t, "newest answer plays", PlayerSession_streamSuperseded(0), false)
+    eq(t, "a newer request is out", PlayerSession_streamSuperseded(1), true)
+    eq(t, "HLS transcode is an encode", PlayerSession_isEncode("Transcode", "hls"), true)
+    eq(t, "Plex remux over HLS is one", PlayerSession_isEncode("DirectStream", "hls"), true)
+    eq(t, "direct play is not", PlayerSession_isEncode("DirectPlay", "mp4"), false)
+    eq(t, "nothing known", PlayerSession_isEncode(invalid, invalid), false)
+end sub
+
+function tp(width as integer, height as integer, tiles as integer) as object
+    return { Width: width, Height: height, TileWidth: tiles, TileHeight: tiles, ThumbnailCount: 500, Interval: 10000 }
+end function
+
+' Jellyfin's default 10x10 sheets at 320 px are 3200x1800, past the 2048
+' texture limit: the next smaller width, else none.
+sub testTrickplayFitsTexture(t as object)
+    pick = PlayerSession_trickplayPick({ src: { "320": tp(320, 180, 10), "160": tp(160, 90, 10) } })
+    eq(t, "default sheet too big: smaller width", pick.Width, 160)
+    eq(t, "only an oversized sheet: none", PlayerSession_trickplayPick({ src: { "320": tp(320, 180, 10) } }) = invalid, true)
+    pick = PlayerSession_trickplayPick({ src: { "320": tp(320, 180, 6), "480": tp(480, 270, 6) } })
+    eq(t, "6x6 at 320 fits (1920x1080)", pick.Width, 320)
+    eq(t, "exactly 2048 fits", PlayerSession_trickplayPick({ src: { "256": tp(256, 144, 8) } }).Width, 256)
+    tall = { Width: 200, Height: 300, TileWidth: 5, TileHeight: 7, Interval: 10000 }
+    eq(t, "too tall", PlayerSession_trickplayPick({ src: { "200": tall } }) = invalid, true)
+    noRows = { Width: 320, Height: 180, TileWidth: 6, Interval: 10000 }
+    eq(t, "no TileHeight is one row", PlayerSession_trickplayPick({ src: { "320": noRows } }).Width, 320)
+    eq(t, "no interval", PlayerSession_trickplayPick({ src: { "320": { Width: 320, Height: 180, TileWidth: 6, TileHeight: 6, Interval: 0 } } }) = invalid, true)
+    eq(t, "no info", PlayerSession_trickplayPick(invalid) = invalid, true)
+    eq(t, "across sources", PlayerSession_trickplayPick({ a: { "160": tp(160, 90, 10) }, b: { "240": tp(240, 135, 8) } }).Width, 240)
+end sub
+
+function failed(playMethod as string, streamFormat as string, forced as boolean, started as boolean) as object
+    return { directPlayOnly: false, forced: forced, playMethod: playMethod, streamFormat: streamFormat, videoCopied: true, started: started, nearEnd: false }
+end function
+
+function retryOf(ctx as object) as string
+    r = PlayerSession_errorRetry(ctx)
+    return r.action + " " + r.forbidCopy.ToStr()
+end function
+
+' A rejected direct play retries once as a forced transcode, which may remux.
+' If that remux fails too, what follows re-encodes (forbidCopy) or ends in
+' the error dialog: never the same remux again.
+sub testErrorRetry(t as object)
+    eq(t, "direct play fails: forced retry", retryOf(failed("DirectPlay", "mp4", false, false)), "transcode false")
+    eq(t, "forced remux fails: step down, re-encoding", retryOf(failed("DirectStream", "hls", true, false)), "stepDown true")
+    eq(t, "Plex remux first, fails: retry re-encodes", retryOf(failed("DirectStream", "hls", false, false)), "transcode true")
+    ctx = failed("Transcode", "hls", true, false)
+    eq(t, "Jellyfin forced remux fails: re-encode", retryOf(ctx), "stepDown true")
+    ctx.videoCopied = false
+    eq(t, "a re-encode that fails: plain step down", retryOf(ctx), "stepDown false")
+    eq(t, "mid-stream stall: step down, copy fine", retryOf(failed("DirectStream", "hls", true, true)), "stepDown false")
+    near = failed("Transcode", "hls", true, true)
+    near.nearEnd = true
+    eq(t, "error at the end: dialog", retryOf(near), "error false")
+    opted = failed("DirectPlay", "mkv", false, false)
+    opted.directPlayOnly = true
+    eq(t, "Always Play Original: dialog", retryOf(opted), "error false")
 end sub

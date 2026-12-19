@@ -80,9 +80,18 @@ sub main()
     eq(t, "exact audio title", TrackMemory_audioIndex(auds, jpn, ""), 3)
     eq(t, "language falls to default-flagged", TrackMemory_audioIndex(auds, { language: "ja", title: "Japanese" }, ""), 3)
     eq(t, "language falls to first without default", TrackMemory_audioIndex([aud(2, "a", "jpn", false), aud(5, "b", "jpn", false)], { language: "jpn", title: "x" }, ""), 2)
-    eq(t, "no match falls back to Settings language", TrackMemory_audioIndex(auds, { language: "fre", title: "French" }, "ja"), 2)
+    ' The Settings language takes its default-flagged track too, not the
+    ' first in that language.
+    eq(t, "no match falls back to Settings language", TrackMemory_audioIndex(auds, { language: "fre", title: "French" }, "ja"), 3)
     eq(t, "no pick uses Settings language", TrackMemory_audioIndex(auds, invalid, "en"), 1)
     eq(t, "no pick, no setting: file default", TrackMemory_audioIndex(auds, invalid, ""), -1)
+
+    ' A commentary that comes first in the language is passed over, unless
+    ' the remembered pick was that commentary (matched by its title).
+    film = [aud(1, "English - Commentary - AAC - Stereo", "eng", false), aud(2, "English - DTS - 5.1", "eng", false), aud(3, "French - AC3 - 5.1", "fre", true)]
+    eq(t, "language pick skips commentary", TrackMemory_audioIndex(film, { language: "en", title: "English - EAC3 - 5.1" }, ""), 2)
+    eq(t, "commentary pick by title", TrackMemory_audioIndex(film, { language: "en", title: "English - Commentary - AAC - Stereo" }, ""), 1)
+    eq(t, "Settings language skips commentary", TrackMemory_audioIndex(film, invalid, "en"), 2)
 
     ' pickOf
     p = TrackMemory_pickOf(stx(6, "English Forced", "eng", true))

@@ -86,6 +86,29 @@ namespace StreamQuality
         return cap
     end function
 
+    ' The extension of a direct-play /Videos/<id>/stream.<ext> url. Jellyfin
+    ' often reports a MediaSource's Container as ffprobe's comma list
+    ' ("mov,mp4,m4a,3gp,3g2,mj2"), which is no path: its first name. mp4
+    ' when there is none.
+    function staticExtension(container as dynamic) as string
+        if container = invalid or GetInterface(container, "ifString") = invalid then return "mp4"
+        first = container.Split(",")[0]
+        if first = invalid then return "mp4"
+        first = LCase(first.Trim())
+        if first = "" then return "mp4"
+        return first
+    end function
+
+    ' Auto's cap from the launch probe, or, when the probe got no reading,
+    ' from what playback has sustained on this link: unmeasured, a remote
+    ' server stayed at 4 Mbps for the whole session, since the step-back-up
+    ' is held to this cap and the probe never runs again. A LAN server's
+    ' unmeasured cap is already the ceiling.
+    function autoCapWithReadings(measuredBps as integer, isLocal as boolean, sustainedRate as integer) as integer
+        if measuredBps <= 0 and not isLocal and sustainedRate > 0 then return autoCapBps(sustainedRate, false)
+        return autoCapBps(measuredBps, isLocal)
+    end function
+
     ' Next cap after a stall at currentBps, or 0 when there is nowhere lower.
     ' Each step roughly halves: the highest tier at or under half the current
     ' rate, then the floor. 20 -> 8 -> 4 -> 2 -> 1 Mbps -> 720 kbps.
@@ -461,6 +484,30 @@ namespace StreamQuality
         return "h264"
     end function
 
+    ' The highest H.264 level to offer, from what CanDecodeVideo answered for
+    ' High@5.1 and High@4.2 (Jellyfin writes 4.2 as 42). Many HD Rokus decode
+    ' 4.2, so 4.1 is only the floor when neither says yes: capping them at
+    ' 4.1 would re-encode level-4.2 files that direct-play today.
+    function h264MaxLevel(decodes51 as boolean, decodes42 as boolean) as integer
+        if decodes51 then return 51
+        if decodes42 then return 42
+        return 41
+    end function
+
+    ' H.264 conditions the hardware decoder has: 8-bit only (no Hi10P), the
+    ' usual profiles, and the device's highest level (Jellyfin writes 4.1 as
+    ' 41). Without them a 10-bit or level 5.x file direct-played, failed,
+    ' and only then came back through the forced-transcode retry. IsRequired
+    ' false: a stream the server could not read these off still plays as
+    ' it did before.
+    function h264Conditions(maxLevel as integer) as object
+        return [
+            { Condition: "LessThanEqual", Property: "VideoBitDepth", Value: "8", IsRequired: false }
+            { Condition: "EqualsAny", Property: "VideoProfile", Value: "high|main|baseline|constrained baseline", IsRequired: false }
+            { Condition: "LessThanEqual", Property: "VideoLevel", Value: maxLevel.ToStr(), IsRequired: false }
+        ]
+    end function
+
     ' Video CodecProfile conditions: the HD-output limit, tightened by a
     ' tier's width cap. [] = unconstrained.
     function videoConditions(uhd as boolean, maxWidth as integer) as object
@@ -499,6 +546,10 @@ namespace StreamQuality
         end if
         direct = "aac,mp3"
         if dolby.Count() > 0 then direct += "," + dolby.Join(",")
+        ' DTS and TrueHD are never offered. CanDecodeAudio can say yes for
+        ' DTS on a device whose TV or soundbar cannot take it, and the file
+        ' would direct-play silent. Until reading the HDMI output's own
+        ' support is proven on hardware, the server converts them.
         profiles = []
         if not surroundAac
             profiles.push({ Type: "VideoAudio", Codec: "aac", Conditions: [{ Condition: "LessThanEqual", Property: "AudioChannels", Value: "2", IsRequired: true }] })

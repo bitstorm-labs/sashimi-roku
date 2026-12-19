@@ -164,14 +164,11 @@ namespace TrackMemory
             for each t in tracks
                 if title <> "" and text(t.title) = title then return t.index
             end for
-            first = -1
-            for each t in tracks
-                if LanguagePrefs.matches(t.language, pick.language)
-                    if t.isDefault = true then return t.index
-                    if first = -1 then first = t.index
-                end if
-            end for
-            if first >= 0 then return first
+            ' A different file's tracks: its main track in that language, not
+            ' a commentary that happens to come first. A remembered commentary
+            ' pick is matched by its title above.
+            inLanguage = LanguagePrefs.audioInLanguage(tracks, pick.language)
+            if inLanguage >= 0 then return inLanguage
         end if
         return LanguagePrefs.preferredAudioIndex(tracks, preferred)
     end function

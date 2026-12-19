@@ -797,7 +797,8 @@ namespace PlexApi
         ' The cap: an explicit pick wins, else Auto from where the server is
         ' (no BitrateTest on Plex), held to what this link has sustained.
         wired = Throughput.isWired()
-        capBps = StreamQuality.linkCapBps(autoBitrateCapBps(PlexHttp.baseUrl()), wired, Throughput.sustainedBps(PlexHttp.baseUrl(), wired))
+        sustained = Throughput.sustainedBps(PlexHttp.baseUrl(), wired)
+        capBps = StreamQuality.linkCapBps(autoBitrateCapBps(PlexHttp.baseUrl(), sustained), wired, sustained)
         maxWidth = StreamQuality.autoMaxWidth(capBps)
         if request.maxBitrate <> invalid and request.maxBitrate > 0
             capBps = request.maxBitrate
@@ -818,6 +819,7 @@ namespace PlexApi
             ' The hero trailer re-encodes so a copied source cannot carry its
             ' own bitrate past the cap.
             forceTranscode: request.forceTranscode = true or request.allowVideoStreamCopy = false
+            noVideoCopy: request.allowVideoStreamCopy = false
             forceDirectPlay: request.forceDirectPlay = true
             offsetMs: 0
             clientId: SeerrStore.plexClientId()
