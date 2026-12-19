@@ -2480,7 +2480,11 @@ sub onChannelNowPlayingLoaded(response as object)
     now = response.nowPlaying
     itemId = ""
     if now.ItemId <> invalid then itemId = now.ItemId
-    if itemId = "" then return
+    if itemId = ""
+        ' Returning silently made the card look dead (same as the guide).
+        m.global.toastMessage = { message: tr("Couldn't tune in. Try again.") }
+        return
+    end if
 
     m.pendingChannelContext = {
         channelId: card.channelId,

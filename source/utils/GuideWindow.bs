@@ -1,0 +1,22 @@
+' The Stations guide's time window across a reload, kept off the screen so
+' it can be tested. A reload (a channel changed in Manage Channels, a tune
+' that found the channel off air) used to put the window back at "now", so
+' a viewer browsing Saturday evening was yanked back to the present.
+namespace GuideWindow
+
+    ' Where the window starts once the guide has (re)loaded: where it was,
+    ' unless this is the first load or that start has already passed (the
+    ' viewer was on "now", which has moved on).
+    function startAfterLoad(prevStart as integer, nowSecs as integer, hadRows as boolean) as integer
+        if not hadRows or prevStart <= nowSecs then return nowSecs
+        return prevStart
+    end function
+
+    ' Which jump chip stays picked: the same one while the window is kept
+    ' (if the chip row still has it), else "Now".
+    function jumpAfterLoad(prevJump as integer, kept as boolean, chipCount as integer) as integer
+        if not kept or prevJump < 0 or prevJump >= chipCount then return 0
+        return prevJump
+    end function
+
+end namespace

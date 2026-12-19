@@ -1088,6 +1088,10 @@
         <translation>Não foi possível sintonizar. Verifique sua conexão.</translation>
     </message>
     <message>
+        <source>Couldn't tune in. Try again.</source>
+        <translation>Não foi possível sintonizar. Tente novamente.</translation>
+    </message>
+    <message>
         <source>Couldn't update the channel</source>
         <translation>Não foi possível atualizar o canal</translation>
     </message>
