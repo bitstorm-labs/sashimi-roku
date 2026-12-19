@@ -105,6 +105,12 @@ namespace PlexPlayback
             "X-Plex-Session-Identifier": PlexMap.txt(o.sessionId)
             fastSeek: "1"
             copyts: "1"
+            ' Plex folds 5.1 to stereo with rematrix_maxval = (boost - 100)
+            ' / 10 dB: at its default the downmix is scaled ~8 dB down to
+            ' rule out clipping, and dialogue played far quieter than the
+            ' theme song before it. 200 (10 dB) keeps the mix's level. A
+            ' copied track is not touched.
+            audioBoost: "200"
             mediaIndex: PlexMap.txt(intOf(o.mediaIndex))
             partIndex: "0"
             offset: offsetSec.ToStr()
