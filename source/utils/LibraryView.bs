@@ -233,6 +233,28 @@ namespace LibraryView
         return modes[i]
     end function
 
+    ' The mode a View dialog pick switches to: the picked mode when it is one
+    ' and differs from the current; "" when nothing changes (Cancel, Back, the
+    ' mode already on screen), so the grid is never rebuilt for nothing.
+    function switchTo(current as dynamic, picked as dynamic) as string
+        if not LibraryView.isText(picked) or picked = "" then return ""
+        if LibraryView.fromKey(picked) <> picked then return ""
+        if picked = LibraryView.fromKey(current) then return ""
+        return picked
+    end function
+
+    ' The item focus goes back to after a switch: the grid's focused item, or
+    ' the one releaseArtwork remembered while the grid was emptied; -1 when
+    ' there is nothing to jump to (item 0 is where a new grid starts anyway,
+    ' and an index past the loaded pages is stale).
+    function focusAfterSwitch(itemFocused as dynamic, released as boolean, releasedIndex as dynamic, loaded as integer) as integer
+        idx = itemFocused
+        if released then idx = releasedIndex
+        if idx = invalid or GetInterface(idx, "ifInt") = invalid then return -1
+        if idx <= 0 or idx >= loaded then return -1
+        return idx
+    end function
+
     ' ---- Helpers ----
 
     function tagOf(item as object, imageType as string) as string

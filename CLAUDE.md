@@ -169,7 +169,9 @@ library on the device and not synced: the grid geometry and item component
 per mode, the art each mode asks for and at what width, the Info List line,
 and the `*` menu's View dialog. LibraryScreen swaps its MarkupGrid node when a
 mode needs another item component (`LibraryThumbItem`, `LibraryRowItem`,
-`LibraryBannerItem`).
+`LibraryBannerItem`); a retired grid stays in the tree, hidden, because a
+closing dialog hands focus back to the node that had it, and a removed node
+takes the remote with it (`onFocusDelegate` forwards it to the live grid).
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a

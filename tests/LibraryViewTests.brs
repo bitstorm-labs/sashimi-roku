@@ -16,6 +16,7 @@ sub main()
     testRowBits(t)
     testMenu(t)
     testEnableImageTypes(t)
+    testSwitch(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -266,4 +267,24 @@ sub testEnableImageTypes(t as object)
             if c.imageType <> "" then eq(t, mode + " draws " + c.imageType + ", which the request asks for", listed.DoesExist(c.imageType), true)
         end for
     end for
+end sub
+
+' A View pick rebuilds the grid only for a real change, and focus goes back
+' to the same title in the new grid.
+sub testSwitch(t as object)
+    eq(t, "Poster to Thumbnails switches", LibraryView_switchTo("poster", "thumbnails"), "thumbnails")
+    eq(t, "Thumbnails back to Poster switches", LibraryView_switchTo("thumbnails", "poster"), "poster")
+    eq(t, "Banner to Big List switches", LibraryView_switchTo("banner", "bigList"), "bigList")
+    eq(t, "the mode already on screen does nothing", LibraryView_switchTo("list", "list"), "")
+    eq(t, "nothing stored reads as Poster, so Poster does nothing", LibraryView_switchTo("", "poster"), "")
+    eq(t, "Cancel does nothing", LibraryView_switchTo("poster", ""), "")
+    eq(t, "an unknown mode does nothing", LibraryView_switchTo("poster", "wall"), "")
+    eq(t, "invalid does nothing", LibraryView_switchTo("poster", invalid), "")
+
+    eq(t, "focus stays on the focused title", LibraryView_focusAfterSwitch(37, false, -1, 50), 37)
+    eq(t, "the released grid's title when artwork was released", LibraryView_focusAfterSwitch(0, true, 12, 50), 12)
+    eq(t, "the first title needs no jump", LibraryView_focusAfterSwitch(0, false, -1, 50), -1)
+    eq(t, "an index past the loaded pages is stale", LibraryView_focusAfterSwitch(60, false, -1, 50), -1)
+    eq(t, "an empty grid has nothing to focus", LibraryView_focusAfterSwitch(-1, false, -1, 0), -1)
+    eq(t, "invalid focus", LibraryView_focusAfterSwitch(invalid, false, -1, 50), -1)
 end sub
