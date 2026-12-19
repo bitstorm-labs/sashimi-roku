@@ -39,6 +39,36 @@ namespace PlexPlayback
         return transcode + "+" + direct
     end function
 
+    ' Auto's launch probe on a Plex server, which has no BitrateTest route:
+    ' a ranged read of one library file, timed like Jellyfin's
+    ' (StreamQuality's pilot then a sample of up to 8 MB). The file must be
+    ' longer than the largest read so a short one never ends it early and
+    ' reads as fast. Reading a file starts no session and marks nothing.
+    function probeFileMinBytes() as integer
+        return 16000000
+    end function
+
+    ' The key of the first Part in a section listing at least
+    ' probeFileMinBytes long, or "".
+    function probePart(c as dynamic) as string
+        for each md in PlexMap.list(PlexMap.aa(c).Metadata)
+            for each media in PlexMap.list(PlexMap.aa(md).Media)
+                for each part in PlexMap.list(PlexMap.aa(media).Part)
+                    p = PlexMap.aa(part)
+                    size = PlexMap.numOf(p.size)
+                    if type(p.size) = "roString" or type(p.size) = "String" then size = Val(p.size)
+                    if PlexMap.txt(p.key) <> "" and size >= probeFileMinBytes() then return PlexMap.txt(p.key)
+                end for
+            end for
+        end for
+        return ""
+    end function
+
+    ' The Range header for the first sizeBytes of a file.
+    function rangeHeader(sizeBytes as integer) as string
+        return "bytes=0-" + (sizeBytes - 1).ToStr()
+    end function
+
     ' The query of /video/:/transcode/universal/decision, and of start.m3u8
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, forceDirectPlay,

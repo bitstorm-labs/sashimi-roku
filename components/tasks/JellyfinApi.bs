@@ -1677,10 +1677,10 @@ end sub
 
 ' The Auto streaming-bitrate cap: measured downstream (m.global.measuredBitrate)
 ' with headroom, or a default keyed on where the server is until measured.
-function autoBitrateCapBps() as integer
+function autoBitrateCapBps(serverUrl as string) as integer
     measured = 0
     if m.global.measuredBitrate <> invalid then measured = m.global.measuredBitrate
-    return StreamQuality.autoCapBps(measured, StreamQuality.isLocalServer(Http.baseUrl()))
+    return StreamQuality.autoCapBps(measured, StreamQuality.isLocalServer(serverUrl))
 end function
 
 ' Estimate downstream bandwidth (bits/sec) from Playback/BitrateTest. Runs on
@@ -1701,16 +1701,23 @@ end function
 '      until it completes, and a file target stats as 0 mid-transfer.)
 ' bitrate 0 means the server gave no usable answer at all.
 sub doMeasureBandwidth()
+    m.top.response = { success: true, action: "measureBandwidth", bitrate: measureBps("") }
+end sub
+
+' The probe itself, in bits/sec (0 = no usable answer). partUrl "" reads
+' Jellyfin's BitrateTest; otherwise a ranged read of that Plex file
+' (PlexPlayback.probePart), which has no such route.
+function measureBps(partUrl as string) as integer
     bps = 0
-    warmUp = probeDownload(1, 8000)
+    warmUp = probeDownload(1, 8000, partUrl)
     if warmUp.completed
         pilotBytes = StreamQuality.PROBE_PILOT_BYTES
-        pilot = probeDownload(pilotBytes, 8000)
+        pilot = probeDownload(pilotBytes, 8000, partUrl)
         if pilot.completed
             bps = StreamQuality.probeRateBps(pilotBytes, pilot.ms)
             followUp = StreamQuality.probeFollowUpBytes(bps, pilot.ms)
             if followUp > 0
-                sample = probeDownload(followUp, 12000)
+                sample = probeDownload(followUp, 12000, partUrl)
                 if sample.completed
                     bps = StreamQuality.probeRateBps(followUp, sample.ms)
                 else if sample.timedOut
@@ -1727,19 +1734,28 @@ sub doMeasureBandwidth()
             print "[BW] warm-up ms="; warmUp.ms; " pilot ms="; pilot.ms; " completed="; pilot.completed; " -> bps="; bps
         #end if
     end if
-    m.top.response = { success: true, action: "measureBandwidth", bitrate: bps }
-end sub
+    return bps
+end function
 
-' One timed BitrateTest download: { completed, timedOut, ms }. Neither flag set
-' means the request failed outright (refused, non-200).
-function probeDownload(sizeBytes as integer, timeoutMs as integer) as object
+' One timed download: { completed, timedOut, ms }. Neither flag set means
+' the request failed outright (refused, an unexpected status). partUrl ""
+' asks Jellyfin's BitrateTest for sizeBytes; otherwise the first sizeBytes
+' of that Plex file (206 Partial Content: a 200 would be the whole file).
+function probeDownload(sizeBytes as integer, timeoutMs as integer, partUrl as string) as object
     result = { completed: false, timedOut: false, ms: 0 }
-    xfer = CreateObject("roUrlTransfer")
     port = CreateObject("roMessagePort")
-    xfer.SetMessagePort(port)
-    xfer.SetUrl(Http.apiUrl("/Playback/BitrateTest?Size=" + sizeBytes.ToStr()))
-    xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
-    xfer.AddHeader("Authorization", Http.authHeader())
+    if partUrl = ""
+        xfer = CreateObject("roUrlTransfer")
+        xfer.SetMessagePort(port)
+        xfer.SetUrl(Http.apiUrl("/Playback/BitrateTest?Size=" + sizeBytes.ToStr()))
+        xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        xfer.AddHeader("Authorization", Http.authHeader())
+    else
+        xfer = PlexHttp.newRequest(partUrl, PlexHttp.token(), port)
+        ' Plain bytes: gzip would time the server's compressor, not the link.
+        xfer.EnableEncodings(false)
+        xfer.AddHeader("Range", PlexPlayback.rangeHeader(sizeBytes))
+    end if
     ts = CreateObject("roTimespan")
     ts.Mark()
     ' In-memory transfer so we time the NETWORK, not the flash write.
@@ -1747,7 +1763,8 @@ function probeDownload(sizeBytes as integer, timeoutMs as integer) as object
         ev = wait(timeoutMs, port)
         result.ms = ts.TotalMilliseconds()
         if type(ev) = "roUrlEvent"
-            result.completed = (ev.GetResponseCode() = 200)
+            code = ev.GetResponseCode()
+            result.completed = (code = 200 and partUrl = "") or (code = 206 and partUrl <> "")
         else
             ' Cancel so the transfer does not linger on the thread.
             xfer.AsyncCancel()
@@ -1784,7 +1801,7 @@ sub doGetPlaybackStream(request as object)
     ' Wi-Fi it is also held to what playback has sustained there before
     ' (StreamQuality.linkCapBps): the burst probe reads Wi-Fi's peak.
     wired = Throughput.isWired()
-    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(), wired, Throughput.sustainedBps(Http.baseUrl(), wired))
+    streamingBitrate = StreamQuality.linkCapBps(autoBitrateCapBps(Http.baseUrl()), wired, Throughput.sustainedBps(Http.baseUrl(), wired))
     maxWidth = StreamQuality.autoMaxWidth(streamingBitrate)
     if maxBitrate > 0
         streamingBitrate = maxBitrate

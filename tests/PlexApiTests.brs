@@ -19,7 +19,7 @@ sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
 end sub
 
 sub testUnsupported(t as object)
-    for each action in ["getChannelGuide", "lists", "wrapped", "adminSessions", "markFavorite", "measureBandwidth", "bogus"]
+    for each action in ["getChannelGuide", "lists", "wrapped", "adminSessions", "markFavorite", "bogus"]
         r = PlexApi_handle({ action: action })
         eq(t, action + " success", r.success, false)
         eq(t, action + " action", r.action, action)
