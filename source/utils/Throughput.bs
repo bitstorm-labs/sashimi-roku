@@ -25,6 +25,14 @@ namespace Throughput
         return StreamQuality.sustainedBps(all()[StreamQuality.sustainedKey(serverUrl, wired)])
     end function
 
+    ' Drop a removed server's readings (Servers.remove).
+    sub forget(addresses as object)
+        if addresses.count() = 0 then return
+        stored = all()
+        kept = StreamQuality.withoutLinkRates(stored, addresses)
+        if kept.Count() <> stored.Count() then Registry.writeJson("throughput", "linkRates", kept)
+    end sub
+
     sub record(serverUrl as string, wired as boolean, bps as integer)
         if serverUrl = "" or bps <= 0 then return
         stored = all()

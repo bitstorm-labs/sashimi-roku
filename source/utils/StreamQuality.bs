@@ -331,6 +331,20 @@ namespace StreamQuality
 
     ' The remembered readings with one more, newest last, at most
     ' SUSTAINED_SAMPLE_LIMIT of them.
+    ' The stored link readings without those of these server addresses, wired
+    ' or not. Readings are kept per address, so every server ever added left
+    ' its keys in the 32 KB registry until this ran on removal.
+    function withoutLinkRates(rates as dynamic, addresses as object) as object
+        out = {}
+        if type(rates) <> "roAssociativeArray" then return out
+        out.Append(rates)
+        for each a in addresses
+            out.Delete(sustainedKey(a, true))
+            out.Delete(sustainedKey(a, false))
+        end for
+        return out
+    end function
+
     function addSustainedSample(samples as object, bps as integer) as object
         kept = []
         if type(samples) = "roArray"

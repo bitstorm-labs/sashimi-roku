@@ -20,6 +20,7 @@ sub main()
     testTranscodeCodecs(t)
     testConnection(t)
     testSustainedKey(t)
+    testForgetLinkRates(t)
     testSegments(t)
     testReencodes(t)
     testSustainedSamples(t)
@@ -518,4 +519,17 @@ sub testReencodes(t as object)
     eq(t, "codec", StreamQuality_reencodesVideo("VideoCodecNotSupported"), true)
     eq(t, "range", StreamQuality_reencodesVideo("VideoRangeTypeNotSupported"), true)
     eq(t, "nothing", StreamQuality_reencodesVideo(""), false)
+end sub
+
+sub testForgetLinkRates(t as object)
+    rates = {}
+    rates[StreamQuality_sustainedKey("http://a.example.test:8096", true)] = [1]
+    rates[StreamQuality_sustainedKey("http://a.example.test:8096", false)] = [2]
+    rates[StreamQuality_sustainedKey("http://b.example.test:8096", false)] = [3]
+    kept = StreamQuality_withoutLinkRates(rates, ["HTTP://A.example.test:8096/"])
+    eq(t, "both link kinds gone", kept.Count(), 1)
+    eq(t, "other server kept", kept.DoesExist(StreamQuality_sustainedKey("http://b.example.test:8096", false)), true)
+    eq(t, "input untouched", rates.Count(), 3)
+    eq(t, "nothing to drop", StreamQuality_withoutLinkRates(rates, []).Count(), 3)
+    eq(t, "nothing stored", StreamQuality_withoutLinkRates(invalid, ["x"]).Count(), 0)
 end sub

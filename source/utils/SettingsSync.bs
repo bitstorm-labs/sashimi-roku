@@ -277,6 +277,21 @@ namespace SettingsSync
         return enabled and signedIn
     end function
 
+    ' The server a reconcile talks to, fixed when it starts: the task parks it
+    ' in m.httpServer so its GET and its POST both go there. Read from
+    ' m.global per request, a server switch between the two sent this user's
+    ' prefs to the new server.
+    function serverSnapshot(url as string, token as string, userId as string) as object
+        return { url: url, token: token, userId: userId }
+    end function
+
+    ' Whether the active session is still the one the reconcile started on. A
+    ' switch since means its answer is the old server's: nothing of it is
+    ' applied or written back (the switch starts a reconcile of its own).
+    function sameServer(snapshot as object, url as string, userId as string) as boolean
+        return snapshot.url = url and snapshot.userId = userId
+    end function
+
     ' ---------- Reconcile ----------
 
     ' One read, then per key: a newer remote value that is valid here is

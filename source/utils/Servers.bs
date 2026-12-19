@@ -1,5 +1,7 @@
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/ContinueWatching.bs"
+import "pkg:/source/utils/Throughput.bs"
 
 ' Multi-server store (Plex-style switcher). List + activeServerId persist as
 ' Registry JSON; the classic single-server Registry auth keys always mirror
@@ -204,13 +206,29 @@ namespace Servers
     ' a login (an expired first entry stranded people on the welcome screen with
     ' no Cancel while a working login sat further down), else the first.
     ' Returns true if a server remains active, false if none left.
+    ' What the device kept for a removed login and nothing else needs: its
+    ' Continue Watching hides (HiddenStore's key) and the link readings of
+    ' addresses no other saved server uses. Left behind, every server ever
+    ' added kept its keys in the channel's 32 KB registry.
+    sub forgetLocalState(removed as object, remaining as object)
+        kind = ServerKind.kindOf(removed)
+        Registry.deleteKey("cwHidden", ContinueWatching.hiddenStoreKey(ServerKind.hiddenServerKey(kind, strOf(removed.id), strOf(removed.url)), strOf(removed.userId)))
+        Throughput.forget(ServerKind.orphanedAddresses(removed, remaining))
+    end sub
+
     function remove(id as string) as boolean
         list = getAll()
         out = []
+        removed = invalid
         for each s in list
-            if s.id <> id then out.push(s)
+            if s.id <> id
+                out.push(s)
+            else
+                removed = s
+            end if
         end for
         saveAll(out)
+        if removed <> invalid then forgetLocalState(removed, out)
         if getActiveId() = id
             if out.count() > 0
                 fallback = usableFallback(id)
