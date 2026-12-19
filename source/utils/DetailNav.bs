@@ -30,4 +30,23 @@ namespace DetailNav
         return 0
     end function
 
+    ' A deep link's contentId, from launch args or an ECP /input that anyone
+    ' on the LAN can send, becomes an item id in authenticated request paths
+    ' ("/Users/<id>/Items/" + contentId). Only an id's own characters are
+    ' accepted -- a Jellyfin id (hex, dashed or not) or a Plex ratingKey
+    ' (digits) -- so "../.." or a "?" can't steer the request to another route.
+    ' Anything else fails the link (cert 5.2: error, then home).
+    function isContentId(v as dynamic) as boolean
+        if type(v) <> "String" and type(v) <> "roString" then return false
+        n = Len(v)
+        if n = 0 or n > 64 then return false
+        for i = 1 to n
+            c = Asc(Mid(v, i, 1))
+            digit = c >= 48 and c <= 57
+            letter = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            if not digit and not letter and c <> 45 then return false
+        end for
+        return true
+    end function
+
 end namespace

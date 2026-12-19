@@ -303,7 +303,7 @@ sub processDeepLink()
     dl = m.pendingDeepLink
     if dl = invalid then return
     m.pendingDeepLink = invalid
-    if dl.contentId = invalid or dl.contentId = ""
+    if not DetailNav.isContentId(dl.contentId)
         failDeepLink()
         return
     end if

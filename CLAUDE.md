@@ -181,6 +181,14 @@ metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a
 password sent over plain http to a host off the local network (the host test
 is `StreamQuality.isLocalServer`); the dialog is Cancel-first like `Confirm.bs`.
+The Requests address a Jellyfin server sets (`/SashimiLists/Config`) is
+stricter: plain http only for a literal private address or a `.local` name
+(`Seerr.plainHttpAllowed`), and before a Plex token or Seerr password goes to
+it the viewer confirms that exact address once (`Seerr.credentialsNeedConfirm`,
+Cancel-first); SeerrTask refuses a sign-in whose address changed since the
+viewer chose it (`Seerr.signInRefusal`). `tests/manifest.js` (part of
+`npm test`; the release job adds `--tag`) fails unless the manifest says
+`bs_const=DEBUG=false` and its version matches package.json and the tag.
 `source/utils/HomeLoad.bs` is how Home loads (Continue Watching drawn first,
 the hero and the other rows joining as they land; the 30 s refresh patching
 only Continue Watching in place), what a failed fetch leaves on screen (the

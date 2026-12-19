@@ -15,6 +15,8 @@ import "pkg:/source/utils/I18n.bs"
 
 namespace Seerr
 
+    const TRUSTED_MAX = 10
+
     const COOKIE_NAME = "connect.sid"
     ' Seerr web's Recent Requests slider takes ten.
     const RECENT_REQUESTS_COUNT = 10
@@ -196,6 +198,112 @@ namespace Seerr
 
     function lockedServerLine() as string
         return tr("Requests server") + " " + Chr(183) + " " + tr("Set by your server")
+    end function
+
+    ' Whether a server-set Requests address may be plain http: only a literal
+    ' private address (IPv4 10/8, 172.16/12, 192.168/16, 127/8; IPv6 ::1,
+    ' fe80::/10, fc00::/7) or a `.local` name, with no user part. Stricter
+    ' than StreamQuality.isLocalServer, which also takes single-label names
+    ' for the playback cap: here a name or number a resolver may read some
+    ' other way (2130706433, 0x7f000001, 010.0.0.1) needs https. The same
+    ' rule as the Apple and Android apps.
+    function plainHttpAllowed(url as string) as boolean
+        rest = url.Trim()
+        sep = Instr(1, rest, "://")
+        if sep = 0 or LCase(Left(rest, sep - 1)) <> "http" then return false
+        rest = Mid(rest, sep + 3)
+        for each ch in ["/", "?", "#"]
+            at = Instr(1, rest, ch)
+            if at > 0 then rest = Left(rest, at - 1)
+        end for
+        if rest = "" or Instr(1, rest, "@") > 0 then return false
+        host = LCase(rest)
+        if Left(host, 1) = "["
+            closeAt = Instr(1, host, "]")
+            if closeAt = 0 then return false
+            v6 = Mid(host, 2, closeAt - 2)
+            if v6 = "::1" then return true
+            for each prefix in ["fe8", "fe9", "fea", "feb", "fc", "fd"]
+                if Left(v6, Len(prefix)) = prefix and Instr(1, v6, ":") > Len(prefix) then return true
+            end for
+            return false
+        end if
+        colon = Instr(1, host, ":")
+        if colon > 0 then host = Left(host, colon - 1)
+        if Len(host) > 6 and Right(host, 6) = ".local" then return true
+        parts = host.Split(".")
+        if parts.Count() <> 4 then return false
+        octets = []
+        for each part in parts
+            if part = "" or part.Len() > 3 then return false
+            if part.Len() > 1 and Left(part, 1) = "0" then return false
+            for i = 1 to part.Len()
+                c = Asc(Mid(part, i, 1))
+                if c < 48 or c > 57 then return false
+            end for
+            n = part.ToInt()
+            if n > 255 then return false
+            octets.push(n)
+        end for
+        a = octets[0]
+        b = octets[1]
+        if a = 10 or a = 127 then return true
+        if a = 172 and b >= 16 and b <= 31 then return true
+        return a = 192 and b = 168
+    end function
+
+    ' A Requests sign-in sends a Plex account token or a Seerr password to the
+    ' address in use. One the Jellyfin server set (`locked`) is shown to the
+    ' viewer and confirmed once per address before anything goes there, so a
+    ' server's operator can't point Requests at a host of their own and
+    ' collect it unseen; an address the viewer typed needs no prompt. Plain
+    ' http is refused outright off the local network (Watchlist.requestsAddress).
+    function credentialsNeedConfirm(locked as string, trusted as dynamic) as boolean
+        if locked = "" then return false
+        if not isArr(trusted) then return true
+        for each t in trusted
+            if isStr(t) and LCase(t) = LCase(locked) then return false
+        end for
+        return true
+    end function
+
+    ' The confirmed addresses after the viewer says yes to `address`: kept
+    ' once, newest last, the last few only (a registry value, 32 KB in all).
+    function trustedAfter(trusted as dynamic, address as string) as object
+        out = []
+        if isArr(trusted)
+            for each t in trusted
+                if isStr(t) and LCase(t) <> LCase(address) then out.push(t)
+            end for
+        end if
+        if address <> "" then out.push(address)
+        while out.count() > TRUSTED_MAX
+            out.shift()
+        end while
+        return out
+    end function
+
+    function addressConfirmTitle() as string
+        return tr("Sign in to this Requests server?")
+    end function
+
+    function addressConfirmMessage(address as string) as string
+        return tr("Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.").Replace("%1", address)
+    end function
+
+    ' Why the task won't send this sign-in, or "" to go ahead. `asked` is the
+    ' address the screen showed when the viewer chose to sign in; one that
+    ' changed since (the server set another between the dialog and OK) is
+    ' refused rather than sent to an address nobody saw.
+    function signInRefusal(asked as dynamic, current as string, locked as string, trusted as dynamic) as string
+        if not isStr(asked) or asked = "" or asked <> current then return "changed"
+        if credentialsNeedConfirm(locked, trusted) then return "unconfirmed"
+        return ""
+    end function
+
+    function signInRefusalMessage(kind as string) as string
+        if kind = "changed" then return tr("The Requests address changed. Try again.")
+        return tr("Confirm the Requests server before signing in.")
     end function
 
     function serverLabel(server as string) as string

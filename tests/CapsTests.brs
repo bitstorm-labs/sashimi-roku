@@ -20,6 +20,7 @@ sub main()
     testRouteOverride(t)
     testRoutePlexTv(t)
     testSignInServer(t)
+    testSignOutSessions(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -224,4 +225,24 @@ sub testSignInServer(t as object)
     eq(t, "browse on plex", ServerKind_signInServer("getItems", "plex", "http://jf.example.test"), invalid)
     eq(t, "no address", ServerKind_signInServer("authenticate", "plex", ""), invalid)
     eq(t, "invalid address", ServerKind_signInServer("authenticate", "plex", invalid), invalid)
+end sub
+
+' Sign Out revokes every saved Jellyfin login, once each; Plex entries and
+' entries without a token are left out.
+sub testSignOutSessions(t as object)
+    list = [
+        { url: "https://a.example.com", token: "ta" }
+        { url: "https://b.example.com", token: "tb", kind: "jellyfin" }
+        { kind: "plex", url: "", token: "acct", accessToken: "srv", uri: "https://p.example.com" }
+        { url: "https://c.example.com", token: "" }
+    ]
+    out = ServerKind_signOutSessions(list, "https://a.example.com", "ta", "jellyfin")
+    eq(t, "every saved jellyfin login", out.count(), 2)
+    eq(t, "first", out[0].serverUrl + " " + out[0].token, "https://a.example.com ta")
+    eq(t, "second", out[1].serverUrl + " " + out[1].token, "https://b.example.com tb")
+    out = ServerKind_signOutSessions(list, "https://p.example.com", "srv", "plex")
+    eq(t, "plex active adds nothing", out.count(), 2)
+    out = ServerKind_signOutSessions([], "https://d.example.com", "td", "jellyfin")
+    eq(t, "active but unsaved", out.count(), 1)
+    eq(t, "nothing saved", ServerKind_signOutSessions(invalid, "", "", "jellyfin").count(), 0)
 end sub

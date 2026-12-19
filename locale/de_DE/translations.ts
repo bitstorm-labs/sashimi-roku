@@ -832,6 +832,10 @@
         <translation>Dirigent</translation>
     </message>
     <message>
+        <source>Confirm the Requests server before signing in.</source>
+        <translation>Bestätige den Anfrageserver, bevor du dich anmeldest.</translation>
+    </message>
+    <message>
         <source>Connect</source>
         <translation>Verbinden</translation>
     </message>
@@ -878,6 +882,10 @@
     <message>
         <source>Container not supported</source>
         <translation>Container wird nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Fortfahren</translation>
     </message>
     <message>
         <source>Continue Watching</source>
@@ -2928,6 +2936,10 @@
         <translation>Bei Anfragen anmelden</translation>
     </message>
     <message>
+        <source>Sign in to this Requests server?</source>
+        <translation>Bei diesem Anfrageserver anmelden?</translation>
+    </message>
+    <message>
         <source>Sign in with Plex</source>
         <translation>Mit Plex anmelden</translation>
     </message>
@@ -3250,6 +3262,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>Der Plex-Code ist abgelaufen. Versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>The Requests address changed. Try again.</source>
+        <translation>Die Adresse für Anfragen hat sich geändert. Versuche es erneut.</translation>
     </message>
     <message>
         <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
@@ -3722,6 +3738,10 @@
     <message>
         <source>Your %1, wrapped</source>
         <translation>Dein %1, wrapped</translation>
+    </message>
+    <message>
+        <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
+        <translation>Dein Jellyfin-Server hat als Adresse für Anfragen %1 festgelegt. Bei der Anmeldung werden deine Plex-Anmeldung oder dein Seerr-Passwort dorthin gesendet. Fahre nur fort, wenn du ihr vertraust.</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>

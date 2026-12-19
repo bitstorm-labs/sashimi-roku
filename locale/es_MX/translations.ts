@@ -832,6 +832,10 @@
         <translation>Director de orquesta</translation>
     </message>
     <message>
+        <source>Confirm the Requests server before signing in.</source>
+        <translation>Confirma el servidor de solicitudes antes de iniciar sesión.</translation>
+    </message>
+    <message>
         <source>Connect</source>
         <translation>Conectar</translation>
     </message>
@@ -878,6 +882,10 @@
     <message>
         <source>Container not supported</source>
         <translation>Contenedor no compatible</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuar</translation>
     </message>
     <message>
         <source>Continue Watching</source>
@@ -2928,6 +2936,10 @@
         <translation>Iniciar sesión en Solicitudes</translation>
     </message>
     <message>
+        <source>Sign in to this Requests server?</source>
+        <translation>¿Iniciar sesión en este servidor de solicitudes?</translation>
+    </message>
+    <message>
         <source>Sign in with Plex</source>
         <translation>Iniciar sesión con Plex</translation>
     </message>
@@ -3250,6 +3262,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>El código de Plex caducó. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>The Requests address changed. Try again.</source>
+        <translation>La dirección de solicitudes cambió. Inténtalo de nuevo.</translation>
     </message>
     <message>
         <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
@@ -3722,6 +3738,10 @@
     <message>
         <source>Your %1, wrapped</source>
         <translation>Tu %1, wrapped</translation>
+    </message>
+    <message>
+        <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
+        <translation>Tu servidor de Jellyfin estableció la dirección de solicitudes en %1. Al iniciar sesión, tu inicio de sesión de Plex o tu contraseña de Seerr se envían allí. Continúa solo si confías en ella.</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>

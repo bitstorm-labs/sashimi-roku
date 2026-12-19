@@ -7,6 +7,16 @@ sub main()
     t = { passed: 0, failed: 0 }
 
     s = DetailNav_key("series1", "")
+    ' Deep-link contentIds: an id's own characters only.
+    eq(t, "jellyfin id", DetailNav_isContentId("0123456789abcdef0123456789abcdef"), true)
+    eq(t, "dashed guid", DetailNav_isContentId("01234567-89ab-cdef-0123-456789abcdef"), true)
+    eq(t, "plex ratingKey", DetailNav_isContentId("12345"), true)
+    eq(t, "path climb", DetailNav_isContentId("../../System/Info"), false)
+    eq(t, "query", DetailNav_isContentId("abc?api_key=x"), false)
+    eq(t, "encoded", DetailNav_isContentId("abc%2F"), false)
+    eq(t, "empty", DetailNav_isContentId(""), false)
+    eq(t, "missing", DetailNav_isContentId(invalid), false)
+    eq(t, "too long", DetailNav_isContentId(String(65, "a")), false)
     ' Series -> (chip / Open Season) Season page -> Series: back to the series.
     eq(t, "season page over its series", DetailNav_popsTo([s, DetailNav_key("season1", "")], s), 1)
     ' Series -> episode -> Go to Series: the same.

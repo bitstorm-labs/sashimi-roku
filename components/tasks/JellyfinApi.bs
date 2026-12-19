@@ -616,36 +616,53 @@ end sub
 ' rather than from m.global, so sign-out can clear local state immediately
 ' without racing this request.
 sub doLogout(request as object)
-    serverUrl = ""
-    token = ""
-    if request.serverUrl <> invalid then serverUrl = request.serverUrl
-    if request.token <> invalid then token = request.token
-    if serverUrl = "" or token = ""
-        m.top.response = { success: false, action: "logout" }
-        return
+    ' One session (serverUrl + token) or several (`sessions`, Sign Out's
+    ' every saved server). All are sent at once: the screen asking is torn
+    ' down right after, and a revoke is done once the server has the POST.
+    sessions = []
+    if type(request.sessions) = "roArray"
+        sessions = request.sessions
+    else
+        sessions = [{ serverUrl: request.serverUrl, token: request.token }]
     end if
-    if Right(serverUrl, 1) = "/" then serverUrl = Left(serverUrl, Len(serverUrl) - 1)
-
-    transfer = CreateObject("roUrlTransfer")
     port = CreateObject("roMessagePort")
-    transfer.SetMessagePort(port)
-    transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
-    transfer.SetUrl(serverUrl + "/Sessions/Logout")
-    transfer.AddHeader("Authorization", "MediaBrowser Token=""" + token + """")
-    transfer.AddHeader("Content-Type", "application/json")
-
-    ok = false
-    if transfer.AsyncPostFromString("")
-        msg = wait(10000, port)
-        if msg <> invalid and type(msg) = "roUrlEvent"
-            code = msg.GetResponseCode()
-            ok = (code >= 200 and code < 300)
-        else
-            transfer.AsyncCancel()
+    inFlight = {}
+    for each s in sessions
+        serverUrl = ServerKind.text(s.serverUrl)
+        token = ServerKind.text(s.token)
+        if serverUrl <> "" and token <> ""
+            if Right(serverUrl, 1) = "/" then serverUrl = Left(serverUrl, Len(serverUrl) - 1)
+            transfer = CreateObject("roUrlTransfer")
+            transfer.SetMessagePort(port)
+            transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+            transfer.SetUrl(serverUrl + "/Sessions/Logout")
+            transfer.AddHeader("Authorization", "MediaBrowser Token=""" + token + """")
+            transfer.AddHeader("Content-Type", "application/json")
+            if transfer.AsyncPostFromString("") then inFlight[transfer.GetIdentity().ToStr()] = transfer
         end if
-    end if
+    end for
+    ok = inFlight.Count() > 0
+    clock = CreateObject("roTimespan")
+    while inFlight.Count() > 0
+        remainMs = 10000 - clock.TotalMilliseconds()
+        if remainMs <= 0 then exit while
+        msg = wait(remainMs, port)
+        if msg = invalid then exit while
+        if type(msg) = "roUrlEvent"
+            id = msg.GetSourceIdentity().ToStr()
+            if inFlight.DoesExist(id)
+                inFlight.Delete(id)
+                code = msg.GetResponseCode()
+                if code < 200 or code >= 300 then ok = false
+            end if
+        end if
+    end while
+    for each id in inFlight
+        inFlight[id].AsyncCancel()
+        ok = false
+    end for
     #if DEBUG
-        print "[API] Logout ok: "; ok
+        print "[API] Logout ok: "; ok; " sessions: "; sessions.count()
     #end if
     m.top.response = { success: ok, action: "logout" }
 end sub

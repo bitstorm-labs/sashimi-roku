@@ -29,6 +29,7 @@ sub main()
     testDetailsExternalIds(t)
     testSession(t)
     testPlex(t)
+    testAddressConfirm(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -602,4 +603,32 @@ sub testSignOutWithPlex(t as object)
     eq(t, "local session", Seerr_signOutWithPlex("signedIn", "local"), false)
     eq(t, "unknown method", Seerr_signOutWithPlex("signedIn", ""), false)
     eq(t, "no session", Seerr_signOutWithPlex("none", "plex"), false)
+end sub
+
+' A server-set Requests address is confirmed once per address before a Plex
+' token or password goes to it; a typed one (no locked address) never asks.
+sub testAddressConfirm(t as object)
+    eq(t, "typed address: no prompt", Seerr_credentialsNeedConfirm("", []), false)
+    eq(t, "server-set, never confirmed", Seerr_credentialsNeedConfirm("https://requests.example.com", []), true)
+    eq(t, "server-set, nothing stored", Seerr_credentialsNeedConfirm("https://requests.example.com", invalid), true)
+    trusted = Seerr_trustedAfter([], "https://requests.example.com")
+    eq(t, "confirmed: no prompt", Seerr_credentialsNeedConfirm("https://requests.example.com", trusted), false)
+    eq(t, "case of the host", Seerr_credentialsNeedConfirm("https://Requests.Example.com", trusted), false)
+    eq(t, "another address asks again", Seerr_credentialsNeedConfirm("https://other.example.net", trusted), true)
+    eq(t, "kept once", Seerr_trustedAfter(trusted, "https://requests.example.com").count(), 1)
+    many = []
+    for i = 1 to 15
+        many = Seerr_trustedAfter(many, "https://r" + i.ToStr() + ".example.com")
+    end for
+    eq(t, "capped", many.count(), 10)
+    eq(t, "newest kept", many[9], "https://r15.example.com")
+    eq(t, "oldest dropped", Seerr_credentialsNeedConfirm("https://r1.example.com", many), true)
+    ' Bound to the address the viewer chose it for.
+    eq(t, "go ahead", Seerr_signInRefusal("https://requests.example.com", "https://requests.example.com", "https://requests.example.com", trusted), "")
+    eq(t, "address changed after OK", Seerr_signInRefusal("https://requests.example.com", "https://other.example.net", "https://other.example.net", trusted), "changed")
+    eq(t, "changed even to a trusted one", Seerr_signInRefusal("https://requests.example.com", "https://typed.example.org", "", trusted), "changed")
+    eq(t, "no address asked", Seerr_signInRefusal(invalid, "https://requests.example.com", "", []), "changed")
+    eq(t, "typed address, nothing to confirm", Seerr_signInRefusal("https://typed.example.org", "https://typed.example.org", "", []), "")
+    eq(t, "server-set, not confirmed", Seerr_signInRefusal("https://other.example.net", "https://other.example.net", "https://other.example.net", trusted), "unconfirmed")
+    eq(t, "message names the address", Instr(1, Seerr_addressConfirmMessage("https://requests.example.com"), "https://requests.example.com") > 0, true)
 end sub
