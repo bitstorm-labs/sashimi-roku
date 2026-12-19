@@ -1,35 +1,147 @@
-' The player's stream line under the title (paused / OSD up), as Apple TV and
-' Android draw it: one muted text line -- "1080p H264 · ● Converted · 14 Mbps ·
-' Auto 29 Mbps" -- whose only colour is the status dot before the delivery
-' word. It replaced a row of bright blue capsules, one per value.
+' The player's top info lines, the same strings Apple TV's PlayerInfoBar draws
+' (sashimi-apple PlayerInfoText / PlayerViewModel.StreamInfo):
+'   S1:E1 · Happiness
+'   June 15, 2012 · 1080p · Finishes at 17:46 · ● Converted → 1080p H264 8 Mbps (bitrate limit)
+' The only colour is the delivery dot: green direct play, yellow remux,
+' orange converted. The clock sits alone on the right.
 namespace StreamLine
 
-    ' The parts in order: { text, dot } where dot is a colour or "" and "·"
-    ' separators are their own parts. Empty values are left out.
-    function parts(resolution as dynamic, codec as dynamic, playMethod as dynamic, bitrate as dynamic, inForce as dynamic) as object
-        out = []
-        fmt = joinNonEmpty([str(resolution), str(codec)], " ")
-        if fmt <> "" then add(out, fmt, "")
-        add(out, deliveryWord(playMethod), dotColor(playMethod))
-        if str(bitrate) <> "" then add(out, str(bitrate), "")
-        if str(inForce) <> "" then add(out, str(inForce), "")
-        return out
+    ' "directPlay" | "directStream" | "transcode". A transcode whose video is
+    ' copied (audio or container only) is a remux, as Apple reads
+    ' TranscodingInfo.IsVideoDirect.
+    function method(playMethod as dynamic, videoCopied as dynamic) as string
+        pm = str(playMethod)
+        if pm = "Transcode"
+            if videoCopied = true then return "directStream"
+            return "transcode"
+        end if
+        if pm = "DirectStream" then return "directStream"
+        return "directPlay"
     end function
 
-    ' Viewer-facing wording: DirectPlay and DirectStream deliver identical
-    ' video bits, so both read "Original"; only a transcode is "Converted".
-    function deliveryWord(playMethod as dynamic) as string
-        if str(playMethod) = "Transcode" then return "Converted"
+    ' Viewer-facing wording: direct play and a remux deliver the identical
+    ' video bits, so both read "Original"; only a re-encode is "Converted".
+    function label(how as string) as string
+        if how = "transcode" then return "Converted"
         return "Original"
     end function
 
-    ' Apple/Android: green direct play, yellow remux (DirectStream), orange
-    ' converted. #RRGGBBAA (alpha last).
-    function dotColor(playMethod as dynamic) as string
-        m_ = str(playMethod)
-        if m_ = "Transcode" then return "#FF9800FF"
-        if m_ = "DirectStream" then return "#FFC107FF"
+    ' #RRGGBBAA (alpha last).
+    function dotColor(how as string) as string
+        if how = "transcode" then return "#FF9800FF"
+        if how = "directStream" then return "#FFC107FF"
         return "#4CAF50FF"
+    end function
+
+    ' Apple's chip: "Converted → 1080p H264 8 Mbps (bitrate limit)".
+    function chipText(text as string, target as string, reason as string) as string
+        s = text
+        if target <> "" then s += " → " + target
+        if reason <> "" then s += " (" + reason + ")"
+        return s
+    end function
+
+    ' The chip's detail. Direct play and a remux show the source file's
+    ' bitrate (the delivered one if the source has none); a re-encode shows
+    ' its target: resolution, codec and the delivered bitrate.
+    function detail(how as string, targetRes as dynamic, targetCodec as dynamic, deliveredRate as dynamic, sourceRate as dynamic) as string
+        if how <> "transcode"
+            if str(sourceRate) <> "" then return str(sourceRate)
+            return str(deliveredRate)
+        end if
+        rate = str(deliveredRate)
+        if rate = "" then rate = str(sourceRate)
+        return joinNonEmpty([str(targetRes), str(targetCodec), rate], " ")
+    end function
+
+    ' Jellyfin's TranscodeReason in Apple's short words; anything else raw.
+    function reasonWord(reason as dynamic) as string
+        r = str(reason)
+        words = {
+            ContainerNotSupported: "container"
+            ContainerBitrateExceedsLimit: "bitrate limit"
+            VideoCodecNotSupported: "video codec"
+            AudioCodecNotSupported: "audio codec"
+            SubtitleCodecNotSupported: "subtitles"
+            VideoResolutionNotSupported: "resolution"
+            AudioChannelsNotSupported: "audio channels"
+            UnknownVideoStreamInfo: "stream info"
+            UnknownAudioStreamInfo: "stream info"
+        }
+        if r <> "" and words.DoesExist(r) then return words[r]
+        return r
+    end function
+
+    ' The first reason of a TranscodeReasons url value ("A,B" or "A%2CB").
+    function firstReason(value as dynamic) as string
+        v = str(value).Replace("%2C", ",").Replace("%2c", ",")
+        if v = "" then return ""
+        return v.Split(",")[0].Trim()
+    end function
+
+    ' Width-first, so wide-scope 4K (3840x1600) is not called 1080p.
+    function resolutionLabel(w as dynamic, h as dynamic) as string
+        wi = num(w)
+        hi = num(h)
+        if wi >= 3200 or hi >= 2160 then return "4K"
+        if wi >= 1800 or hi >= 1080 then return "1080p"
+        if wi >= 1200 or hi >= 720 then return "720p"
+        if hi > 0 then return hi.ToStr() + "p"
+        return ""
+    end function
+
+    ' The resolution a transcode delivers: the source's, scaled down to fit
+    ' the request's MaxWidth/MaxHeight when either is smaller.
+    function targetResolution(srcW as dynamic, srcH as dynamic, maxW as dynamic, maxH as dynamic) as string
+        w = num(srcW) * 1.0
+        h = num(srcH) * 1.0
+        if num(maxW) > 0 and w > num(maxW)
+            h = h * num(maxW) / w
+            w = num(maxW)
+        end if
+        if num(maxH) > 0 and h > num(maxH)
+            w = w * num(maxH) / h
+            h = num(maxH)
+        end if
+        return resolutionLabel(Int(w + 0.5), Int(h + 0.5))
+    end function
+
+    ' The meta line: date · resolution · Finishes at · chip. chip is
+    ' { method, detail, reason } or invalid before the stream is known.
+    ' Returns [{ text, dot }] with "·" separators as their own parts.
+    function metaParts(date as dynamic, resolution as dynamic, finishes as dynamic, chip as dynamic) as object
+        out = []
+        if str(date) <> "" then add(out, str(date), "")
+        if str(resolution) <> "" then add(out, str(resolution), "")
+        if str(finishes) <> "" then add(out, str(finishes), "")
+        if type(chip) = "roAssociativeArray"
+            add(out, chipText(label(chip.method), str(chip.detail), str(chip.reason)), dotColor(chip.method))
+        end if
+        return out
+    end function
+
+    ' "S1:E1 · Happiness" for an episode; YouTube uploads (year/counter
+    ' numbering) and everything else show the name alone.
+    function title(itemType as dynamic, name as dynamic, season as dynamic, episode as dynamic, isYouTube as boolean) as string
+        n = str(name)
+        if str(itemType) = "Episode" and not isYouTube and isNum(season) and isNum(episode)
+            return "S" + num(season).ToStr() + ":E" + num(episode).ToStr() + " · " + n
+        end if
+        return n
+    end function
+
+    ' "June 15, 2012" from the premiere date, else the production year.
+    function releaseDate(premiereDate as dynamic, year as dynamic) as string
+        p = str(premiereDate)
+        if Len(p) >= 10
+            months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+            mNum = Val(Mid(p, 6, 2))
+            if mNum >= 1 and mNum <= 12
+                return months[mNum] + " " + Int(Val(Mid(p, 9, 2))).ToStr() + ", " + Mid(p, 1, 4)
+            end if
+        end if
+        if isNum(year) and num(year) > 0 then return num(year).ToStr()
+        return ""
     end function
 
     sub add(out as object, text as string, dot as string)
@@ -51,6 +163,16 @@ namespace StreamLine
     function str(v as dynamic) as string
         if type(v) = "roString" or type(v) = "String" then return v
         return ""
+    end function
+
+    function isNum(v as dynamic) as boolean
+        t = type(v)
+        return t = "roInt" or t = "Integer" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble"
+    end function
+
+    function num(v as dynamic) as integer
+        if isNum(v) then return Int(v)
+        return 0
     end function
 
 end namespace

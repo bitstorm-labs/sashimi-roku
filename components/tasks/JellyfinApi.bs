@@ -1,3 +1,4 @@
+import "pkg:/source/utils/StreamLine.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/ViewMode.bs"
 import "pkg:/source/utils/SignInError.bs"
@@ -1872,6 +1873,8 @@ sub doGetPlaybackStream(request as object)
     videoRes = ""
     videoCodec = ""
     srcVideoBps = 0   ' source video stream bitrate, for the delivered-rate calc
+    srcW = 0          ' source frame size, for a transcode's target resolution
+    srcH = 0
     videoAspect = 0.0 ' display aspect for the view modes; 0 = unknown
     if ms.MediaStreams <> invalid
         for each s in ms.MediaStreams
@@ -1895,6 +1898,8 @@ sub doGetPlaybackStream(request as object)
                 h = 0
                 if s.Width <> invalid then w = s.Width
                 if s.Height <> invalid then h = s.Height
+                srcW = w
+                srcH = h
                 ' width-first: wide-scope 4K (3840x1600) is sub-2160 tall and
                 ' would otherwise mislabel as 1080p (same rule as tvOS)
                 if w >= 3200 or h >= 2160
@@ -1944,6 +1949,19 @@ sub doGetPlaybackStream(request as object)
         end if
     end if
 
+    ' The info line's chip (Apple's StreamInfo): a re-encode's target
+    ' resolution and codec, and why the server is transcoding, all read off
+    ' the TranscodingUrl (no extra request).
+    targetRes = ""
+    targetCodec = ""
+    transcodeReason = ""
+    if playMethod = "Transcode"
+        targetRes = StreamLine.targetResolution(srcW, srcH, urlIntParam(streamUrl, "MaxWidth"), urlIntParam(streamUrl, "MaxHeight"))
+        vc = urlStringParam(streamUrl, "VideoCodec").Replace("%2C", ",").Replace("%2c", ",")
+        if vc <> "" then targetCodec = UCase(vc.Split(",")[0])
+        transcodeReason = StreamLine.firstReason(urlStringParam(streamUrl, "TranscodeReasons"))
+    end if
+
     ' Trick-play geometry (cert 4.7) is per-item and per-media-source, and the
     ' player has no other fetch to hang it off. One small extra GET at stream
     ' negotiation is cheaper than threading Trickplay through every screen that
@@ -1972,6 +1990,9 @@ sub doGetPlaybackStream(request as object)
         defaultAudioIndex: defaultAudioIndex
         videoResolution: videoRes
         videoCodec: videoCodec
+        targetResolution: targetRes
+        targetCodec: targetCodec
+        transcodeReason: transcodeReason
         videoAspect: videoAspect
         bitrate: msBitrate
         ' The cap this stream was negotiated under (Auto resolved to a
