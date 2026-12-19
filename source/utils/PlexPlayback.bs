@@ -151,10 +151,10 @@ namespace PlexPlayback
             title = PlexMap.txt(s.DisplayTitle)
             if title = "" then title = PlexMap.txt(s.Language)
             if s.Type = "Subtitle"
-                if title = "" then title = "Subtitle " + PlexMap.txt(s.Index)
+                if title = "" then title = tr("Subtitle %1").Replace("%1", PlexMap.txt(s.Index))
                 out.subtitleTracks.Push({ index: s.Index, title: title, isForced: s.IsForced = true, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Audio"
-                if title = "" then title = "Audio " + PlexMap.txt(s.Index)
+                if title = "" then title = tr("Audio %1").Replace("%1", PlexMap.txt(s.Index))
                 out.audioTracks.Push({ index: s.Index, title: title, isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
             else if s.Type = "Video" and out.videoResolution = ""
                 out.videoResolution = resolutionLabel(intOf(s.Width), intOf(s.Height))
@@ -182,7 +182,7 @@ namespace PlexPlayback
         if PlexMap.numOf(dc.generalDecisionCode) >= 2000 and PlexMap.txt(dc.generalDecisionText) <> "" then return dc.generalDecisionText
         if PlexMap.numOf(dc.transcodeDecisionCode) >= 2000 and PlexMap.txt(dc.transcodeDecisionText) <> "" then return dc.transcodeDecisionText
         if PlexMap.txt(dc.generalDecisionText) <> "" and (code = 401 or code = 403) then return dc.generalDecisionText
-        if code = 401 or code = 403 then return "This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network."
+        if code = 401 or code = 403 then return tr("This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network.")
         return ""
     end function
 

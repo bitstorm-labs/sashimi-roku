@@ -75,7 +75,7 @@
                         <Poster id="playTrack" uri="pkg:/images/pill64.9.png" width="280" height="64" />
                         <Poster id="playFill" uri="pkg:/images/pill64.9.png" width="64" height="64" visible="false" />
                         <Poster id="playIcon" uri="pkg:/images/icon_play.png" width="26" height="26" />
-                        <Label id="playText" text="Play" color="#FFFFFF" height="64" vertAlign="center">
+                        <Label id="playText" text="" color="#FFFFFF" height="64" vertAlign="center">
                             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="28" />
                         </Label>
                         <Poster id="playRing" uri="pkg:/images/pill64_ring.9.png" width="280" height="64" visible="false" />

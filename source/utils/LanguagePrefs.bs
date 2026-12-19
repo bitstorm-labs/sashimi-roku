@@ -9,25 +9,25 @@ namespace LanguagePrefs
     ' Same list and codes as the tvOS picker (ISO 639-1).
     function options() as object
         return [
-            { label: "Default", value: "" },
-            { label: "English", value: "en" },
-            { label: "Spanish", value: "es" },
-            { label: "French", value: "fr" },
-            { label: "German", value: "de" },
-            { label: "Italian", value: "it" },
-            { label: "Portuguese", value: "pt" },
-            { label: "Japanese", value: "ja" },
-            { label: "Korean", value: "ko" },
-            { label: "Chinese", value: "zh" },
-            { label: "Russian", value: "ru" },
-            { label: "Arabic", value: "ar" },
-            { label: "Hindi", value: "hi" },
-            { label: "Dutch", value: "nl" },
-            { label: "Polish", value: "pl" },
-            { label: "Swedish", value: "sv" },
-            { label: "Danish", value: "da" },
-            { label: "Norwegian", value: "no" },
-            { label: "Finnish", value: "fi" }
+            { label: tr("Default"), value: "" },
+            { label: tr("English"), value: "en" },
+            { label: tr("Spanish"), value: "es" },
+            { label: tr("French"), value: "fr" },
+            { label: tr("German"), value: "de" },
+            { label: tr("Italian"), value: "it" },
+            { label: tr("Portuguese"), value: "pt" },
+            { label: tr("Japanese"), value: "ja" },
+            { label: tr("Korean"), value: "ko" },
+            { label: tr("Chinese"), value: "zh" },
+            { label: tr("Russian"), value: "ru" },
+            { label: tr("Arabic"), value: "ar" },
+            { label: tr("Hindi"), value: "hi" },
+            { label: tr("Dutch"), value: "nl" },
+            { label: tr("Polish"), value: "pl" },
+            { label: tr("Swedish"), value: "sv" },
+            { label: tr("Danish"), value: "da" },
+            { label: tr("Norwegian"), value: "no" },
+            { label: tr("Finnish"), value: "fi" }
         ]
     end function
 
@@ -100,18 +100,19 @@ namespace LanguagePrefs
         return ordered[0].index
     end function
 
-    ' English names for the languages a server realistically tags, keyed by
-    ' the 639-1 code normalize() returns. Roku has no locale display names.
+    ' Names for the languages a server realistically tags, in the viewer's
+    ' language, keyed by the 639-1 code normalize() returns. Roku has no
+    ' locale display names.
     function languageName(code as dynamic) as string
         n = normalize(code)
         if n = "" then return ""
         names = {
-            en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian"
-            pt: "Portuguese", ru: "Russian", ja: "Japanese", ko: "Korean", zh: "Chinese"
-            ar: "Arabic", hi: "Hindi", nl: "Dutch", sv: "Swedish", no: "Norwegian"
-            da: "Danish", fi: "Finnish", pl: "Polish", tr: "Turkish", cs: "Czech"
-            el: "Greek", he: "Hebrew", hu: "Hungarian", th: "Thai", vi: "Vietnamese"
-            uk: "Ukrainian", ro: "Romanian", id: "Indonesian", ms: "Malay"
+            en: tr("English"), es: tr("Spanish"), fr: tr("French"), de: tr("German"), it: tr("Italian")
+            pt: tr("Portuguese"), ru: tr("Russian"), ja: tr("Japanese"), ko: tr("Korean"), zh: tr("Chinese")
+            ar: tr("Arabic"), hi: tr("Hindi"), nl: tr("Dutch"), sv: tr("Swedish"), no: tr("Norwegian")
+            da: tr("Danish"), fi: tr("Finnish"), pl: tr("Polish"), tr: tr("Turkish"), cs: tr("Czech")
+            el: tr("Greek"), he: tr("Hebrew"), hu: tr("Hungarian"), th: tr("Thai"), vi: tr("Vietnamese")
+            uk: tr("Ukrainian"), ro: tr("Romanian"), id: tr("Indonesian"), ms: tr("Malay")
         }
         if names.DoesExist(n) then return names[n]
         return UCase(n)

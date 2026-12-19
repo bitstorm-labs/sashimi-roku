@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' The end-of-episode Up Next screen: which episode comes next, what the screen
 ' shows in each case, and the countdown/Skip/Cancel state machine. Pure
 ' functions only (no nodes, registry or network), so tests/NextEpisodeTests.brs can
@@ -164,30 +166,30 @@ namespace NextEpisode
 
     function label(kind as string, s as object) as string
         if kind = "play"
-            if s.mode = "countdown" then return "Play in " + s.remaining.toStr()
-            return "Play"
+            if s.mode = "countdown" then return tr("Play in %1").Replace("%1", s.remaining.toStr())
+            return tr("Play")
         else if kind = "skip"
-            return "Skip"
+            return tr("Skip")
         else if kind = "cancel"
-            return "Cancel"
+            return tr("Cancel")
         else if kind = "replay"
-            return "Replay"
+            return tr("Replay")
         else if kind = "back"
-            return "Back"
+            return tr("Back")
         end if
         return ""
     end function
 
     function eyebrow(s as object) as string
-        if s.mode = "ended" then return "EPISODE COMPLETE"
-        return "UP NEXT"
+        if s.mode = "ended" then return tr("EPISODE COMPLETE")
+        return tr("UP NEXT")
     end function
 
     ' The Apple client's end-card wording, so both say the same thing.
     function message(s as object) as string
         if s.mode <> "ended" then return ""
-        if s.reason = "final" then return "There are no more episodes."
-        if s.reason = "failed" then return "Next episode unavailable. Try again later, or replay."
+        if s.reason = "final" then return tr("There are no more episodes.")
+        if s.reason = "failed" then return tr("Next episode unavailable. Try again later, or replay.")
         return ""
     end function
 
@@ -197,7 +199,7 @@ namespace NextEpisode
         name = ""
         if ep.Name <> invalid then name = ep.Name
         if ep.ParentIndexNumber = invalid or ep.IndexNumber = invalid then return name
-        se = "S" + ep.ParentIndexNumber.toStr() + ":E" + ep.IndexNumber.toStr()
+        se = I18n.fmt(tr("S%1:E%2"), [ep.ParentIndexNumber, ep.IndexNumber])
         if ep.IndexNumberEnd <> invalid and ep.IndexNumberEnd > ep.IndexNumber then se = se + "-" + ep.IndexNumberEnd.toStr()
         if name = "" then return se
         return se + " " + Chr(8226) + " " + name
@@ -208,7 +210,7 @@ namespace NextEpisode
         if ticks = invalid then return ""
         mins = Int(ticks / 600000000#)
         if mins <= 0 then return ""
-        return mins.toStr() + " min"
+        return tr("%1 min").Replace("%1", mins.toStr())
     end function
 
     ' Community rating to one decimal, as the detail screen shows it.

@@ -12,12 +12,44 @@
         <translation>%3年%1%2日</translation>
     </message>
     <message>
+        <source>%1 AM</source>
+        <translation>午前%1</translation>
+    </message>
+    <message>
+        <source>%1 PM</source>
+        <translation>午後%1</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1分</translation>
+    </message>
+    <message>
+        <source>%1 min behind live</source>
+        <translation>ライブより%1分遅れ</translation>
+    </message>
+    <message>
+        <source>(error code %1)</source>
+        <translation>（エラーコード%1）</translation>
+    </message>
+    <message>
         <source>Apr</source>
         <translation>4月</translation>
     </message>
     <message>
         <source>April</source>
         <translation>4月</translation>
+    </message>
+    <message>
+        <source>Arabic</source>
+        <translation>アラビア語</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>オーディオ</translation>
+    </message>
+    <message>
+        <source>Audio %1</source>
+        <translation>オーディオ%1</translation>
     </message>
     <message>
         <source>Aug</source>
@@ -28,12 +60,72 @@
         <translation>8月</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Buffering...</source>
+        <translation>バッファリング中...</translation>
+    </message>
+    <message>
+        <source>Can't play this item</source>
+        <translation>この項目は再生できません</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Chapter %1</source>
+        <translation>チャプター%1</translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation>チャプター</translation>
+    </message>
+    <message>
+        <source>Chinese</source>
+        <translation>中国語</translation>
+    </message>
+    <message>
+        <source>Converted</source>
+        <translation>変換済み</translation>
+    </message>
+    <message>
+        <source>Czech</source>
+        <translation>チェコ語</translation>
+    </message>
+    <message>
+        <source>Danish</source>
+        <translation>デンマーク語</translation>
+    </message>
+    <message>
         <source>Dec</source>
         <translation>12月</translation>
     </message>
     <message>
         <source>December</source>
         <translation>12月</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>デフォルト</translation>
+    </message>
+    <message>
+        <source>Dutch</source>
+        <translation>オランダ語</translation>
+    </message>
+    <message>
+        <source>EPISODE COMPLETE</source>
+        <translation>エピソード終了</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>英語</translation>
     </message>
     <message>
         <source>Feb</source>
@@ -44,6 +136,18 @@
         <translation>2月</translation>
     </message>
     <message>
+        <source>Finishes at %1</source>
+        <translation>%1に終了</translation>
+    </message>
+    <message>
+        <source>Finnish</source>
+        <translation>フィンランド語</translation>
+    </message>
+    <message>
+        <source>French</source>
+        <translation>フランス語</translation>
+    </message>
+    <message>
         <source>Fri</source>
         <translation>金</translation>
     </message>
@@ -52,12 +156,44 @@
         <translation>金曜日</translation>
     </message>
     <message>
+        <source>German</source>
+        <translation>ドイツ語</translation>
+    </message>
+    <message>
+        <source>Greek</source>
+        <translation>ギリシャ語</translation>
+    </message>
+    <message>
+        <source>Hebrew</source>
+        <translation>ヘブライ語</translation>
+    </message>
+    <message>
+        <source>Hindi</source>
+        <translation>ヒンディー語</translation>
+    </message>
+    <message>
+        <source>Hungarian</source>
+        <translation>ハンガリー語</translation>
+    </message>
+    <message>
+        <source>Indonesian</source>
+        <translation>インドネシア語</translation>
+    </message>
+    <message>
+        <source>Italian</source>
+        <translation>イタリア語</translation>
+    </message>
+    <message>
         <source>Jan</source>
         <translation>1月</translation>
     </message>
     <message>
         <source>January</source>
         <translation>1月</translation>
+    </message>
+    <message>
+        <source>Japanese</source>
+        <translation>日本語</translation>
     </message>
     <message>
         <source>Jul</source>
@@ -74,6 +210,22 @@
     <message>
         <source>June</source>
         <translation>6月</translation>
+    </message>
+    <message>
+        <source>Korean</source>
+        <translation>韓国語</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>読み込み中...</translation>
+    </message>
+    <message>
+        <source>Lowering quality for your connection...</source>
+        <translation>接続に合わせて画質を下げています...</translation>
+    </message>
+    <message>
+        <source>Malay</source>
+        <translation>マレー語</translation>
     </message>
     <message>
         <source>Mar</source>
@@ -96,6 +248,26 @@
         <translation>月曜日</translation>
     </message>
     <message>
+        <source>NEW</source>
+        <translation>新着</translation>
+    </message>
+    <message>
+        <source>NEXT</source>
+        <translation>次</translation>
+    </message>
+    <message>
+        <source>NOW</source>
+        <translation>現在</translation>
+    </message>
+    <message>
+        <source>Next episode unavailable. Try again later, or replay.</source>
+        <translation>次のエピソードは利用できません。後でもう一度お試しいただくか、もう一度再生してください。</translation>
+    </message>
+    <message>
+        <source>Norwegian</source>
+        <translation>ノルウェー語</translation>
+    </message>
+    <message>
         <source>Nov</source>
         <translation>11月</translation>
     </message>
@@ -110,6 +282,86 @@
     <message>
         <source>October</source>
         <translation>10月</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>オフ</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>オプション</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>オリジナル</translation>
+    </message>
+    <message>
+        <source>PAUSED</source>
+        <translation>一時停止中</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Play in %1</source>
+        <translation>%1秒後に再生</translation>
+    </message>
+    <message>
+        <source>Playback error</source>
+        <translation>再生エラー</translation>
+    </message>
+    <message>
+        <source>Playback error.</source>
+        <translation>再生エラー。</translation>
+    </message>
+    <message>
+        <source>Playback stalled</source>
+        <translation>再生が停止しました</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>ポーランド語</translation>
+    </message>
+    <message>
+        <source>Portuguese</source>
+        <translation>ポルトガル語</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>画質</translation>
+    </message>
+    <message>
+        <source>Quality lowered for your connection</source>
+        <translation>接続に合わせて画質を下げました</translation>
+    </message>
+    <message>
+        <source>Raising quality for your connection...</source>
+        <translation>接続に合わせて画質を改善中...</translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation>もう一度再生</translation>
+    </message>
+    <message>
+        <source>Romanian</source>
+        <translation>ルーマニア語</translation>
+    </message>
+    <message>
+        <source>Russian</source>
+        <translation>ロシア語</translation>
+    </message>
+    <message>
+        <source>S%1:E%2</source>
+        <translation>S%1:E%2</translation>
+    </message>
+    <message>
+        <source>S%1E%2</source>
+        <translation>S%1E%2</translation>
     </message>
     <message>
         <source>Sat</source>
@@ -128,12 +380,84 @@
         <translation>9月</translation>
     </message>
     <message>
+        <source>Skip</source>
+        <translation>スキップ</translation>
+    </message>
+    <message>
+        <source>Skip Credits</source>
+        <translation>クレジットをスキップ</translation>
+    </message>
+    <message>
+        <source>Skip Intro</source>
+        <translation>イントロをスキップ</translation>
+    </message>
+    <message>
+        <source>Skip Preview</source>
+        <translation>プレビューをスキップ</translation>
+    </message>
+    <message>
+        <source>Skip Recap</source>
+        <translation>あらすじをスキップ</translation>
+    </message>
+    <message>
+        <source>Spanish</source>
+        <translation>スペイン語</translation>
+    </message>
+    <message>
+        <source>Start Over</source>
+        <translation>最初から</translation>
+    </message>
+    <message>
+        <source>Subtitle %1</source>
+        <translation>字幕%1</translation>
+    </message>
+    <message>
+        <source>Subtitles</source>
+        <translation>字幕</translation>
+    </message>
+    <message>
         <source>Sun</source>
         <translation>日</translation>
     </message>
     <message>
         <source>Sunday</source>
         <translation>日曜日</translation>
+    </message>
+    <message>
+        <source>Swedish</source>
+        <translation>スウェーデン語</translation>
+    </message>
+    <message>
+        <source>Switching to %1...</source>
+        <translation>%1に切り替え中...</translation>
+    </message>
+    <message>
+        <source>Switching to Auto...</source>
+        <translation>自動に切り替え中...</translation>
+    </message>
+    <message>
+        <source>Thai</source>
+        <translation>タイ語</translation>
+    </message>
+    <message>
+        <source>The server didn't return a playable stream. The file may be missing, or the server may be busy. Trying again often works.</source>
+        <translation>サーバから再生可能なストリームが返されませんでした。ファイルがないか、サーバが混み合っている可能性があります。再試行するとうまくいくことがよくあります。</translation>
+    </message>
+    <message>
+        <source>The video stopped loading. This is usually a slow or interrupted connection to the server.</source>
+        <translation>ビデオの読み込みが止まりました。通常、サーバへの接続が遅いか途切れていることが原因です。</translation>
+    </message>
+    <message>
+        <source>There are no more episodes.</source>
+        <translation>これ以上エピソードはありません。</translation>
+    </message>
+    <message>
+        <source>This Plex server needs Plex Pass or a Remote Watch Pass to stream outside its home network.</source>
+        <translation>このPlexサーバでホームネットワーク外からストリーミングするには、Plex PassまたはRemote Watch Passが必要です。</translation>
+    </message>
+    <message>
+        <source>This video stopped unexpectedly. It may be in a format this Roku can't play, or the connection to the server dropped.</source>
+        <translation>このビデオは予期せず停止しました。このRokuで再生できない形式か、サーバへの接続が切れた可能性があります。</translation>
     </message>
     <message>
         <source>Thu</source>
@@ -144,6 +468,10 @@
         <translation>木曜日</translation>
     </message>
     <message>
+        <source>Try Again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
         <source>Tue</source>
         <translation>火</translation>
     </message>
@@ -152,12 +480,96 @@
         <translation>火曜日</translation>
     </message>
     <message>
+        <source>Tuning %1...</source>
+        <translation>%1にチューニング中...</translation>
+    </message>
+    <message>
+        <source>Tuning in...</source>
+        <translation>チューニング中...</translation>
+    </message>
+    <message>
+        <source>Tuning...</source>
+        <translation>チューニング中...</translation>
+    </message>
+    <message>
+        <source>Turkish</source>
+        <translation>トルコ語</translation>
+    </message>
+    <message>
+        <source>UP NEXT</source>
+        <translation>次はこちら</translation>
+    </message>
+    <message>
+        <source>Ukrainian</source>
+        <translation>ウクライナ語</translation>
+    </message>
+    <message>
+        <source>Unable to play this item.</source>
+        <translation>この項目を再生できません。</translation>
+    </message>
+    <message>
+        <source>Up next...</source>
+        <translation>次はこちら...</translation>
+    </message>
+    <message>
+        <source>Use for All Videos</source>
+        <translation>すべてのビデオに使用</translation>
+    </message>
+    <message>
+        <source>Vietnamese</source>
+        <translation>ベトナム語</translation>
+    </message>
+    <message>
+        <source>View Mode</source>
+        <translation>表示モード</translation>
+    </message>
+    <message>
         <source>Wed</source>
         <translation>水</translation>
     </message>
     <message>
         <source>Wednesday</source>
         <translation>水曜日</translation>
+    </message>
+    <message>
+        <source>audio channels</source>
+        <translation>オーディオチャンネル</translation>
+    </message>
+    <message>
+        <source>audio codec</source>
+        <translation>オーディオコーデック</translation>
+    </message>
+    <message>
+        <source>bitrate limit</source>
+        <translation>ビットレート制限</translation>
+    </message>
+    <message>
+        <source>container</source>
+        <translation>コンテナ</translation>
+    </message>
+    <message>
+        <source>resolution</source>
+        <translation>解像度</translation>
+    </message>
+    <message>
+        <source>starts in %1</source>
+        <translation>%1後に開始</translation>
+    </message>
+    <message>
+        <source>stream info</source>
+        <translation>ストリーム情報</translation>
+    </message>
+    <message>
+        <source>subtitles</source>
+        <translation>字幕</translation>
+    </message>
+    <message>
+        <source>video codec</source>
+        <translation>ビデオコーデック</translation>
+    </message>
+    <message>
+        <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
+        <translation>▲▼ チャンネル     ◀▶ ガイド     OK  情報     OK長押し  オプション</translation>
     </message>
 </context>
 </TS>

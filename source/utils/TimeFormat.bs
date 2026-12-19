@@ -12,12 +12,12 @@ namespace TimeFormat
             if h24 < 10 then hh = "0" + hh
             return hh + ":" + mm
         end if
-        ampm = "AM"
         h = h24
-        if h >= 12 then ampm = "PM"
         if h = 0 then h = 12
         if h > 12 then h = h - 12
-        return h.toStr() + ":" + mm + " " + ampm
+        ' Whole-time templates, so a language can put its marker first.
+        if h24 >= 12 then return tr("%1 PM").Replace("%1", h.toStr() + ":" + mm)
+        return tr("%1 AM").Replace("%1", h.toStr() + ":" + mm)
     end function
 
 end namespace
