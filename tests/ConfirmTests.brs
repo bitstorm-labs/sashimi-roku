@@ -9,6 +9,7 @@ sub main()
     testButtonOrder(t)
     testConfirmIndex(t)
     testRemoveServerCopy(t)
+    testDeleteItem(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -56,4 +57,13 @@ sub testRemoveServerCopy(t as object)
     eq(t, "only server warns of sign-out", Instr(1, Confirm_removeServerMessage(true, true), "signed out") > 0, true)
     eq(t, "active server warns of switch", Instr(1, Confirm_removeServerMessage(false, true), "switch") > 0, true)
     eq(t, "inactive server mentions neither", Instr(1, Confirm_removeServerMessage(false, false), "signed out") = 0 and Instr(1, Confirm_removeServerMessage(false, false), "switch") = 0, true)
+end sub
+
+' More > Delete, Apple's dialog: Cancel first, then Delete.
+sub testDeleteItem(t as object)
+    eq(t, "delete title", Confirm_deleteItemTitle(), "Delete Item")
+    eq(t, "delete message", Confirm_deleteItemMessage(), "Are you sure you want to delete this item? This cannot be undone.")
+    b = Confirm_buttons("Delete")
+    eq(t, "delete: Cancel first", b[0], "Cancel")
+    eq(t, "delete: Delete confirms", b[1], "Delete")
 end sub

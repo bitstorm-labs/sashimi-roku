@@ -22,6 +22,8 @@
         <!-- Series button / Go to Series: { id, key }. MainScene pops back to
              that series if it is underneath, else calls showInPlace. -->
         <field id="goToSeries" type="assocarray" alwaysNotify="true" />
+        <!-- More > Delete succeeded: MainScene pops this screen. -->
+        <field id="closed" type="boolean" alwaysNotify="true" />
         <function name="showInPlace" />
         <field id="autoPlay" type="boolean" value="false" />
         <!-- Deep link (cert 5.2) could not be resolved: MainScene pops to home

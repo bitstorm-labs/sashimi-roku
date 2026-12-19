@@ -39,7 +39,7 @@ sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
 end sub
 
 function capKeys() as object
-    return ["channels", "wrapped", "lists", "watchlist", "favorites", "adminDashboard", "serverPlugins", "settingsSync", "remoteControl", "trickplay"]
+    return ["channels", "wrapped", "lists", "watchlist", "favorites", "adminDashboard", "serverPlugins", "settingsSync", "remoteControl", "trickplay", "refreshMetadata", "deleteItem"]
 end function
 
 sub testCapsJellyfin(t as object)

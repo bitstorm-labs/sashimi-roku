@@ -22,6 +22,15 @@ namespace Confirm
         return buttonSelected = CONFIRM_INDEX
     end function
 
+    ' More > Delete, in Apple's words.
+    function deleteItemTitle() as string
+        return "Delete Item"
+    end function
+
+    function deleteItemMessage() as string
+        return "Are you sure you want to delete this item? This cannot be undone."
+    end function
+
     function removeServerTitle(serverLabel as string) as string
         if serverLabel = "" then serverLabel = "this server"
         return "Remove " + serverLabel + "?"

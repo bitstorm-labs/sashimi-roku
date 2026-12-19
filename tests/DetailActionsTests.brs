@@ -16,6 +16,9 @@ sub main()
     testEpisodeSuffix(t)
     testAddToList(t)
     testNoFavorites(t)
+    testMoreTail(t)
+    testManageGates(t)
+    testManageRequests(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -103,28 +106,28 @@ end sub
 
 sub testEpisodeMore(t as object)
     items = DetailActions_moreItems({ itemType: "Episode", hasSeries: true, seasonId: "s2", seasonNumber: 2, canAddToChannel: true })
-    eq(t, "admin episode More", labelsOf(items), "Go to Series|Go to Season 2|Add to Channel|Add to Favorites")
-    eq(t, "admin episode More kinds", kinds(items), "series|season|addToChannel|favorite")
+    eq(t, "admin episode More", labelsOf(items), "Go to Series|Go to Season 2|Add to Channel|Add to Favorites|File Info")
+    eq(t, "admin episode More kinds", kinds(items), "series|season|addToChannel|favorite|fileInfo")
 
     items = DetailActions_moreItems({ itemType: "Episode", hasSeries: true, seasonId: "s2", seasonNumber: 2, canAddToChannel: false, isFavorite: true })
-    eq(t, "non-admin episode More", labelsOf(items), "Go to Series|Go to Season 2|Remove from Favorites")
+    eq(t, "non-admin episode More", labelsOf(items), "Go to Series|Go to Season 2|Remove from Favorites|File Info")
 
     items = DetailActions_moreItems({ itemType: "Episode", hasSeries: true, seasonId: "s0", seasonNumber: 0 })
     eq(t, "season 0 is Specials", items[1].label, "Go to Specials")
 
     items = DetailActions_moreItems({ itemType: "Episode", hasSeries: false })
-    eq(t, "no series or season known", labelsOf(items), "Add to Favorites")
+    eq(t, "no series or season known", labelsOf(items), "Add to Favorites|File Info")
 end sub
 
 sub testOtherMore(t as object)
-    eq(t, "admin movie More", labelsOf(DetailActions_moreItems({ itemType: "Movie", canAddToChannel: true })), "Add to Channel|Add to Favorites")
-    eq(t, "movie More", labelsOf(DetailActions_moreItems({ itemType: "Movie" })), "Add to Favorites")
-    eq(t, "admin series More has no Shuffle", labelsOf(DetailActions_moreItems({ itemType: "Series", canAddToChannel: true })), "Add to Channel|Add to Favorites")
+    eq(t, "admin movie More", labelsOf(DetailActions_moreItems({ itemType: "Movie", canAddToChannel: true })), "Add to Channel|Add to Favorites|File Info")
+    eq(t, "movie More", labelsOf(DetailActions_moreItems({ itemType: "Movie" })), "Add to Favorites|File Info")
+    eq(t, "admin series More has no Shuffle", labelsOf(DetailActions_moreItems({ itemType: "Series", canAddToChannel: true })), "Add to Channel|Add to Favorites|File Info")
     ' Seerr says aired seasons are missing: offer to request them (Apple's
     ' SeerrMissingSeasonsOffer).
-    eq(t, "series missing seasons", labelsOf(DetailActions_moreItems({ itemType: "Series", missingSeasons: true })), "Request Missing Seasons|Add to Favorites")
-    eq(t, "not for another server's series", labelsOf(DetailActions_moreItems({ itemType: "Series", missingSeasons: true, pinnedLabel: "Other" })), "Add to Favorites")
-    eq(t, "not for a movie", labelsOf(DetailActions_moreItems({ itemType: "Movie", missingSeasons: true })), "Add to Favorites")
+    eq(t, "series missing seasons", labelsOf(DetailActions_moreItems({ itemType: "Series", missingSeasons: true })), "Request Missing Seasons|Add to Favorites|File Info")
+    eq(t, "not for another server's series", labelsOf(DetailActions_moreItems({ itemType: "Series", missingSeasons: true, pinnedLabel: "Other" })), "Add to Favorites|File Info")
+    eq(t, "not for a movie", labelsOf(DetailActions_moreItems({ itemType: "Movie", missingSeasons: true })), "Add to Favorites|File Info")
 end sub
 
 sub testSeasonChipMenu(t as object)
@@ -172,5 +175,45 @@ sub testNoFavorites(t as object)
     end for
     eq(t, "no favourite on plex", has, false)
     more = DetailActions_moreItems({ itemType: "Movie" })
-    eq(t, "favourite by default", more[more.count() - 1].kind, "favorite")
+    eq(t, "favourite by default", kinds(more), "favorite|fileInfo")
+end sub
+
+' Apple's More tail after Favorites: Full Overview (with an overview), File
+' Info (always), Refresh Metadata, Delete -- in that order, on every type.
+sub testMoreTail(t as object)
+    items = DetailActions_moreItems({ itemType: "Movie", hasOverview: true, canRefresh: true, canDelete: true })
+    eq(t, "full tail", labelsOf(items), "Add to Favorites|Full Overview|File Info|Refresh Metadata|Delete")
+    eq(t, "full tail kinds", kinds(items), "favorite|fullOverview|fileInfo|refreshMetadata|deleteItem")
+    items = DetailActions_moreItems({ itemType: "Episode", hasSeries: true, seasonId: "s1", seasonNumber: 1, canAddToChannel: true, hasOverview: true, canRefresh: true, canDelete: true })
+    eq(t, "admin episode, navigation first", labelsOf(items), "Go to Series|Go to Season 1|Add to Channel|Add to Favorites|Full Overview|File Info|Refresh Metadata|Delete")
+    ' No overview, no Full Overview; a viewer without rights sees File Info only.
+    eq(t, "viewer", kinds(DetailActions_moreItems({ itemType: "Series" })), "favorite|fileInfo")
+    ' Delete without Refresh: a user allowed to delete who is not an admin.
+    eq(t, "deleter", kinds(DetailActions_moreItems({ itemType: "Movie", canFavorite: false, canDelete: true })), "fileInfo|deleteItem")
+    eq(t, "season page More", kinds(DetailActions_moreItems({ itemType: "Season", hasOverview: true, canRefresh: true })), "favorite|fullOverview|fileInfo|refreshMetadata")
+end sub
+
+sub testManageGates(t as object)
+    ' Refresh: administrators of a server that has it (not Plex).
+    eq(t, "refresh admin", DetailActions_canRefreshMetadata(true, true), true)
+    eq(t, "refresh non-admin", DetailActions_canRefreshMetadata(true, false), false)
+    eq(t, "refresh unknown admin flag", DetailActions_canRefreshMetadata(true, invalid), false)
+    eq(t, "refresh plex admin", DetailActions_canRefreshMetadata(false, true), false)
+    ' Delete: the server's CanDelete for this user decides, admin or not.
+    eq(t, "delete allowed", DetailActions_canDeleteItem(true, { Id: "a", CanDelete: true }), true)
+    eq(t, "delete refused", DetailActions_canDeleteItem(true, { Id: "a", CanDelete: false }), false)
+    eq(t, "delete not sent", DetailActions_canDeleteItem(true, { Id: "a" }), false)
+    eq(t, "delete plex", DetailActions_canDeleteItem(false, { Id: "a", CanDelete: true }), false)
+    eq(t, "delete no item", DetailActions_canDeleteItem(true, invalid), false)
+end sub
+
+sub testManageRequests(t as object)
+    eq(t, "refresh path", DetailActions_refreshMetadataPath("abc"), "/Items/abc/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh")
+    eq(t, "delete path", DetailActions_deleteItemPath("abc"), "/Items/abc")
+    eq(t, "deleted", DetailActions_manageResultMessage("deleteItem", 204), "Item deleted")
+    eq(t, "delete refused", DetailActions_manageResultMessage("deleteItem", 403), "This server doesn't allow you to delete this.")
+    eq(t, "delete timeout", DetailActions_manageResultMessage("deleteItem", 0), "Failed to delete")
+    eq(t, "refresh started", DetailActions_manageResultMessage("refreshMetadata", 204), "Metadata refresh started")
+    eq(t, "refresh refused", DetailActions_manageResultMessage("refreshMetadata", 401), "Only an administrator can refresh metadata.")
+    eq(t, "refresh failed", DetailActions_manageResultMessage("refreshMetadata", 500), "Failed to refresh metadata")
 end sub

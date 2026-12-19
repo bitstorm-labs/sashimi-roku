@@ -318,6 +318,7 @@ sub processDeepLink()
     screen.observeFieldScoped("deepLinkFailed", "onDeepLinkFailed")
     screen.observeFieldScoped("manageChannels", "onManageChannels")
     screen.observeFieldScoped("goToSeries", "onGoToSeries")
+    screen.observeFieldScoped("closed", "onPushedClosed")
     if isDirectPlayType(dl.mediaType)
         screen.autoPlay = true
         if not m.launchBeaconSent then m.awaitingLaunchPlayback = true
@@ -1382,6 +1383,7 @@ sub showDetailScreen(itemData as object)
     screen.observeFieldScoped("switchServer", "onDetailSwitchServer")
     screen.observeFieldScoped("manageChannels", "onManageChannels")
     screen.observeFieldScoped("goToSeries", "onGoToSeries")
+    screen.observeFieldScoped("closed", "onPushedClosed")
 
     ' Remember which show this screen counts towards, so popScreen can close the
     ' visit without re-deriving it from an item the screen may have replaced by

@@ -13,6 +13,8 @@ import "pkg:/source/utils/LanguagePrefs.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/DetailActions.bs"
+import "pkg:/source/utils/FileInfo.bs"
+import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/SeasonPage.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/DetailLayout.bs"
@@ -98,6 +100,15 @@ sub init()
     m.seasonAction = invalid    ' { season, index, played } awaiting confirmation
     m.chipMenu = invalid        ' DetailActions.seasonChipMenu items on screen
     m.moreMenu = invalid        ' DetailActions.moreItems on screen
+    m.mediaSource = invalid     ' getPlaybackInfo's source, for More > File Info
+    m.deletePending = invalid   ' the item a Delete confirmation is about
+    ' Refresh Metadata re-reads the item a moment after the server starts
+    ' (Apple waits 2 s), so the new metadata and images are on screen.
+    m.refreshTimer = CreateObject("roSGNode", "Timer")
+    m.refreshTimer.duration = 2
+    m.refreshTimer.repeat = false
+    m.refreshTimer.observeFieldScoped("fire", "onRefreshTimer")
+    m.top.appendChild(m.refreshTimer)
     ' Request Missing Seasons (Seerr): the series' request target once Seerr
     ' says some aired seasons are missing; checked once per series.
     m.seerrTask = m.top.findNode("seerrTask")
@@ -280,6 +291,8 @@ sub onApiResponse()
             ' appeared over a row the server had never changed. Say so instead.
             m.global.toastMessage = { message: watchStateFailureMessage() }
         end if
+    else if action = "refreshMetadata" or action = "deleteItem"
+        onManageResponse(response)
     else if action = "markFavorite" or action = "removeFavorite"
         ' The re-fetch that repaints the row is already queued by the caller;
         ' only the failure needs saying out loud.
@@ -451,6 +464,8 @@ sub onItemLoaded(response as object)
 
     m.isYouTube = YT.isItem(item, m.forceYouTube)
 
+    ' File Info reads the new item's source once its getPlaybackInfo lands.
+    m.mediaSource = invalid
     ' Media badges come from getPlaybackInfo, which only movies and episodes
     ' request. When "Series" reloads an episode screen as its series, the
     ' episode's 1080p / codec / Dolby chips would otherwise stay on the series.
@@ -1145,8 +1160,9 @@ end sub
 ' ---------- Media info badges ----------
 
 sub onPlaybackInfoLoaded(response as object)
-    if response.success and response.mediaSource <> invalid and response.mediaSource.MediaStreams <> invalid
-        buildBadges(response.mediaSource)
+    if response.success and response.mediaSource <> invalid
+        m.mediaSource = response.mediaSource
+        if response.mediaSource.MediaStreams <> invalid then buildBadges(response.mediaSource)
     end if
     if m.itemType = "Episode"
         if m.item.SeriesId <> invalid and m.item.SeasonId <> invalid
@@ -1268,7 +1284,7 @@ sub buildBadges(src as object)
                     badges.push("SD")
                 end if
             end if
-            if st.Codec <> invalid then badges.push(formatCodec(st.Codec))
+            if st.Codec <> invalid then badges.push(FileInfo.codecName(st.Codec))
         end if
     end for
     audioLogo = ""
@@ -1285,9 +1301,9 @@ sub buildBadges(src as object)
             end if
             if audioLogo = ""
                 a = ""
-                if st.Codec <> invalid then a = formatCodec(st.Codec)
+                if st.Codec <> invalid then a = FileInfo.codecName(st.Codec)
                 if st.Channels <> invalid
-                    ch = formatChannels(st.Channels)
+                    ch = FileInfo.channelsName(st.Channels)
                     if ch <> "" then a += " " + ch
                 end if
                 if a <> "" then badges.push(a)
@@ -1353,28 +1369,6 @@ function addTextBadge(text as string, x as integer) as integer
     return x + bw + 14
 end function
 
-function formatCodec(codec as string) as string
-    c = UCase(codec)
-    if c = "HEVC" or c = "H265" then return "HEVC"
-    if c = "H264" or c = "AVC" then return "H.264"
-    if c = "AV1" then return "AV1"
-    if c = "AC3" then return "Dolby Digital"
-    if c = "EAC3" then return "Dolby Digital+"
-    if c = "TRUEHD" then return "Dolby TrueHD"
-    if c = "DTS" or c = "DCA" then return "DTS"
-    if c = "AAC" then return "AAC"
-    if c = "FLAC" then return "FLAC"
-    return c
-end function
-
-function formatChannels(channels as integer) as string
-    if channels = 1 then return "Mono"
-    if channels = 2 then return "Stereo"
-    if channels = 6 then return "5.1"
-    if channels = 8 then return "7.1"
-    return str(channels).Trim() + "ch"
-end function
-
 ' ---------- Action buttons ----------
 
 sub buildButtons()
@@ -1438,8 +1432,23 @@ function actionContext() as object
         missingSeasons: (m.missingTarget <> invalid),
         isFavorite: (item.UserData <> invalid and item.UserData.IsFavorite = true),
         canFavorite: Caps.forKind(titleKind()).favorites,
-        canAddToList: ListsModel.canAdd(m.itemType) and Caps.forKind(titleKind()).lists
+        canAddToList: ListsModel.canAdd(m.itemType) and Caps.forKind(titleKind()).lists,
+        hasOverview: (fullOverviewText() <> ""),
+        canRefresh: DetailActions.canRefreshMetadata(Caps.forKind(titleKind()).refreshMetadata, titleIsAdministrator()),
+        canDelete: DetailActions.canDeleteItem(Caps.forKind(titleKind()).deleteItem, item)
     }
+end function
+
+' Whether the signed-in user administers the server this title lives on: the
+' active one's flag, or a pinned server's saved one.
+function titleIsAdministrator() as boolean
+    if m.pinned <> invalid then return Servers.isAdministrator(m.pinned.id)
+    return m.global.isAdministrator = true
+end function
+
+function fullOverviewText() as string
+    if m.item = invalid or m.item.Overview = invalid then return ""
+    return Entities.decode(m.item.Overview).Trim()
 end function
 
 sub onButtonActivated(event as object)
@@ -1506,7 +1515,87 @@ sub runAction(kind as string)
         if m.pinned = invalid then enqueue({ action: "lists", op: "picker", item: { Id: item.Id, Type: m.itemType, Name: item.Name, ProductionYear: item.ProductionYear, ProviderIds: item.ProviderIds } })
     else if kind = "more"
         showMoreDialog()
+    else if kind = "fullOverview"
+        showTextPanel(item.Name, [fullOverviewText()], "Close")
+    else if kind = "fileInfo"
+        ' PlaybackInfo's source; else one the item itself carries (a Plex
+        ' item maps its Media/Part/Stream into MediaSources).
+        src = m.mediaSource
+        if src = invalid and type(item.MediaSources) = "roArray" and item.MediaSources.count() > 0 then src = item.MediaSources[0]
+        showTextPanel("File Info", FileInfo.lines(src), "OK")
+    else if kind = "refreshMetadata"
+        if DetailActions.canRefreshMetadata(Caps.forKind(titleKind()).refreshMetadata, titleIsAdministrator())
+            enqueue({ action: "refreshMetadata", itemId: item.Id })
+        end if
+    else if kind = "deleteItem"
+        confirmDelete()
     end if
+end sub
+
+' ---------- Full Overview / File Info / Refresh Metadata / Delete ----------
+
+' Full Overview and File Info: read-only text in a StandardMessageDialog,
+' whose content area scrolls when it runs past the dialog's height. One
+' button; Back closes it as well.
+sub showTextPanel(title as string, paragraphs as object, buttonLabel as string)
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = title
+    dialog.message = paragraphs
+    dialog.buttons = [buttonLabel]
+    dialog.observeFieldScoped("buttonSelected", "onTextPanelButton")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onTextPanelButton()
+    dialog = m.top.getScene().dialog
+    if dialog <> invalid then dialog.close = true
+    focusZone("buttons")
+end sub
+
+' Delete asks first, Cancel focused (Confirm). The item is captured now so a
+' reload in between cannot point the delete at another one.
+sub confirmDelete()
+    if not DetailActions.canDeleteItem(Caps.forKind(titleKind()).deleteItem, m.item) then return
+    m.deletePending = m.item.Id
+    dialog = createObject("roSGNode", "StandardMessageDialog")
+    dialog.title = Confirm.deleteItemTitle()
+    dialog.message = [Confirm.deleteItemMessage()]
+    dialog.buttons = Confirm.buttons("Delete")
+    dialog.observeFieldScoped("buttonSelected", "onDeleteButton")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onDeleteButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    confirmed = Confirm.isConfirmed(dialog.buttonSelected)
+    dialog.close = true
+    itemId = m.deletePending
+    m.deletePending = invalid
+    focusZone("buttons")
+    if confirmed and itemId <> invalid then enqueue({ action: "deleteItem", itemId: itemId })
+end sub
+
+' The server's answer to Refresh Metadata or Delete. A deleted item leaves
+' the screen; whatever is underneath (Home, a series or season page) re-reads
+' itself, as it does after a watched-state write.
+sub onManageResponse(response as object)
+    code = 0
+    if response.code <> invalid then code = response.code
+    m.global.toastMessage = { message: DetailActions.manageResultMessage(response.action, code) }
+    if response.success <> true then return
+    if response.action = "deleteItem"
+        m.global.watchStateDirty = true
+        noteWatchWrite()
+        m.top.closed = true
+    else if m.item <> invalid and response.itemId = m.item.Id
+        m.refreshTimer.control = "stop"
+        m.refreshTimer.control = "start"
+    end if
+end sub
+
+sub onRefreshTimer()
+    if m.item <> invalid then enqueue({ action: "getItem", itemId: m.item.Id })
 end sub
 
 ' ---------- Add to List (shared lists) ----------
@@ -1665,20 +1754,15 @@ sub onSeerrResponse()
     m.missingTarget = r.target
 end sub
 
-' More: the overview in full (the header caps it at 2-4 lines) over
-' DetailActions.moreItems -- navigation first, then Add to Channel and the
-' Favorite toggle. (Trailer is not
-' portable -- Roku channels are sandboxed and cannot launch the YouTube app
-' for remote trailers.)
+' More: DetailActions.moreItems -- navigation first, then Add to Channel, the
+' Favorite toggle, Full Overview, File Info and the admin tools, Apple's
+' menu. The overview has its own entry (Full Overview), as on Apple, so this
+' dialog is just the list. (Trailer is not portable -- Roku channels are
+' sandboxed and cannot launch the YouTube app for remote trailers.)
 sub showMoreDialog()
     m.moreMenu = DetailActions.moreItems(actionContext())
-    overview = ""
-    if m.item.Overview <> invalid then overview = Entities.decode(m.item.Overview)
     dialog = createObject("roSGNode", "StandardMessageDialog")
     dialog.title = m.item.Name
-    ' Leave message unset when there is no overview -- [""] renders as a blank
-    ' line above the buttons, which looks like a label that failed to load.
-    if overview <> "" then dialog.message = [overview]
     buttons = DetailActions.labels(m.moreMenu)
     buttons.push("Cancel")
     dialog.buttons = buttons
