@@ -15,6 +15,7 @@ sub main()
     testInfoLine(t)
     testRowBits(t)
     testMenu(t)
+    testEnableImageTypes(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -245,4 +246,24 @@ sub testMenu(t as object)
     eq(t, "Cancel picks nothing", LibraryView_pick(6), "")
     eq(t, "no button picks nothing", LibraryView_pick(-1), "")
     eq(t, "invalid picks nothing", LibraryView_pick(invalid), "")
+end sub
+
+' Jellyfin returns ImageTags only for the types a request names in
+' EnableImageTypes, so the library's item request must name every type a
+' mode can draw, or that mode never sees its art (Banner did, at first).
+sub testEnableImageTypes(t as object)
+    types = LibraryView_enableImageTypes()
+    eq(t, "the library request's image types", types, "Primary,Backdrop,Thumb,Banner")
+    listed = {}
+    for each part in types.Split(",")
+        listed[part] = true
+    end for
+    every = ParseJson("{""Id"":""s"",""ImageTags"":{""Primary"":""p"",""Thumb"":""t"",""Banner"":""n""},""BackdropImageTags"":[""b""]}")
+    noBannerThumb = ParseJson("{""Id"":""s"",""ImageTags"":{""Primary"":""p""},""BackdropImageTags"":[""b""]}")
+    for each mode in LibraryView_all()
+        for each item in [every, noBannerThumb]
+            c = LibraryView_imageChoice(item, mode)
+            if c.imageType <> "" then eq(t, mode + " draws " + c.imageType + ", which the request asks for", listed.DoesExist(c.imageType), true)
+        end for
+    end for
 end sub

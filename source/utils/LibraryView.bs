@@ -133,6 +133,14 @@ namespace LibraryView
         return none
     end function
 
+    ' The EnableImageTypes the library's item request sends (JellyfinApi
+    ' doGetItems, which also serves its paging and refresh). Jellyfin only
+    ' fills ImageTags for the types named, so every type imageChoice can pick
+    ' must be here; without Banner, Banner mode never saw a banner.
+    function enableImageTypes() as string
+        return "Primary,Backdrop,Thumb,Banner"
+    end function
+
     ' ---- Rows ----
 
     ' Apple's LibraryItemRow.metadata: "2016 · 1h 56m · 7.9", leaving out

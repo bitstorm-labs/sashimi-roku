@@ -1,6 +1,7 @@
 import "pkg:/source/utils/StreamLine.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/ViewMode.bs"
+import "pkg:/source/utils/LibraryView.bs"
 import "pkg:/source/utils/SignInError.bs"
 import "pkg:/source/utils/Filmography.bs"
 import "pkg:/source/utils/ChannelManagement.bs"
@@ -1315,7 +1316,9 @@ sub doGetItems(request as object)
         url += "&IncludeItemTypes=" + request.includeItemTypes
     end if
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,Path,MediaStreams"
-    url += "&EnableImageTypes=Primary,Backdrop,Thumb"
+    ' The library grid's request (first page, paging and refresh): every
+    ' image type a view mode can draw, Banner included (#140).
+    url += "&EnableImageTypes=" + LibraryView.enableImageTypes()
     url += "&Limit=" + str(limit).Trim()
     url += "&StartIndex=" + str(startIndex).Trim()
 
