@@ -65,11 +65,13 @@
             id="heroTitle"
             text=""
             color="#FFFFFF"
-            width="920"
+            width="880"
             maxLines="2"
+            wrap="true"
+            lineSpacing="-10"
             translation="[80, 140]"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="54" />
+            <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="64" />
         </Label>
         <Label
             id="heroSubtitle"
@@ -79,7 +81,7 @@
             maxLines="1"
             translation="[80, 292]"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
         <!-- TMDB logo before rating (tvOS: height 24 row). Logo drawn at h=20,
              y+2, so its optical center sits on the meta row's centerline; the
@@ -87,8 +89,8 @@
              hanging from a baseline 2px below the logo. -->
         <Poster
             id="tmdbLogo"
-            width="34"
-            height="20"
+            width="41"
+            height="24"
             uri="pkg:/images/tmdb_logo_tv.png"
             loadDisplayMode="scaleToFit"
             translation="[40, 340]"
@@ -110,7 +112,7 @@
             translation="[86, 338]"
             visible="false"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="22" />
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>
         <!-- Rotten Tomatoes icon before the critic %. Drawn at 24 in the 24px
              row, so unlike the TMDB logo it needs no y nudge to centre. -->
@@ -133,7 +135,7 @@
             translation="[204, 338]"
             visible="false"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="22" />
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>
         <!-- YouTube badge replacing the TMDB/critic segments for YouTube
              items: play icon + the word "YouTube" in brand red. The date
@@ -156,7 +158,7 @@
             translation="[86, 338]"
             visible="false"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="22" />
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>
         <!-- Tail of the metadata row: year + runtime (or, for YouTube, the
              publish date). The rating values moved out into heroRating /
@@ -173,18 +175,19 @@
             vertAlign="center"
             translation="[86, 338]"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="22" />
+            <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
         </Label>
         <Label
             id="heroOverview"
             text=""
             color="#BFBFBF"
-            width="820"
+            width="800"
             maxLines="3"
             wrap="true"
+            lineSpacing="-2"
             translation="[80, 386]"
         >
-            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="20" />
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
         </Label>
 
         <!-- Auto-advance timer (tvOS: 6s) -->

@@ -36,11 +36,12 @@
              wallpaper) instead of collapsing to transparent. -->
         <Rectangle id="heroDim" width="1920" height="600" color="#000000" opacity="0" />
 
-        <!-- Content rows. x=40 matches the hero text left margin; rows rest 40px
-             under the full-scale hero (512) and slide up under it on scroll. -->
+        <!-- Content rows. x=64 matches the hero text left margin (200px on screen,
+             as on tvOS); like tvOS the first row's heading tucks into the hero's
+             faded bottom band, and the rows slide up under it on scroll. -->
         <RowList
             id="rowList"
-            translation="[40, 552]"
+            translation="[64, 485]"
             itemSize="[1820, 450]"
             numRows="2"
             itemSpacing="[0, 30]"
@@ -81,7 +82,7 @@
         />
 
         <Animation id="heroSlideAnim" duration="0.3" easeFunction="outQuad">
-            <Vector2DFieldInterpolator id="rowsInterp" key="[0.0,1.0]" keyValue="[[40.0,552.0],[40.0,150.0]]" fieldToInterp="rowList.translation" />
+            <Vector2DFieldInterpolator id="rowsInterp" key="[0.0,1.0]" keyValue="[[64.0,485.0],[64.0,150.0]]" fieldToInterp="rowList.translation" />
             <FloatFieldInterpolator id="heroFadeInterp" key="[0.0,1.0]" keyValue="[0.0,1.0]" fieldToInterp="heroDim.opacity" />
         </Animation>
 
