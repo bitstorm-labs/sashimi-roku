@@ -912,3 +912,12 @@ sub onOverlayChanged()
     m.top.findNode("background").visible = not m.top.overlay
     m.top.findNode("scrim").visible = m.top.overlay
 end sub
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("channelsRefresh")
+    m.global.unobserveFieldScoped("isAdministrator")
+end sub

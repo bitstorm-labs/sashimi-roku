@@ -153,7 +153,10 @@ carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
 reaper stops when a screen is retired: every task node under it, whatever its
 id (`tests/tasks.js` fails on a Task component it doesn't list), and when
 (`reapDue`: after 5 s, once the tasks' `busy` has been false two ticks
-running, 90 s at most, so a last report on a slow server finishes).
+running, 90 s at most, so a last report on a slow server finishes). A
+screen that observes `m.global` declares a `retired` field that
+`retireScreen` sets, and unobserves each of those fields there
+(`tests/globalObservers.js`, part of `npm test`).
 `source/utils/TrackMemory.bs` is Apple's PlaybackTrackMemory: the player's
 subtitle/audio picks by content, kept per item and per series (Plex keys
 scoped by server), 12 h lifetime, 20 entries, matched into another episode's

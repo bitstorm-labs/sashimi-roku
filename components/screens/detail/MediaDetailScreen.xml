@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <component name="MediaDetailScreen" extends="Group">
     <interface>
+        <!-- Set by MainScene.retireScreen: onRetired lets go of m.global. -->
+        <field id="retired" type="boolean" onChange="onRetired" />
         <field id="itemData" type="assocarray" onChange="onItemDataChanged" />
         <field id="selectedItem" type="assocarray" alwaysNotify="true" />
         <field id="playItem" type="assocarray" alwaysNotify="true" />

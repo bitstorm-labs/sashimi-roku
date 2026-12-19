@@ -6,6 +6,8 @@
      screen beside the rail. -->
 <component name="RequestsScreen" extends="Group">
     <interface>
+        <!-- Set by MainScene.retireScreen: onRetired lets go of m.global. -->
+        <field id="retired" type="boolean" onChange="onRetired" />
         <!-- { _seerr: target }: MainScene opens the title's request page. -->
         <field id="selectedItem" type="assocarray" alwaysNotify="true" />
         <!-- Signed out or expired: Settings > Requests. -->

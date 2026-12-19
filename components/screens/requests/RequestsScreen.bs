@@ -677,3 +677,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     return false
 end function
+
+' MainScene retired this screen (closed, or a sign-out / server switch
+' cleared it): let go of m.global, whose observers would otherwise keep
+' running this screen's handlers and keep it reachable.
+sub onRetired()
+    if m.top.retired <> true then return
+    m.global.unobserveFieldScoped("seerrState")
+    m.global.unobserveFieldScoped("seerrVersion")
+end sub

@@ -4,6 +4,8 @@
      username and password, "Signed in as X", Sign out. Pushed full-width. -->
 <component name="SeerrAccountScreen" extends="Group">
     <interface>
+        <!-- Set by MainScene.retireScreen: onRetired lets go of m.global. -->
+        <field id="retired" type="boolean" onChange="onRetired" />
         <!-- Back: MainScene pops the screen. -->
         <field id="closed" type="boolean" alwaysNotify="true" />
         <!-- "" = Requests (Settings). "watchlist" = Connect Plex for the

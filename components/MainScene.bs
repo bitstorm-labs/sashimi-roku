@@ -1637,6 +1637,9 @@ end sub
 ' on a slow server is let finish.
 sub retireScreen(screen as object)
     if screen = invalid then return
+    ' Its m.global observers go now (tests/globalObservers.js); its tasks
+    ' once they are idle.
+    if screen.hasField("retired") then screen.retired = true
     m.pendingReap.push({ screen: screen, elapsed: 0, idle: 0 })
     ' Only on the empty -> non-empty edge: "start" restarts a running timer, so
     ' a fast run of navigations would keep pushing the tick out.
