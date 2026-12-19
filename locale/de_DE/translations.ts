@@ -12,12 +12,28 @@
         <translation>%2. %1 %3</translation>
     </message>
     <message>
+        <source>%1 (current)</source>
+        <translation>%1 (aktuell)</translation>
+    </message>
+    <message>
         <source>%1 AM</source>
         <translation>%1 AM</translation>
     </message>
     <message>
         <source>%1 PM</source>
         <translation>%1 PM</translation>
+    </message>
+    <message>
+        <source>%1 Seasons</source>
+        <translation>%1 Staffeln</translation>
+    </message>
+    <message>
+        <source>%1 and %2, so this list may be incomplete.</source>
+        <translation>%1 und %2, daher ist diese Liste möglicherweise unvollständig.</translation>
+    </message>
+    <message>
+        <source>%1 episodes</source>
+        <translation>%1 Folgen</translation>
     </message>
     <message>
         <source>%1 min</source>
@@ -28,8 +44,60 @@
         <translation>%1 Min. hinter Live</translation>
     </message>
     <message>
+        <source>%1 of %2 watched</source>
+        <translation>%1 von %2 gesehen</translation>
+    </message>
+    <message>
+        <source>%1 servers couldn't be reached</source>
+        <translation>%1 Server waren nicht erreichbar</translation>
+    </message>
+    <message>
+        <source>%1 servers need you to sign in again</source>
+        <translation>%1 Server erfordern eine erneute Anmeldung</translation>
+    </message>
+    <message>
+        <source>%1, so this list may be incomplete.</source>
+        <translation>%1, daher ist diese Liste möglicherweise unvollständig.</translation>
+    </message>
+    <message>
+        <source>%1h %2m</source>
+        <translation>%1 Std. %2 Min.</translation>
+    </message>
+    <message>
+        <source>%1m</source>
+        <translation>%1 Min.</translation>
+    </message>
+    <message>
         <source>(error code %1)</source>
         <translation>(Fehlercode %1)</translation>
+    </message>
+    <message>
+        <source>1 Season</source>
+        <translation>1 Staffel</translation>
+    </message>
+    <message>
+        <source>1 episode</source>
+        <translation>1 Folge</translation>
+    </message>
+    <message>
+        <source>1 server couldn't be reached</source>
+        <translation>1 Server war nicht erreichbar</translation>
+    </message>
+    <message>
+        <source>1 server needs you to sign in again</source>
+        <translation>1 Server erfordert eine erneute Anmeldung</translation>
+    </message>
+    <message>
+        <source>Add to Channel</source>
+        <translation>Zum Sender hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add to Favorites</source>
+        <translation>Zu Favoriten hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add to List</source>
+        <translation>Zur Liste hinzufügen</translation>
     </message>
     <message>
         <source>Apr</source>
@@ -44,12 +112,28 @@
         <translation>Arabisch</translation>
     </message>
     <message>
+        <source>Arranger</source>
+        <translation>Arrangeur</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Künstler</translation>
+    </message>
+    <message>
         <source>Audio</source>
         <translation>Audio</translation>
     </message>
     <message>
         <source>Audio %1</source>
         <translation>Audio %1</translation>
+    </message>
+    <message>
+        <source>Audio %1: %2</source>
+        <translation>Audio %1: %2</translation>
+    </message>
+    <message>
+        <source>Audio: %1</source>
+        <translation>Audio: %1</translation>
     </message>
     <message>
         <source>Aug</source>
@@ -80,6 +164,10 @@
         <translation>Abbrechen</translation>
     </message>
     <message>
+        <source>Cast &amp; Crew</source>
+        <translation>Besetzung &amp; Crew</translation>
+    </message>
+    <message>
         <source>Chapter %1</source>
         <translation>Kapitel %1</translation>
     </message>
@@ -88,12 +176,84 @@
         <translation>Kapitel</translation>
     </message>
     <message>
+        <source>Checking %1 more servers...</source>
+        <translation>%1 weitere Server werden geprüft...</translation>
+    </message>
+    <message>
+        <source>Checking 1 more server...</source>
+        <translation>1 weiterer Server wird geprüft...</translation>
+    </message>
+    <message>
         <source>Chinese</source>
         <translation>Chinesisch</translation>
     </message>
     <message>
+        <source>Choose a Server</source>
+        <translation>Server auswählen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Composer</source>
+        <translation>Komponist</translation>
+    </message>
+    <message>
+        <source>Conductor</source>
+        <translation>Dirigent</translation>
+    </message>
+    <message>
+        <source>Continuing</source>
+        <translation>Laufend</translation>
+    </message>
+    <message>
         <source>Converted</source>
         <translation>Konvertiert</translation>
+    </message>
+    <message>
+        <source>Couldn't add it. Check your connection.</source>
+        <translation>Hinzufügen nicht möglich. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't create the list. Check your connection.</source>
+        <translation>Liste konnte nicht erstellt werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't load the trailer. Check your connection.</source>
+        <translation>Trailer konnte nicht geladen werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't load this filmography. Check your server connection.</source>
+        <translation>Diese Filmografie konnte nicht geladen werden. Prüfe deine Serververbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't load this person.</source>
+        <translation>Diese Person konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>Couldn't load this title.</source>
+        <translation>Dieser Titel konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>Couldn't load your lists. Check your connection.</source>
+        <translation>Deine Listen konnten nicht geladen werden. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Couldn't reach the server. Try again.</source>
+        <translation>Server nicht erreichbar. Versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>Couldn't update. Check your connection.</source>
+        <translation>Aktualisieren nicht möglich. Prüfe deine Verbindung.</translation>
+    </message>
+    <message>
+        <source>Create and Add</source>
+        <translation>Erstellen und hinzufügen</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Schöpfer</translation>
     </message>
     <message>
         <source>Czech</source>
@@ -116,6 +276,14 @@
         <translation>Standard</translation>
     </message>
     <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Director</source>
+        <translation>Regie</translation>
+    </message>
+    <message>
         <source>Dutch</source>
         <translation>Niederländisch</translation>
     </message>
@@ -124,8 +292,36 @@
         <translation>FOLGE BEENDET</translation>
     </message>
     <message>
+        <source>Editor</source>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Ended</source>
+        <translation>Beendet</translation>
+    </message>
+    <message>
+        <source>Ends at %1</source>
+        <translation>Endet um %1</translation>
+    </message>
+    <message>
         <source>English</source>
         <translation>Englisch</translation>
+    </message>
+    <message>
+        <source>Episodes</source>
+        <translation>Folgen</translation>
+    </message>
+    <message>
+        <source>External</source>
+        <translation>Extern</translation>
+    </message>
+    <message>
+        <source>Failed to delete</source>
+        <translation>Löschen fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Failed to refresh metadata</source>
+        <translation>Metadaten konnten nicht aktualisiert werden</translation>
     </message>
     <message>
         <source>Feb</source>
@@ -136,12 +332,24 @@
         <translation>Februar</translation>
     </message>
     <message>
+        <source>File Info</source>
+        <translation>Dateiinfo</translation>
+    </message>
+    <message>
+        <source>File: %1</source>
+        <translation>Datei: %1</translation>
+    </message>
+    <message>
         <source>Finishes at %1</source>
         <translation>Endet um %1</translation>
     </message>
     <message>
         <source>Finnish</source>
         <translation>Finnisch</translation>
+    </message>
+    <message>
+        <source>Forced</source>
+        <translation>Erzwungen</translation>
     </message>
     <message>
         <source>French</source>
@@ -156,8 +364,28 @@
         <translation>Freitag</translation>
     </message>
     <message>
+        <source>Full Overview</source>
+        <translation>Vollständige Übersicht</translation>
+    </message>
+    <message>
         <source>German</source>
         <translation>Deutsch</translation>
+    </message>
+    <message>
+        <source>Go to Season</source>
+        <translation>Zur Staffel</translation>
+    </message>
+    <message>
+        <source>Go to Season %1</source>
+        <translation>Zu Staffel %1</translation>
+    </message>
+    <message>
+        <source>Go to Series</source>
+        <translation>Zur Serie</translation>
+    </message>
+    <message>
+        <source>Go to Specials</source>
+        <translation>Zu Specials</translation>
     </message>
     <message>
         <source>Greek</source>
@@ -182,6 +410,10 @@
     <message>
         <source>Italian</source>
         <translation>Italienisch</translation>
+    </message>
+    <message>
+        <source>Item deleted</source>
+        <translation>Eintrag gelöscht</translation>
     </message>
     <message>
         <source>Jan</source>
@@ -216,12 +448,20 @@
         <translation>Koreanisch</translation>
     </message>
     <message>
+        <source>Lists are private until you make them public.</source>
+        <translation>Listen sind privat, bis du sie öffentlich machst.</translation>
+    </message>
+    <message>
         <source>Loading...</source>
         <translation>Wird geladen...</translation>
     </message>
     <message>
         <source>Lowering quality for your connection...</source>
         <translation>Qualität wird für deine Verbindung verringert...</translation>
+    </message>
+    <message>
+        <source>Lyricist</source>
+        <translation>Liedtext</translation>
     </message>
     <message>
         <source>Malay</source>
@@ -236,8 +476,32 @@
         <translation>März</translation>
     </message>
     <message>
+        <source>Mark Season Unwatched</source>
+        <translation>Staffel als ungesehen markieren</translation>
+    </message>
+    <message>
+        <source>Mark Season Watched</source>
+        <translation>Staffel als gesehen markieren</translation>
+    </message>
+    <message>
+        <source>Mark Watched</source>
+        <translation>Als gesehen markieren</translation>
+    </message>
+    <message>
+        <source>Mark every episode in %1 as unwatched?</source>
+        <translation>Alle Folgen in %1 als ungesehen markieren?</translation>
+    </message>
+    <message>
+        <source>Mark every episode in %1 as watched?</source>
+        <translation>Alle Folgen in %1 als gesehen markieren?</translation>
+    </message>
+    <message>
         <source>May</source>
         <translation>Mai</translation>
+    </message>
+    <message>
+        <source>Metadata refresh started</source>
+        <translation>Metadaten-Aktualisierung gestartet</translation>
     </message>
     <message>
         <source>Mon</source>
@@ -246,6 +510,26 @@
     <message>
         <source>Monday</source>
         <translation>Montag</translation>
+    </message>
+    <message>
+        <source>Mono</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Mehr</translation>
+    </message>
+    <message>
+        <source>More Episodes</source>
+        <translation>Weitere Folgen</translation>
+    </message>
+    <message>
+        <source>Movie</source>
+        <translation>Film</translation>
+    </message>
+    <message>
+        <source>Movies &amp; Shows</source>
+        <translation>Filme &amp; Serien</translation>
     </message>
     <message>
         <source>NEW</source>
@@ -260,8 +544,28 @@
         <translation>JETZT</translation>
     </message>
     <message>
+        <source>New List</source>
+        <translation>Neue Liste</translation>
+    </message>
+    <message>
         <source>Next episode unavailable. Try again later, or replay.</source>
         <translation>Nächste Folge nicht verfügbar. Versuche es später erneut oder spiele erneut ab.</translation>
+    </message>
+    <message>
+        <source>No episodes to play</source>
+        <translation>Keine Folgen zum Abspielen</translation>
+    </message>
+    <message>
+        <source>No other movies or shows found. %1</source>
+        <translation>Keine weiteren Filme oder Serien gefunden. %1</translation>
+    </message>
+    <message>
+        <source>No other movies or shows with this person on this server.</source>
+        <translation>Keine weiteren Filme oder Serien mit dieser Person auf diesem Server.</translation>
+    </message>
+    <message>
+        <source>No other movies or shows with this person on your servers.</source>
+        <translation>Keine weiteren Filme oder Serien mit dieser Person auf deinen Servern.</translation>
     </message>
     <message>
         <source>Norwegian</source>
@@ -276,6 +580,10 @@
         <translation>November</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
         <source>Oct</source>
         <translation>Okt.</translation>
     </message>
@@ -286,6 +594,14 @@
     <message>
         <source>Off</source>
         <translation>Aus</translation>
+    </message>
+    <message>
+        <source>Only an administrator can refresh metadata.</source>
+        <translation>Nur ein Administrator kann Metadaten aktualisieren.</translation>
+    </message>
+    <message>
+        <source>Open Season</source>
+        <translation>Staffel öffnen</translation>
     </message>
     <message>
         <source>Options</source>
@@ -300,12 +616,20 @@
         <translation>PAUSIERT</translation>
     </message>
     <message>
+        <source>Path not available</source>
+        <translation>Pfad nicht verfügbar</translation>
+    </message>
+    <message>
         <source>Pause</source>
         <translation>Pause</translation>
     </message>
     <message>
         <source>Play</source>
         <translation>Abspielen</translation>
+    </message>
+    <message>
+        <source>Play %1</source>
+        <translation>%1 abspielen</translation>
     </message>
     <message>
         <source>Play in %1</source>
@@ -332,6 +656,10 @@
         <translation>Portugiesisch</translation>
     </message>
     <message>
+        <source>Producer</source>
+        <translation>Produzent</translation>
+    </message>
+    <message>
         <source>Quality</source>
         <translation>Qualität</translation>
     </message>
@@ -344,8 +672,32 @@
         <translation>Qualität wird für deine Verbindung verbessert...</translation>
     </message>
     <message>
+        <source>Refresh Metadata</source>
+        <translation>Metadaten aktualisieren</translation>
+    </message>
+    <message>
+        <source>Remove from Favorites</source>
+        <translation>Aus Favoriten entfernen</translation>
+    </message>
+    <message>
         <source>Replay</source>
         <translation>Erneut abspielen</translation>
+    </message>
+    <message>
+        <source>Request Missing Seasons</source>
+        <translation>Fehlende Staffeln anfragen</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Fortsetzen</translation>
+    </message>
+    <message>
+        <source>Resume %1</source>
+        <translation>%1 fortsetzen</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
     <message>
         <source>Romanian</source>
@@ -372,12 +724,48 @@
         <translation>Samstag</translation>
     </message>
     <message>
+        <source>Season</source>
+        <translation>Staffel</translation>
+    </message>
+    <message>
+        <source>Season %1</source>
+        <translation>Staffel %1</translation>
+    </message>
+    <message>
+        <source>Season marked unwatched</source>
+        <translation>Staffel als ungesehen markiert</translation>
+    </message>
+    <message>
+        <source>Season marked watched</source>
+        <translation>Staffel als gesehen markiert</translation>
+    </message>
+    <message>
+        <source>Seasons</source>
+        <translation>Staffeln</translation>
+    </message>
+    <message>
         <source>Sep</source>
         <translation>Sept.</translation>
     </message>
     <message>
         <source>September</source>
         <translation>September</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <translation>Serie</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Server</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Serie</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Zufällig</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -404,12 +792,28 @@
         <translation>Spanisch</translation>
     </message>
     <message>
+        <source>Specials</source>
+        <translation>Specials</translation>
+    </message>
+    <message>
         <source>Start Over</source>
         <translation>Von vorn beginnen</translation>
     </message>
     <message>
+        <source>Stereo</source>
+        <translation>Stereo</translation>
+    </message>
+    <message>
         <source>Subtitle %1</source>
         <translation>Untertitel %1</translation>
+    </message>
+    <message>
+        <source>Subtitle %1: %2</source>
+        <translation>Untertitel %1: %2</translation>
+    </message>
+    <message>
+        <source>Subtitle: %1</source>
+        <translation>Untertitel: %1</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -426,6 +830,18 @@
     <message>
         <source>Swedish</source>
         <translation>Schwedisch</translation>
+    </message>
+    <message>
+        <source>Switch</source>
+        <translation>Wechseln</translation>
+    </message>
+    <message>
+        <source>Switch to %1</source>
+        <translation>Zu %1 wechseln</translation>
+    </message>
+    <message>
+        <source>Switch to %1?</source>
+        <translation>Zu %1 wechseln?</translation>
     </message>
     <message>
         <source>Switching to %1...</source>
@@ -456,6 +872,18 @@
         <translation>Dieser Plex-Server benötigt Plex Pass oder einen Remote Watch Pass, um außerhalb seines Heimnetzwerks zu streamen.</translation>
     </message>
     <message>
+        <source>This server doesn't allow you to delete this.</source>
+        <translation>Dieser Server erlaubt dir nicht, das zu löschen.</translation>
+    </message>
+    <message>
+        <source>This show has no episodes to add yet.</source>
+        <translation>Diese Serie hat noch keine Folgen zum Hinzufügen.</translation>
+    </message>
+    <message>
+        <source>This title is on %1. Playing it makes %1 your active server, and Sashimi reloads there.</source>
+        <translation>Dieser Titel ist auf %1. Beim Abspielen wird %1 dein aktiver Server und Sashimi lädt dort neu.</translation>
+    </message>
+    <message>
         <source>This video stopped unexpectedly. It may be in a format this Roku can't play, or the connection to the server dropped.</source>
         <translation>Dieses Video wurde unerwartet beendet. Vielleicht hat es ein Format, das dieser Roku nicht abspielen kann, oder die Verbindung zum Server ist abgebrochen.</translation>
     </message>
@@ -466,6 +894,10 @@
     <message>
         <source>Thursday</source>
         <translation>Donnerstag</translation>
+    </message>
+    <message>
+        <source>Trailer</source>
+        <translation>Trailer</translation>
     </message>
     <message>
         <source>Try Again</source>
@@ -508,12 +940,32 @@
         <translation>Dieser Titel kann nicht abgespielt werden.</translation>
     </message>
     <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
         <source>Up next...</source>
         <translation>Als Nächstes...</translation>
     </message>
     <message>
+        <source>Upcoming</source>
+        <translation>Demnächst</translation>
+    </message>
+    <message>
+        <source>Updated</source>
+        <translation>Aktualisiert</translation>
+    </message>
+    <message>
         <source>Use for All Videos</source>
         <translation>Für alle Videos verwenden</translation>
+    </message>
+    <message>
+        <source>Video %1: %2</source>
+        <translation>Video %1: %2</translation>
+    </message>
+    <message>
+        <source>Video: %1</source>
+        <translation>Video: %1</translation>
     </message>
     <message>
         <source>Vietnamese</source>
@@ -524,12 +976,20 @@
         <translation>Ansichtsmodus</translation>
     </message>
     <message>
+        <source>Watched</source>
+        <translation>Gesehen</translation>
+    </message>
+    <message>
         <source>Wed</source>
         <translation>Mi.</translation>
     </message>
     <message>
         <source>Wednesday</source>
         <translation>Mittwoch</translation>
+    </message>
+    <message>
+        <source>Writer</source>
+        <translation>Drehbuch</translation>
     </message>
     <message>
         <source>audio channels</source>
@@ -562,6 +1022,10 @@
     <message>
         <source>subtitles</source>
         <translation>Untertitel</translation>
+    </message>
+    <message>
+        <source>this season</source>
+        <translation>diese Staffel</translation>
     </message>
     <message>
         <source>video codec</source>

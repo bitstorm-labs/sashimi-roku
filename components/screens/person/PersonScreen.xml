@@ -32,7 +32,7 @@
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
         </Label>
 
-        <Label id="sectionLabel" text="Movies &amp; Shows" color="#FFFFFF" translation="[96, 250]">
+        <Label id="sectionLabel" text="" color="#FFFFFF" translation="[96, 250]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="28" />
         </Label>
         <!-- Multi-server progress / partial-failure note, right-aligned on the
@@ -56,7 +56,7 @@
             visible="false"
         />
 
-        <Label id="loadingLabel" text="Loading..." color="#8C8C8C"
+        <Label id="loadingLabel" text="" color="#8C8C8C"
                horizAlign="center" width="1920" translation="[0, 560]" visible="false">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
@@ -69,7 +69,7 @@
         </Label>
         <Group id="retryBtn" translation="[860, 610]" visible="false">
             <Rectangle id="retryBg" width="200" height="56" />
-            <Label id="retryLabel" text="Retry" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Label id="retryLabel" text="" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

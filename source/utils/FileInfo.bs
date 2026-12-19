@@ -1,3 +1,4 @@
+import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/LanguagePrefs.bs"
 
 ' The detail screen's More > File Info: what the file is, as text lines for a
@@ -13,16 +14,14 @@ import "pkg:/source/utils/LanguagePrefs.bs"
 ' Jellyfin's PlaybackInfo includes it for every user.
 namespace FileInfo
 
-    const NO_PATH = "Path not available"
-
     function lines(src as dynamic) as object
         out = []
         if type(src) <> "roAssociativeArray"
-            out.push(NO_PATH)
+            out.push(tr("Path not available"))
             return out
         end if
         path = str_(src.Path)
-        if path = "" then path = NO_PATH
+        if path = "" then path = tr("Path not available")
         out.push(path)
 
         parts = []
@@ -32,7 +31,7 @@ namespace FileInfo
         if size <> "" then parts.push(size)
         rate = bitrateText(src.Bitrate)
         if rate <> "" then parts.push(rate)
-        if parts.count() > 0 then out.push("File: " + join(parts))
+        if parts.count() > 0 then out.push(tr("File: %1").Replace("%1", join(parts)))
 
         streams = []
         if type(src.MediaStreams) = "roArray" then streams = src.MediaStreams
@@ -42,12 +41,28 @@ namespace FileInfo
                 if type(st) = "roAssociativeArray" and str_(st.Type) = kind then ofKind.push(st)
             end for
             for i = 0 to ofKind.count() - 1
-                label = kind
-                if ofKind.count() > 1 then label = kind + " " + (i + 1).ToStr()
-                out.push(label + ": " + streamText(ofKind[i]))
+                if ofKind.count() > 1
+                    out.push(I18n.fmt(numberedTemplate(kind), [i + 1, streamText(ofKind[i])]))
+                else
+                    out.push(singleTemplate(kind).Replace("%1", streamText(ofKind[i])))
+                end if
             end for
         end for
         return out
+    end function
+
+    ' "Video: ...", one template per stream kind so each language words its own.
+    function singleTemplate(kind as string) as string
+        if kind = "Video" then return tr("Video: %1")
+        if kind = "Audio" then return tr("Audio: %1")
+        return tr("Subtitle: %1")
+    end function
+
+    ' "Audio 2: ..." when a file has more than one of the kind.
+    function numberedTemplate(kind as string) as string
+        if kind = "Video" then return tr("Video %1: %2")
+        if kind = "Audio" then return tr("Audio %1: %2")
+        return tr("Subtitle %1: %2")
     end function
 
     ' "English · Dolby TrueHD · 7.1 · 4.1 Mbps · Default". Each field only
@@ -77,11 +92,11 @@ namespace FileInfo
                 b = bitrateText(st.BitRate)
                 if b <> "" then parts.push(b)
             end if
-            if st.IsDefault = true then parts.push("Default")
-            if st.IsForced = true then parts.push("Forced")
-            if st.IsExternal = true then parts.push("External")
+            if st.IsDefault = true then parts.push(tr("Default"))
+            if st.IsForced = true then parts.push(tr("Forced"))
+            if st.IsExternal = true then parts.push(tr("External"))
         end if
-        if parts.count() = 0 then return "Unknown"
+        if parts.count() = 0 then return tr("Unknown")
         return join(parts)
     end function
 
@@ -109,8 +124,8 @@ namespace FileInfo
     function channelsName(channels as dynamic) as string
         n = num(channels)
         if n <= 0 then return ""
-        if n = 1 then return "Mono"
-        if n = 2 then return "Stereo"
+        if n = 1 then return tr("Mono")
+        if n = 2 then return tr("Stereo")
         if n = 6 then return "5.1"
         if n = 8 then return "7.1"
         return n.ToStr() + "ch"

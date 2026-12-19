@@ -200,6 +200,14 @@ namespace Filmography
         return out
     end function
 
+    ' A credit's type as the viewer reads it (Jellyfin's PersonKind); one not
+    ' listed shows as sent.
+    function creditType(kind as string) as string
+        names = { Director: tr("Director"), Writer: tr("Writer"), Producer: tr("Producer"), Composer: tr("Composer"), Creator: tr("Creator"), Conductor: tr("Conductor"), Arranger: tr("Arranger"), Lyricist: tr("Lyricist"), Editor: tr("Editor"), Artist: tr("Artist") }
+        if names.DoesExist(kind) then return names[kind]
+        return kind
+    end function
+
     ' Short, readable name for a saved server. Servers.bs stores the URL as the
     ' name, so drop the scheme and any trailing slash.
     function serverLabel(server as object) as string
@@ -212,7 +220,7 @@ namespace Filmography
             name = Mid(name, 8)
         end if
         if Right(name, 1) = "/" then name = Left(name, Len(name) - 1)
-        if name = "" then return "Server"
+        if name = "" then return tr("Server")
         return name
     end function
 

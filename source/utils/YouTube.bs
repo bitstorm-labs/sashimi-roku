@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' Canonical YouTube (Pinchflat) handling — one place, applied everywhere, so
 ' the five inconsistent tvOS detectors don't get re-created per screen.
 namespace YT
@@ -63,25 +65,13 @@ namespace YT
     ' Premiere date -> "Mon D, YYYY" (unified format for all YouTube subtitles).
     function formatDate(premiereDate as dynamic) as string
         if premiereDate = invalid or Len(premiereDate) < 10 then return ""
-        y = Mid(premiereDate, 1, 4)
-        mNum = Val(Mid(premiereDate, 6, 2))
-        d = Val(Mid(premiereDate, 9, 2))
-        months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        mName = ""
-        if mNum >= 1 and mNum <= 12 then mName = months[mNum]
-        return mName + " " + str(d).Trim() + ", " + y
+        return I18n.shortDate(Int(Val(Mid(premiereDate, 1, 4))), Int(Val(Mid(premiereDate, 6, 2))), Int(Val(Mid(premiereDate, 9, 2))))
     end function
 
     ' Premiere date -> "Month D, YYYY" (tvOS detail/player use the long form).
     function formatDateLong(premiereDate as dynamic) as string
         if premiereDate = invalid or Len(premiereDate) < 10 then return ""
-        y = Mid(premiereDate, 1, 4)
-        mNum = Val(Mid(premiereDate, 6, 2))
-        d = Val(Mid(premiereDate, 9, 2))
-        months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-        mName = ""
-        if mNum >= 1 and mNum <= 12 then mName = months[mNum]
-        return mName + " " + str(d).Trim() + ", " + y
+        return I18n.longDate(Int(Val(Mid(premiereDate, 1, 4))), Int(Val(Mid(premiereDate, 6, 2))), Int(Val(Mid(premiereDate, 9, 2))))
     end function
 
 end namespace

@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' The Season page (#246): which episode its Play button launches, whether
 ' the season reads as fully watched, and its header lines. Pure functions
 ' only, so tests/SeasonPageTests.brs can run them off-device;
@@ -50,12 +52,12 @@ namespace SeasonPage
         name = seasonName(season)
         if episodes = invalid or episodes.count() = 0 then return name
         total = episodes.count()
-        countText = total.ToStr() + " episodes"
-        if total = 1 then countText = "1 episode"
+        countText = tr("%1 episodes").Replace("%1", total.ToStr())
+        if total = 1 then countText = tr("1 episode")
         parts = []
         if name <> "" then parts.push(name)
         parts.push(countText)
-        parts.push(watchedCount(episodes).ToStr() + " of " + total.ToStr() + " watched")
+        parts.push(I18n.fmt(tr("%1 of %2 watched"), [watchedCount(episodes), total]))
         return join(parts)
     end function
 
@@ -78,10 +80,10 @@ namespace SeasonPage
         if name <> "" then return name
         n = season.IndexNumber
         if type(n) = "Integer" or type(n) = "roInt" or type(n) = "roInteger"
-            if n = 0 then return "Specials"
-            return "Season " + n.ToStr()
+            if n = 0 then return tr("Specials")
+            return tr("Season %1").Replace("%1", n.ToStr())
         end if
-        return "Season"
+        return tr("Season")
     end function
 
     function isPlayed(ep as dynamic) as boolean
