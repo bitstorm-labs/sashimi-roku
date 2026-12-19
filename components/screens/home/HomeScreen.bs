@@ -250,7 +250,7 @@ end sub
 ' only while the viewer is not browsing them.
 sub onAutoRefresh()
     if not m.top.isInFocusChain() then return
-    needsFull = m.retryFull or m.rowsSeen <> m.global.homeRowsVersion or m.rowContent = invalid
+    needsFull = m.retryFull or m.rowsSeen <> m.global.homeRowsVersion or m.rowContent = invalid or m.rowContent.getChildCount() = 0
     kind = HomeLoad.autoRefreshKind(m.chainBusy or m.lightBusy, needsFull, m.rowList.isInFocusChain())
     if kind = "full"
         loadHomeData()
@@ -437,14 +437,14 @@ sub loadWrapped()
     })
 end sub
 
-' sideTask's answers: this year's Wrapped, an earlier year's (it carries
-' its year), or a Remove from Continue Watching.
+' sideTask's answers: this year's Wrapped (year 0), an earlier year's (its
+' year), or a Remove from Continue Watching.
 sub onSideResponse()
     r = m.sideTask.response
     released(m.q.side)
     if r = invalid then return
     if r.action = "wrapped"
-        if r.year <> invalid
+        if r.year <> invalid and r.year > 0
             onWrappedYearResponse(r)
         else
             onWrappedResponse(r)
@@ -624,11 +624,16 @@ sub onSeerrResponse()
     if r.title <> invalid then m.requestsTitle = r.title
     if liveRows()
         focused = currentFocus()
-        removed = removeRequestsRow()
+        was = rowIndexOfKind("requests")
         at = placeRequestsRow()
+        if m.rowContent.getChildCount() = 0 then return
         relayoutRows()
-        ' The row going in (or moving) above the viewer takes their row with it.
-        if not removed and at >= 0 then moveFocus(HomeLoad.focusAfter(focused, at, false, m.rowContent.getChildCount()))
+        ' A row going in above the viewer, or out, takes their row with it.
+        if was < 0 and at >= 0
+            moveFocus(HomeLoad.focusAfter(focused, at, false, m.rowContent.getChildCount()))
+        else if was >= 0 and at < 0
+            moveFocus(HomeLoad.focusAfter(focused, was, true, m.rowContent.getChildCount()))
+        end if
     end if
 end sub
 
@@ -767,9 +772,15 @@ sub onLibrariesLoaded(response as object)
             m.retryFull = true
             if m.userRefresh then m.global.toastMessage = { message: "Couldn't refresh Home. Check your connection." }
             m.userRefresh = false
+            ' restoreArtwork left the rows to this load, which has no rows.
+            if m.rowList.content = invalid and m.pendingRowContent = invalid and not m.artworkReleased
+                m.pendingRowContent = m.rowContent
+                m.relayoutTimer.control = "start"
+            end if
             if m.reloadPending then loadHomeData()
             return
         end if
+        m.retryFull = true
         ' Do NOT leave chainBusy set: it would also disable the 30s
         ' auto-refresh AND the focus-return reload, leaving "Loading your
         ' library..." on screen for the rest of the session.
@@ -1793,10 +1804,10 @@ sub removeRowLive(idx as integer)
     moveFocus(HomeLoad.focusAfter(focused, idx, true, m.rowContent.getChildCount()))
 end sub
 
-' [row, col] the viewer is on, when the rows on screen have focus.
+' [row, col] the rows on screen have focus on (kept while the side menu or a
+' dialog is up, too: that is where the viewer comes back to).
 function currentFocus() as dynamic
     if m.pendingRowContent <> invalid or m.rowList.content = invalid then return invalid
-    if not m.rowList.isInFocusChain() then return invalid
     f = m.rowList.rowItemFocused
     if f = invalid or f.count() < 2 then return invalid
     return [f[0], f[1]]
