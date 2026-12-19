@@ -211,6 +211,10 @@ sub testRequestStates(t as object)
     eq(t, "no download, no progress", Seerr_progress(info(3)) < 0, true)
     big = { downloadStatus: [{ size: 4000000000.0#, sizeLeft: 1000000000.0# }] }
     near(t, "sizes past 2^31", Seerr_progress(big), 0.75)
+    ' One odd element (null, a string) is skipped, not a crash of Home's
+    ' Requests row and the Requests page.
+    odd = { downloadStatus: [invalid, "x", 3, { size: 100, sizeLeft: 25 }] }
+    near(t, "odd downloads skipped", Seerr_progress(odd), 0.75)
 
     tv = { status: 4, seasons: [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 3 }] }
     eq(t, "a show waits for every asked season", Seerr_requestState(req(1, 2, 7, tv, "tv", [1, 2])), "coming")
@@ -414,6 +418,12 @@ sub testDiscover(t as object)
     eq(t, "empty watchlist dropped, order kept", joined(ids), "recentRequests,trending")
     eq(t, "trending pages", Seerr_rowCanLoadMore(rows[1]), true)
     eq(t, "recent requests never page", Seerr_rowCanLoadMore({ id: "recentRequests", page: 1, totalPages: 5 }), false)
+    ' Seerr down: every call timed out (0) or never connected (negative), so
+    ' Discover stops instead of asking for titles too.
+    eq(t, "all timed out", Seerr_anyAnswered([0, 0, -1, -7]), false)
+    eq(t, "no calls", Seerr_anyAnswered([]), false)
+    eq(t, "a refusal is an answer", Seerr_anyAnswered([0, 500]), true)
+    eq(t, "one row answered", Seerr_anyAnswered([0, 200, 0]), true)
     more = Seerr_appendItems(rows[1].items, Seerr_uniqueItems(Seerr_results({ results: [{ id: 10, mediaType: "movie", title: "M10" }, { id: 2, mediaType: "movie", title: "B" }] }), 45))
     eq(t, "next page appends new titles", more.count(), 2)
 end sub

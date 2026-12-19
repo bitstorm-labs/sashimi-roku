@@ -24,6 +24,8 @@ sub main()
     testPluginOwner(t)
     testCover(t)
     testPublicToggle(t)
+    testPlaylistReads(t)
+    testCapLists(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -356,4 +358,36 @@ sub testPickerWithoutAnchor(t as object)
     ' offered; a playlist needs an episode, so New List is not.
     labels = ListsModel_pickerLabels([{ isWatchlist: true, name: "Watchlist", count: 0, already: false }], false)
     eq(t, "watchlist only", joined(labels), "Watchlist  " + Chr(183) + "  0")
+end sub
+
+' The playlist read is skipped for a list the plugin says is someone
+' else's; the viewer's own and an unknown owner still need it.
+sub testPlaylistReads(t as object)
+    eq(t, "no plugin answer", ListsModel_needsPlaylistInfo(invalid, "me"), true)
+    eq(t, "plugin without an id", ListsModel_needsPlaylistInfo({ id: "", name: "" }, "me"), true)
+    eq(t, "plugin says mine", ListsModel_needsPlaylistInfo({ id: "me", name: "Me" }, "me"), true)
+    eq(t, "plugin says another", ListsModel_needsPlaylistInfo({ id: "u2", name: "Ann" }, "me"), false)
+end sub
+
+function lst(id as string) as object
+    return { Id: id }
+end function
+
+sub testCapLists(t as object)
+    all = []
+    for i = 1 to 10
+        all.push(lst("p" + i.ToStr()))
+    end for
+    owners = { p9: { id: "me", name: "Me" }, p1: { id: "u2", name: "Ann" } }
+    subscribed = { p10: true }
+    got = ListsModel_capLists(all, owners, subscribed, "me", 4)
+    ids = []
+    for each p in got
+        ids.push(p.Id)
+    end for
+    eq(t, "cap keeps own and subscribed, then the first others", joined(ids), "p1,p2,p9,p10")
+    eq(t, "under the cap, all", ListsModel_capLists(all, owners, subscribed, "me", 50).count(), 10)
+    eq(t, "without the plugin nothing is cut", ListsModel_capLists(all, {}, {}, "me", 3).count(), 10)
+    many = ListsModel_capLists(all, owners, { p3: true, p4: true, p5: true }, "me", 2)
+    eq(t, "own and subscribed past the cap stay", many.count(), 4)
 end sub

@@ -244,6 +244,47 @@ namespace ListsModel
         return { id: id, name: name, isMine: isMine, restoreShare: (isMine and not hasShare(shares, meId)) }
     end function
 
+    ' Whether a list needs its playlist read (/Playlists/{id}): for its
+    ' owner when the plugin did not name one, and for the viewer's own list
+    ' (its Public flag, and whether the self-share needs putting back). Not
+    ' when the plugin names someone else: that list is shown, never edited.
+    function needsPlaylistInfo(plugin as dynamic, meId as string) as boolean
+        if type(plugin) <> "roAssociativeArray" or not SharedLists.isStr(plugin.id) or plugin.id = "" then return true
+        return plugin.id = meId
+    end function
+
+    ' The lists the Lists page loads, in their order: every list the plugin
+    ' says is the viewer's, every one they subscribe to, and the rest until
+    ' there are cap. A server with many public lists cost a request or more
+    ' per list on every visit. Without the plugin (no owners) nothing tells
+    ' the viewer's own lists apart before they are read, so all are kept.
+    function capLists(lists as dynamic, owners as object, subscribed as object, meId as string, cap as integer) as object
+        out = []
+        if type(lists) <> "roArray" then return out
+        if owners.Count() = 0 then return lists
+        keep = 0
+        for each p in lists
+            if keeps(p, owners, subscribed, meId) then keep = keep + 1
+        end for
+        room = cap - keep
+        for each p in lists
+            if keeps(p, owners, subscribed, meId)
+                out.push(p)
+            else if room > 0
+                out.push(p)
+                room = room - 1
+            end if
+        end for
+        return out
+    end function
+
+    function keeps(p as dynamic, owners as object, subscribed as object, meId as string) as boolean
+        if type(p) <> "roAssociativeArray" or not SharedLists.isStr(p.Id) then return false
+        if subscribed.DoesExist(p.Id) then return true
+        o = owners[p.Id]
+        return type(o) = "roAssociativeArray" and SharedLists.isStr(o.id) and o.id <> "" and o.id = meId
+    end function
+
     ' The self-check is only worth a request when neither the plugin nor a
     ' self-share names anyone.
     function needsSelfCheck(plugin as dynamic, playlist as dynamic) as boolean
