@@ -22,7 +22,7 @@
         />
         <Label
             id="filterLabel"
-            text="Sort: Name | Press * for options"
+            text=""
             font="font:SmallestSystemFont"
             color="#666666"
             horizAlign="right"
@@ -32,7 +32,7 @@
         <!-- Shuffle button (header; focusable via Up from the grid) -->
         <Group id="shuffleBtn" translation="[1490, 20]">
             <Rectangle id="shuffleBg" width="220" height="50" color="#2A2A33FF" />
-            <Label id="shuffleLabel" text="Shuffle" color="#FFFFFF" width="220" height="50" horizAlign="center" vertAlign="center">
+            <Label id="shuffleLabel" color="#FFFFFF" width="220" height="50" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>
@@ -53,7 +53,6 @@
         <!-- Loading -->
         <Label
             id="loadingLabel"
-            text="Loading..."
             font="font:MediumSystemFont"
             color="#888888"
             horizAlign="center"
@@ -76,7 +75,7 @@
         />
         <Group id="retryBtn" translation="[860, 560]" visible="false">
             <Rectangle id="retryBg" width="200" height="56" />
-            <Label id="retryLabel" text="Retry" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Label id="retryLabel" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

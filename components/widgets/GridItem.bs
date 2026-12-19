@@ -125,7 +125,7 @@ sub applyListMarks(content as object)
     ' Requests page) rides the same capsule, sized to its word and tinted.
     pill = ""
     if not m.isCircular and content.doesExist("pillText") and content.pillText <> invalid then pill = content.pillText
-    m.newBadgeLabel.text = "NEW"
+    m.newBadgeLabel.text = tr("NEW")
     m.newBadge.uri = "pkg:/images/badge_capsule.9.png"
     m.newBadge.blendColor = "#FFFFFFFF"
     m.newBadge.width = 62

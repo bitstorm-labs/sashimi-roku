@@ -15,7 +15,7 @@ namespace ServerSwitch
     ' The heading over the account's unsaved servers: shared ones and the
     ' account's own, so it stays neutral.
     function morePlexServers() as string
-        return "More Plex servers"
+        return tr("More Plex servers")
     end function
 
     ' A dialog has no section headers: a row that does nothing stands in.
@@ -45,14 +45,14 @@ namespace ServerSwitch
     function choiceLabel(choice as object) as string
         who = ""
         if choice.owned = true
-            who = "Your server"
+            who = tr("Your server")
         else if ServerKind.text(choice.ownerName) <> ""
             who = choice.ownerName
         end if
         name = ServerKind.text(choice.name)
         base = name
         if who <> "" then base = name + " " + Chr(183) + " " + who
-        if choice.online <> true then base = base + " (offline)"
+        if choice.online <> true then base = tr("%1 (offline)").Replace("%1", base)
         return base
     end function
 
@@ -72,8 +72,8 @@ namespace ServerSwitch
                 rows.push({ label: choiceLabel(c), kind: "plex", choice: c })
             end for
         end if
-        rows.push({ label: "+ Add Server", kind: "add" })
-        rows.push({ label: "Cancel", kind: "cancel" })
+        rows.push({ label: tr("+ Add Server"), kind: "add" })
+        rows.push({ label: tr("Cancel"), kind: "cancel" })
         return rows
     end function
 
@@ -142,12 +142,12 @@ namespace ServerSwitch
     end function
 
     function connectingText(name as string) as string
-        return "Connecting to " + name + Chr(8230)
+        return tr("Connecting to %1…").Replace("%1", name)
     end function
 
     ' Apple's PlexPickerText.couldntReach for one server.
     function couldntReachText(name as string) as string
-        return "Couldn't reach " + name + ". Check that it's on and try again."
+        return tr("Couldn't reach %1. Check that it's on and try again.").Replace("%1", name)
     end function
 
 end namespace

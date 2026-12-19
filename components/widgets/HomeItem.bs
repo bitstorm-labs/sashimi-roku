@@ -41,6 +41,7 @@ sub init()
     m.livePillMask = m.top.findNode("livePillMask")
     m.liveDot = m.top.findNode("liveDot")
     m.livePillLabel = m.top.findNode("livePillLabel")
+    m.livePillLabel.text = tr("LIVE")
     m.synopsisLabel = m.top.findNode("synopsisLabel")
     m.countdownLabel = m.top.findNode("countdownLabel")
     m.nextLabel = m.top.findNode("nextLabel")
@@ -50,6 +51,7 @@ sub init()
     m.wrappedCaption = m.top.findNode("wrappedCaption")
     m.wrappedYear = m.top.findNode("wrappedYear")
     m.wrappedWord = m.top.findNode("wrappedWord")
+    m.wrappedWord.text = tr("Wrapped")
     m.wrappedRing = m.top.findNode("wrappedRing")
     m.isWrapped = false
     m.isChannel = false
@@ -399,7 +401,7 @@ sub onItemContentChanged()
     if content.doesExist("newLabel") and content.newLabel <> invalid then newText = content.newLabel
     if newText <> "" or badgeCount >= 1
         m.newBadgeLabel.text = newText
-        if newText = "" then m.newBadgeLabel.text = str(badgeCount).Trim() + " new"
+        if newText = "" then m.newBadgeLabel.text = tr("%1 new").Replace("%1", str(badgeCount).Trim())
         ' Size capsule to text (approx 11px/char at 19pt bold + padding)
         bw = 24 + Len(m.newBadgeLabel.text) * 11
         m.newBadge.width = bw
@@ -503,7 +505,7 @@ sub applyChannelCaption(content as object)
     end if
 
     if content.doesExist("nextTitle") and content.nextTitle <> ""
-        m.nextLabel.text = "NEXT  >  " + content.nextTitle
+        m.nextLabel.text = tr("NEXT  >  %1").Replace("%1", content.nextTitle)
         m.nextLabel.visible = true
     end if
 end sub

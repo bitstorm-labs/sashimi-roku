@@ -12,6 +12,7 @@ import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/HomeLoad.bs"
+import "pkg:/source/utils/I18n.bs"
 
 sub init()
     ' What the active server offers. Home is rebuilt on every server switch
@@ -25,6 +26,7 @@ sub init()
     rowFont.size = 40
     m.rowList.rowLabelFont = rowFont
     m.loadingLabel = m.top.findNode("loadingLabel")
+    m.loadingLabel.text = tr("Loading your library...")
     m.emptyLabel = m.top.findNode("emptyLabel")
     m.apiTask = m.top.findNode("apiTask")
     m.relayoutTimer = m.top.findNode("relayoutTimer")
@@ -770,7 +772,7 @@ sub onLibrariesLoaded(response as object)
             ' Rows from the last load are on screen: keep them, and try the
             ' whole load again on the next refresh.
             m.retryFull = true
-            if m.userRefresh then m.global.toastMessage = { message: "Couldn't refresh Home. Check your connection." }
+            if m.userRefresh then m.global.toastMessage = { message: tr("Couldn't refresh Home. Check your connection.") }
             m.userRefresh = false
             ' restoreArtwork left the rows to this load, which has no rows.
             if m.rowList.content = invalid and m.pendingRowContent = invalid and not m.artworkReleased
@@ -787,7 +789,7 @@ sub onLibrariesLoaded(response as object)
         m.reloadPending = false
         m.loadingLabel.visible = false
         m.rowList.visible = false
-        msg = "Could not reach your server."
+        msg = tr("Could not reach your server.")
         if response.error <> invalid and response.error <> "" then msg = response.error
         m.emptyLabel.text = msg
         m.emptyLabel.visible = true
@@ -1191,7 +1193,7 @@ sub onLatestMediaLoaded(response as object)
 
     ' tvOS row title: "Recently Added {Library}". The hero has its own query
     ' per library (doGetHeroMedia).
-    data = { title: "Recently Added " + displayName, items: response.items, isYouTube: isYouTube, rowKey: key, badges: invalid, ratings: invalid }
+    data = { title: tr("Recently Added %1").Replace("%1", displayName), items: response.items, isYouTube: isYouTube, rowKey: key, badges: invalid, ratings: invalid }
 
     ' "X new" badges and the series rating live on the SERIES, and an
     ' episode card carries neither: one batched lookup for the row's
@@ -1339,9 +1341,9 @@ function formatRemaining(item as object) as string
     hours = Int(minutes / 60)
     mins = minutes mod 60
     if hours > 0
-        return str(hours).Trim() + "h " + str(mins).Trim() + "m left"
+        return I18n.fmt(tr("%1h %2m left"), [hours, mins])
     end if
-    return str(mins).Trim() + "m left"
+    return tr("%1m left").Replace("%1", str(mins).Trim())
 end function
 
 ' Re-read Home. Used when a channel turns out to have moved on between the row
@@ -1451,7 +1453,7 @@ end function
 function channelCardMetadata(item as object) as string
     parts = []
     if item.Type <> invalid and item.Type = "Episode" and item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid and not YT.hasDatedEpisodeNumbers(item)
-        parts.push("S" + str(item.ParentIndexNumber).Trim() + ":E" + str(item.IndexNumber).Trim())
+        parts.push(I18n.fmt(tr("S%1:E%2"), [str(item.ParentIndexNumber).Trim(), str(item.IndexNumber).Trim()]))
     end if
     if item.ProductionYear <> invalid then parts.push(str(item.ProductionYear).Trim())
     if item.CommunityRating <> invalid and item.CommunityRating > 0
@@ -1461,9 +1463,9 @@ function channelCardMetadata(item as object) as string
     if item.RunTimeTicks <> invalid
         mins = Int(item.RunTimeTicks / 600000000&)
         if mins >= 60
-            parts.push(str(Int(mins / 60)).Trim() + "h " + str(mins MOD 60).Trim() + "m")
+            parts.push(I18n.fmt(tr("%1h %2m"), [Int(mins / 60), mins MOD 60]))
         else if mins > 0
-            parts.push(str(mins).Trim() + "m")
+            parts.push(tr("%1m").Replace("%1", str(mins).Trim()))
         end if
     end if
 
@@ -1507,15 +1509,15 @@ function formatTimeLeft(seconds as integer) as string
     if seconds >= 3600
         hours = Int(seconds / 3600)
         mins = Int((seconds MOD 3600) / 60)
-        return str(hours).Trim() + "h " + str(mins).Trim() + "m left"
+        return I18n.fmt(tr("%1h %2m left"), [hours, mins])
     end if
-    if seconds >= 60 then return str(Int(seconds / 60)).Trim() + "m left"
-    return str(seconds).Trim() + "s left"
+    if seconds >= 60 then return tr("%1m left").Replace("%1", str(Int(seconds / 60)).Trim())
+    return tr("%1s left").Replace("%1", str(seconds).Trim())
 end function
 
 function makeContinueWatchingRow(items as object) as object
     row = CreateObject("roSGNode", "ContentNode")
-    row.title = "Continue Watching"
+    row.title = tr("Continue Watching")
     row.addFields({ rowKey: "cw", rowKind: "cw" })
 
     for each item in items
@@ -1579,7 +1581,7 @@ function makeContinueWatchingRow(items as object) as object
             ' Subtitle: "S1:E5 - Episode Name"
             description = ""
             if item.ParentIndexNumber <> invalid and item.IndexNumber <> invalid
-                description = "S" + str(item.ParentIndexNumber).Trim() + ":E" + str(item.IndexNumber).Trim()
+                description = I18n.fmt(tr("S%1:E%2"), [str(item.ParentIndexNumber).Trim(), str(item.IndexNumber).Trim()])
                 if item.Name <> invalid and item.Name <> ""
                     description += " - " + item.Name
                 end if
@@ -1796,7 +1798,7 @@ sub removeRowLive(idx as integer)
     m.rowContent.removeChildIndex(idx)
     if m.rowContent.getChildCount() = 0
         m.rowList.visible = false
-        m.emptyLabel.text = "No content found on this server."
+        m.emptyLabel.text = tr("No content found on this server.")
         m.emptyLabel.visible = true
         return
     end if
@@ -2019,7 +2021,7 @@ sub finishLoad()
     m.build = invalid
     ' A row that failed keeps its last content; the timer retries them all.
     m.retryFull = (m.loadFailures > 0)
-    if m.loadFailures > 0 and m.userRefresh then m.global.toastMessage = { message: "Some of Home couldn't load. It will try again shortly." }
+    if m.loadFailures > 0 and m.userRefresh then m.global.toastMessage = { message: tr("Some of Home couldn't load. It will try again shortly.") }
     m.userRefresh = false
     if m.reloadPending
         loadHomeData()
@@ -2043,7 +2045,7 @@ sub showContent()
 
     if m.rowContent = invalid or m.rowContent.getChildCount() = 0
         m.rowList.visible = false
-        m.emptyLabel.text = "No content found on this server."
+        m.emptyLabel.text = tr("No content found on this server.")
         m.emptyLabel.visible = true
         reportHomeRendered()
         return
@@ -2255,7 +2257,7 @@ function buildListRow(data as object) as dynamic
         end if
         child.description = ""
         newLabel = ""
-        if not seen.DoesExist(card.id) then newLabel = "NEW"
+        if not seen.DoesExist(card.id) then newLabel = tr("NEW")
         played = (not card.isSeries and item.UserData <> invalid and item.UserData.Played = true)
         child.addFields({ itemJson: FormatJSON(item), isPlayed: played, playedPercentage: 0, badgeCount: 0, newLabel: newLabel })
         child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item) })
@@ -2434,7 +2436,7 @@ sub onChannelNowPlayingLoaded(response as object)
     ' The schedule could not be read: say so, rather than reloading Home
     ' over one dropped request.
     if response.success <> true
-        m.global.toastMessage = { message: "Couldn't tune in. Check your connection." }
+        m.global.toastMessage = { message: tr("Couldn't tune in. Check your connection.") }
         return
     end if
 
@@ -2466,7 +2468,7 @@ sub onChannelItemLoaded(response as object)
     m.pendingChannelContext = invalid
     if context = invalid then return
     if not response.success or response.item = invalid
-        m.global.toastMessage = { message: "Couldn't tune in. Check your connection." }
+        m.global.toastMessage = { message: tr("Couldn't tune in. Check your connection.") }
         return
     end if
     m.top.playItem = { action: "play", item: response.item, channelContext: context }
@@ -2506,7 +2508,7 @@ sub showOptionsDialog()
     m.optionsList = focusedListRow()
     m.optionsWrapped = focusedWrappedTile()
     dialog = createObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Home Options"
+    dialog.title = tr("Home Options")
     if m.optionsTarget <> invalid and m.optionsTarget.title <> "" then dialog.title = m.optionsTarget.title
     buttons = ContinueWatching.optionsButtons(m.optionsTarget <> invalid)
     ' A subscribed list's row opens its page (which also clears its "new").
@@ -2545,7 +2547,7 @@ sub onOptionsButton()
         hideWrapped(wrappedTile.year)
         return
     end if
-    if label = "Refresh"
+    if label = tr("Refresh")
         loadHomeData(true)
     else if label = ContinueWatching.REMOVE_LABEL() and target <> invalid
         removeContinueWatchingCard(target)
@@ -2588,7 +2590,7 @@ sub hideWrapped(year as integer)
 end sub
 
 function OPEN_LIST_LABEL() as string
-    return "Open List"
+    return tr("Open List")
 end function
 
 ' ---------- Remove from Continue Watching ----------
@@ -2660,7 +2662,7 @@ sub onCwTaskResponse(response as object)
     else if not plan.hide and not response.success
         ' A movie whose position could not be cleared is still in Resume: put
         ' the truth back on screen rather than a card that returns later.
-        m.global.toastMessage = { message: "Couldn't remove it. Check your connection." }
+        m.global.toastMessage = { message: tr("Couldn't remove it. Check your connection.") }
         reloadRows()
     end if
 end sub

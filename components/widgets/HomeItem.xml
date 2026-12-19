@@ -94,7 +94,7 @@
             </MaskGroup>
             <Rectangle id="liveDot" width="8" height="8" color="#FF3B30FF"
                        translation="[150, 21]" visible="false" />
-            <Label id="livePillLabel" text="LIVE" color="#FFFFFFFF" horizAlign="left" vertAlign="center"
+            <Label id="livePillLabel" color="#FFFFFFFF" horizAlign="left" vertAlign="center"
                    width="46" height="30" translation="[164, 10]" visible="false">
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="17" />
             </Label>
@@ -192,7 +192,7 @@
                    translation="[0, 62]">
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="64" />
             </Label>
-            <Label id="wrappedWord" text="Wrapped" color="#AFA9EC" width="440" horizAlign="center"
+            <Label id="wrappedWord" color="#AFA9EC" width="440" horizAlign="center"
                    translation="[0, 148]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>

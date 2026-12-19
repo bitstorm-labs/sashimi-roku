@@ -131,7 +131,7 @@ sub init()
     coverBg.height = 1080
     coverBg.color = "#1a1a2e"
     coverLabel = m.deepLinkCover.createChild("Label")
-    coverLabel.text = "Loading..."
+    coverLabel.text = tr("Loading...")
     coverLabel.color = "#8C8C8C"
     coverLabel.horizAlign = "center"
     coverLabel.width = 1920
@@ -369,7 +369,7 @@ sub failDeepLink()
     while m.navStack.count() > 0
         popScreen()
     end while
-    m.global.toastMessage = { message: "That content isn't available" }
+    m.global.toastMessage = { message: tr("That content isn't available") }
 end sub
 
 ' Settings/home ask for a server switch via m.global.switchServerId. The
@@ -589,7 +589,7 @@ sub onSessionExpired()
     fallback = Servers.usableFallback(expiredId, m.switchedFromId)
     m.switchedFromId = ""
     if fallback <> invalid then Servers.activate(fallback.id)
-    m.global.toastMessage = { message: "Session expired. Please sign in again." }
+    m.global.toastMessage = { message: tr("Session expired. Please sign in again.") }
     showAuthScreen(expired)
 end sub
 
@@ -606,7 +606,7 @@ sub onSignOutPlex()
     for each s in Servers.getAll()
         if ServerKind.kindOf(s) = "plex" then Servers.remove(s.id)
     end for
-    m.global.toastMessage = { message: "Signed out of Plex." }
+    m.global.toastMessage = { message: tr("Signed out of Plex.") }
     m.plexSignOutWasActive = activeWasPlex
     if not signOutSeerr
         finishPlexSignOut()
@@ -1242,7 +1242,7 @@ sub onDetailSwitchServer(event as object)
     if req = invalid or req.serverId = invalid or req.item = invalid then return
     entry = Servers.activate(req.serverId)
     if entry = invalid
-        m.global.toastMessage = { message: "That server is no longer saved." }
+        m.global.toastMessage = { message: tr("That server is no longer saved.") }
         return
     end if
     clearAllScreens()

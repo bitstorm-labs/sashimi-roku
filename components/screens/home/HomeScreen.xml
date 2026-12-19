@@ -60,7 +60,6 @@
         <!-- Loading -->
         <Label
             id="loadingLabel"
-            text="Loading your library..."
             font="font:MediumSystemFont"
             color="#8C8C8C"
             horizAlign="center"

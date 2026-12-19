@@ -45,8 +45,8 @@
             <MaskGroup id="avatarImgMask" translation="[40,968]" maskUri="pkg:/images/circle_mask.png" maskSize="[56,56]">
                 <Poster id="avatarImg" width="56" height="56" loadWidth="112" loadHeight="112" loadDisplayMode="scaleToZoom" />
             </MaskGroup>
-            <Label id="accountLabel" text="Account" visible="false" translation="[118,960]" />
-            <Label id="accountSub" text="Switch server" visible="false" translation="[118,994]" />
+            <Label id="accountLabel" visible="false" translation="[118,960]" />
+            <Label id="accountSub" visible="false" translation="[118,994]" />
             <Label id="versionLabel" text="" width="200" height="26" translation="[118,1028]" visible="false" />
         </Group>
 
