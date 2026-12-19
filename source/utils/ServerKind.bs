@@ -45,6 +45,51 @@ namespace ServerKind
     ' with the connection that answers and its item ids are small numbers
     ' every server reuses, so it is keyed by its saved entry; Jellyfin keeps
     ' its address (the key hides already saved on devices use).
+    ' Every address a saved server may have been reached at: its url, and a
+    ' Plex entry's chosen uri and each of its connections'.
+    function addressesOf(entry as dynamic) as object
+        out = []
+        if type(entry) <> "roAssociativeArray" then return out
+        addAddress(out, entry.url)
+        addAddress(out, entry.uri)
+        if type(entry.connections) = "roArray"
+            for each c in entry.connections
+                if type(c) = "roAssociativeArray" then addAddress(out, c.uri)
+            end for
+        end if
+        return out
+    end function
+
+    sub addAddress(list as object, address as dynamic)
+        if address = invalid or GetInterface(address, "ifString") = invalid or address = "" then return
+        for each have in list
+            if have = address then return
+        end for
+        list.push(address)
+    end sub
+
+    ' The removed server's addresses that no remaining saved server uses: the
+    ' state kept per address (link readings) can go with it.
+    function orphanedAddresses(removed as dynamic, remaining as dynamic) as object
+        inUse = []
+        if type(remaining) = "roArray"
+            for each s in remaining
+                for each a in addressesOf(s)
+                    inUse.push(LCase(a))
+                end for
+            end for
+        end if
+        out = []
+        for each a in addressesOf(removed)
+            used = false
+            for each u in inUse
+                if u = LCase(a) then used = true
+            end for
+            if not used then out.push(a)
+        end for
+        return out
+    end function
+
     function hiddenServerKey(kind as string, serverId as string, serverUrl as string) as string
         if kind = "plex" then return "plex:" + serverId
         return serverUrl

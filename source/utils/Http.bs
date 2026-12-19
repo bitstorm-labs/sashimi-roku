@@ -62,62 +62,99 @@ namespace Http
         return result
     end function
 
+    ' The headers every Jellyfin request carries. Accept goes on all of them,
+    ' DELETE included: Jellyfin picks its error body's format from it.
+    function jellyfinHeaders() as object
+        return { "Authorization": authHeader(), "Accept": "application/json" }
+    end function
+
+    ' The one place a transfer is set up (certificates, gzip, headers, the body
+    ' kept on an error). PlexHttp.newRequest uses it with Plex's headers.
+    function openTransfer(url as string, headers as object, port as object) as object
+        request = CreateObject("roUrlTransfer")
+        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
+        request.SetMessagePort(port)
+        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        request.SetUrl(url)
+        for each k in headers
+            request.AddHeader(k, headers[k])
+        end for
+        request.RetainBodyOnError(true)
+        return request
+    end function
+
+    ' One request, any verb: every helper below (and PlexHttp.sendTo) goes
+    ' through here, so a fix lands once instead of in six copies that had
+    ' already drifted apart (DELETE alone never cancelled on a timeout and
+    ' kept running on the task thread). bodyStr invalid sends no body (GET,
+    ' DELETE); a string is POSTed, with the verb swapped for any other method
+    ' (roUrlTransfer has no PATCH of its own). Returns { code, text,
+    ' failureReason }: code 0 when timeoutMs ran out (the transfer is then
+    ' cancelled), -1 when it never started, else the HTTP status or a negated
+    ' libcurl code.
+    function transfer(method as string, url as string, headers as object, bodyStr as dynamic, timeoutMs as integer) as object
+        out = { code: -1, text: "", failureReason: "" }
+        port = CreateObject("roMessagePort")
+        request = openTransfer(url, headers, port)
+        started = false
+        if bodyStr = invalid
+            if method <> "GET" then request.SetRequest(method)
+            started = request.AsyncGetToString()
+        else
+            if method <> "POST" then request.SetRequest(method)
+            started = request.AsyncPostFromString(bodyStr)
+        end if
+        if not started then return out
+
+        msg = wait(waitMs(timeoutMs), port)
+        if msg = invalid or type(msg) <> "roUrlEvent"
+            request.AsyncCancel()
+            out.code = 0
+            #if DEBUG
+                print "HTTP "; method; " timeout for "; Redact.secrets(url)
+            #end if
+            return out
+        end if
+        out.code = msg.GetResponseCode()
+        out.failureReason = msg.GetFailureReason()
+        text = msg.GetString()
+        if text <> invalid then out.text = text
+        #if DEBUG
+            if out.code < 200 or out.code >= 300 then print "HTTP "; method; " error: "; out.code; " for "; Redact.secrets(url)
+        #end if
+        return out
+    end function
+
+    ' The parsed body of a GET's answer: invalid for anything but a 2xx with
+    ' a body. 204 is a legitimate answer, not a failure (the Channels plugin
+    ' uses it for "off air"), and is never parsed: ParseJSON("") logs "Data is
+    ' empty" on every call. Plugin routes may open their JSON with a UTF-8 BOM,
+    ' which ParseJSON refuses, so a 2xx used to come back invalid.
+    function jsonBody(code as integer, text as dynamic) as dynamic
+        if code = 204 or code < 200 or code >= 300 then return invalid
+        body = stripBom(text)
+        if body = "" then return invalid
+        return ParseJSON(body)
+    end function
+
     ' meta (optional): an AA that receives { statusCode, failureReason } so
     ' callers can tell a 401 from a timeout from a 5xx. Collapsing everything to
     ' invalid is what made an expired token indistinguishable from "server down"
     ' and left the home screen spinning forever. statusCode is 0 when timeoutMs
     ' ran out, and a negated libcurl code when the transfer itself failed;
     ' failureReason is roUrlEvent.GetFailureReason(), the only place a refused
-    ' connection can be told from an unroutable one.
+    ' connection can be told from an unroutable one. A 204 returns invalid
+    ' with statusCode 204: the caller checks it.
     '
     ' timeoutMs: 30s suits a fetch behind an already-populated screen. Sign-in
     ' passes a much shorter budget (SignInError.TIMEOUT_MS).
     function getJson(url as string, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
-        request = CreateObject("roUrlTransfer")
-        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
-        port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(url)
-        request.AddHeader("Authorization", authHeader())
-        request.AddHeader("Accept", "application/json")
-        request.RetainBodyOnError(true)
-
-        if request.AsyncGetToString()
-            msg = wait(waitMs(timeoutMs), port)
-            if msg <> invalid and type(msg) = "roUrlEvent"
-                code = msg.GetResponseCode()
-                if meta <> invalid
-                    meta.statusCode = code
-                    meta.failureReason = msg.GetFailureReason()
-                end if
-                if code = 204
-                    ' No content is a legitimate answer, not a failure — the
-                    ' Channels plugin uses it for "off air". Parsing the empty
-                    ' body logs "ParseJSON: Data is empty" on every call, which
-                    ' reads as a bug in the console for something working
-                    ' exactly as designed. The caller checks meta.statusCode.
-                    return invalid
-                else if code >= 200 and code < 300
-                    return ParseJSON(msg.GetString())
-                else
-                    #if DEBUG
-                        print "HTTP GET error: " + str(code)
-                    #end if
-                    return invalid
-                end if
-            else
-                ' Timed out: cancel so the transfer does not linger on the thread
-                request.AsyncCancel()
-                if meta <> invalid then meta.statusCode = 0
-                #if DEBUG
-                    print "HTTP GET timeout"
-                #end if
-                return invalid
-            end if
+        t = transfer("GET", url, jellyfinHeaders(), invalid, timeoutMs)
+        if meta <> invalid
+            meta.statusCode = t.code
+            meta.failureReason = t.failureReason
         end if
-        if meta <> invalid then meta.statusCode = -1
-        return invalid
+        return jsonBody(t.code, t.text)
     end function
 
     ' Raw response body, for the endpoints that answer with something ParseJSON
@@ -126,145 +163,59 @@ namespace Http
     ' Roku's parser is not guaranteed to accept a scalar root. Returns invalid
     ' on any non-2xx, with the same { statusCode } meta convention as getJson.
     function getText(url as string, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
-        request = CreateObject("roUrlTransfer")
-        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
-        port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(url)
-        request.AddHeader("Authorization", authHeader())
-        request.AddHeader("Accept", "application/json")
-        request.RetainBodyOnError(true)
-
-        if request.AsyncGetToString()
-            msg = wait(waitMs(timeoutMs), port)
-            if msg <> invalid and type(msg) = "roUrlEvent"
-                code = msg.GetResponseCode()
-                if meta <> invalid
-                    meta.statusCode = code
-                    meta.failureReason = msg.GetFailureReason()
-                end if
-                if code >= 200 and code < 300 then return msg.GetString()
-                #if DEBUG
-                    print "HTTP GET error: " + str(code)
-                #end if
-                return invalid
-            end if
-            request.AsyncCancel()
-            if meta <> invalid then meta.statusCode = 0
-            #if DEBUG
-                print "HTTP GET timeout"
-            #end if
-            return invalid
+        t = transfer("GET", url, jellyfinHeaders(), invalid, timeoutMs)
+        if meta <> invalid
+            meta.statusCode = t.code
+            meta.failureReason = t.failureReason
         end if
-        if meta <> invalid then meta.statusCode = -1
+        if t.code >= 200 and t.code < 300 then return t.text
         return invalid
     end function
 
     ' meta (optional): the same { statusCode } convention as getJson. A POST
     ' that returns invalid can mean rejected credentials, a redirect, a dead
-    ' server or a timeout, and the sign-in screen has to say which.
+    ' server or a timeout, and the sign-in screen has to say which. A 2xx with
+    ' no body answers { _statusCode }.
     function postJson(url as string, body as dynamic, meta = invalid as object, timeoutMs = 0 as integer) as dynamic
-        request = CreateObject("roUrlTransfer")
-        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
-        port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(url)
-        request.AddHeader("Authorization", authHeader())
-        request.AddHeader("Content-Type", "application/json")
-        request.AddHeader("Accept", "application/json")
-        request.RetainBodyOnError(true)
-
+        headers = jellyfinHeaders()
+        headers["Content-Type"] = "application/json"
         bodyStr = ""
-        if body <> invalid
-            bodyStr = FormatJSON(body)
+        if body <> invalid then bodyStr = FormatJSON(body)
+        t = transfer("POST", url, headers, bodyStr, timeoutMs)
+        if meta <> invalid
+            meta.statusCode = t.code
+            meta.failureReason = t.failureReason
         end if
-
-        if request.AsyncPostFromString(bodyStr)
-            msg = wait(waitMs(timeoutMs), port)
-            if msg <> invalid and type(msg) = "roUrlEvent"
-                code = msg.GetResponseCode()
-                if meta <> invalid
-                    meta.statusCode = code
-                    meta.failureReason = msg.GetFailureReason()
-                end if
-                if code >= 200 and code < 300
-                    responseStr = msg.GetString()
-                    if responseStr <> "" and responseStr <> invalid
-                        return ParseJSON(responseStr)
-                    end if
-                    return { _statusCode: code }
-                else
-                    #if DEBUG
-                        print "HTTP POST error: " + str(code) + " for " + Redact.secrets(url)
-                    #end if
-                    return invalid
-                end if
-            else
-                ' Cancel, as getJson does: an abandoned transfer otherwise keeps
-                ' the connection attempt alive on this thread.
-                request.AsyncCancel()
-                if meta <> invalid then meta.statusCode = 0
-                #if DEBUG
-                    print "HTTP POST timeout for " + Redact.secrets(url)
-                #end if
-                return invalid
-            end if
-        end if
-        if meta <> invalid then meta.statusCode = -1
-        return invalid
+        if t.code < 200 or t.code >= 300 then return invalid
+        if stripBom(t.text) = "" then return { _statusCode: t.code }
+        return jsonBody(t.code, t.text)
     end function
 
     ' One request to an API path, any verb, with the status and the parsed body
     ' either way. getJson/postJson collapse a refusal to invalid; callers that
     ' must tell a 404 from a timeout (shared lists prune on 404 only) or show
     ' the server's own reason (channel management) use this. Some plugin
-    ' routes answer JSON with a UTF-8 BOM and refuse with ProblemDetails, so
-    ' the BOM is stripped and a refusal's `detail` kept. Returns
-    ' { ok, code, data, detail }: data is the parsed body (invalid for 204 or an
-    ' empty body), code 0 for a timeout and -1 when the request never started.
+    ' routes refuse with ProblemDetails, so a refusal's `detail` is kept.
+    ' Returns { ok, code, data, detail }: data is the parsed body (invalid for
+    ' 204 or an empty body), code 0 for a timeout and -1 when the request never
+    ' started.
     function send(method as string, path as string, body = invalid as dynamic) as object
         result = { ok: false, code: -1, data: invalid, detail: "" }
-        request = CreateObject("roUrlTransfer")
-        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
-        port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(apiUrl(path))
-        request.AddHeader("Authorization", authHeader())
-        request.AddHeader("Accept", "application/json")
-        request.RetainBodyOnError(true)
-
-        started = false
-        if method = "GET"
-            started = request.AsyncGetToString()
-        else if method = "DELETE"
-            request.SetRequest("DELETE")
-            started = request.AsyncGetToString()
-        else
-            ' POST, and PATCH riding the POST path with the verb swapped:
-            ' roUrlTransfer has no PATCH of its own.
-            if method <> "POST" then request.SetRequest(method)
-            request.AddHeader("Content-Type", "application/json")
+        headers = jellyfinHeaders()
+        bodyStr = invalid
+        if method <> "GET" and method <> "DELETE"
+            headers["Content-Type"] = "application/json"
             bodyStr = "{}"
             if body <> invalid then bodyStr = FormatJSON(body)
-            started = request.AsyncPostFromString(bodyStr)
         end if
-        if not started then return result
+        t = transfer(method, apiUrl(path), headers, bodyStr, 0)
+        result.code = t.code
+        if t.code = -1 or t.code = 0 then return result
 
-        msg = wait(waitMs(0), port)
-        if msg = invalid or type(msg) <> "roUrlEvent"
-            request.AsyncCancel()
-            result.code = 0
-            return result
-        end if
-
-        result.code = msg.GetResponseCode()
-        text = stripBom(msg.GetString())
+        text = stripBom(t.text)
         parsed = invalid
         if text <> "" then parsed = ParseJSON(text)
-        if result.code >= 200 and result.code < 300
+        if t.code >= 200 and t.code < 300
             result.ok = true
             result.data = parsed
         else if parsed <> invalid and type(parsed) = "roAssociativeArray" and parsed.detail <> invalid and GetInterface(parsed.detail, "ifString") <> invalid
@@ -284,24 +235,34 @@ namespace Http
         return text
     end function
 
+    ' The HTTP status, or -1 when there is none to give (timed out and
+    ' cancelled, or never started): callers test isOkStatus.
     function deleteRequest(url as string, timeoutMs = 0 as integer) as integer
-        request = CreateObject("roUrlTransfer")
-        request.EnableEncodings(true)   ' gzip: API JSON shrinks several times over
-        port = CreateObject("roMessagePort")
-        request.SetMessagePort(port)
-        request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(url)
-        request.AddHeader("Authorization", authHeader())
-        request.SetRequest("DELETE")
-        request.RetainBodyOnError(true)
+        t = transfer("DELETE", url, jellyfinHeaders(), invalid, timeoutMs)
+        if t.code = 0 then return -1
+        return t.code
+    end function
 
-        if request.AsyncGetToString()
-            msg = wait(waitMs(timeoutMs), port)
-            if msg <> invalid and type(msg) = "roUrlEvent"
-                return msg.GetResponseCode()
+    ' ids split into groups of at most size, each joined with commas for an
+    ' `Ids=` query: a few hundred GUIDs in one url outruns what servers and
+    ' proxies accept.
+    function idChunks(ids as dynamic, size as integer) as object
+        out = []
+        if type(ids) <> "roArray" or size < 1 then return out
+        current = ""
+        n = 0
+        for each id in ids
+            if n = size
+                out.push(current)
+                current = ""
+                n = 0
             end if
-        end if
-        return -1
+            if n > 0 then current += ","
+            current += id
+            n += 1
+        end for
+        if n > 0 then out.push(current)
+        return out
     end function
 
     ' Turn whatever the user (or LAN discovery) gave us into a usable API base.

@@ -31,11 +31,20 @@ end sub
 sub reconcile()
     signedIn = m.global.serverUrl <> "" and m.global.authToken <> "" and m.global.userId <> ""
     if not SettingsSync.shouldRequest(SettingsSyncLocal.enabled(), signedIn) then return
-    path = SettingsSync.prefsPath(m.global.userId)
+    ' Http reads its url and token from m.httpServer while it is set.
+    server = SettingsSync.serverSnapshot(m.global.serverUrl, m.global.authToken, m.global.userId)
+    m.httpServer = server
+    reconcileWith(server)
+    m.httpServer = invalid
+end sub
+
+sub reconcileWith(server as object)
+    path = SettingsSync.prefsPath(server.userId)
     before = SettingsSyncLocal.stamps()
     config = SettingsSyncLocal.layoutConfig()
     r = Http.send("GET", path)
     if not r.ok or type(r.data) <> "roAssociativeArray" then return
+    if not SettingsSync.sameServer(server, m.global.serverUrl, m.global.userId) then return
     plan = SettingsSync.reconcile(SettingsSyncLocal.localValues(), config, before, SettingsSync.customPrefsOf(r.data))
 
     ' A setting changed on the remote while this ran has a newer stamp now:
@@ -61,8 +70,17 @@ sub reconcile()
     end for
     if appliedKeys.count() > 0 then SettingsSyncLocal.saveStamps(current)
 
-    if plan.writes.count() > 0
-        Http.send("POST", path, SettingsSync.prefsBody(r.data, plan.writes))
+    ' DisplayPreferences has no compare-and-set, so another device writing
+    ' between this GET and POST can be overwritten. Neither loss sticks: the
+    ' rules only write a key whose local stamp is newer, and a failed or
+    ' overwritten write leaves that stamp newer than the server's, so the next
+    ' reconcile (the next change, switch or launch) writes it again. That is
+    ' also why a failed POST is not retried here.
+    if plan.writes.count() > 0 and SettingsSync.sameServer(server, m.global.serverUrl, m.global.userId)
+        w = Http.send("POST", path, SettingsSync.prefsBody(r.data, plan.writes))
+        #if DEBUG
+            if not w.ok then print "[SettingsSync] write failed: HTTP "; w.code
+        #end if
     end if
     if appliedKeys.count() > 0 then m.top.result = { applied: appliedKeys, homeRows: homeRows }
 end sub

@@ -21,6 +21,10 @@ namespace PlexApi
     const RESOLVE_BUDGET_MS = 6000
     const SECTIONS_TTL_S = 60
 
+    ' Durations remembered for timeline reports: the items played lately, not
+    ' every item since launch (the task lives as long as the app).
+    const DURATIONS_KEPT = 8
+
     function handle(request as object) as object
         action = request.action
         if action = "getLibraryViews" then return plexDoGetLibraryViews()
@@ -840,9 +844,32 @@ namespace PlexApi
         out.itemId = request.itemId
         out.isWired = wired
         ' Timeline reports carry the duration; the player does not send it.
-        if m.plexDurations = invalid then m.plexDurations = {}
-        m.plexDurations[itemId] = PlexMap.numOf(md.duration)
+        m.plexDurations = rememberDuration(m.plexDurations, itemId, PlexMap.numOf(md.duration))
         return out
+    end function
+
+    ' durations ({ order, ms }) with itemId's duration, the most recent last
+    ' and the oldest dropped past DURATIONS_KEPT. Not dropped on a stop: a
+    ' restart's new stream is answered before the old session's stop report,
+    ' so the item would lose its duration while it is still playing.
+    function rememberDuration(durations as dynamic, itemId as string, ms as dynamic) as object
+        if type(durations) <> "roAssociativeArray" or type(durations.order) <> "roArray" then durations = { order: [], ms: {} }
+        kept = []
+        for each id in durations.order
+            if id <> itemId then kept.push(id)
+        end for
+        kept.push(itemId)
+        while kept.count() > DURATIONS_KEPT
+            durations.ms.Delete(kept.Shift())
+        end while
+        durations.order = kept
+        durations.ms[itemId] = ms
+        return durations
+    end function
+
+    function rememberedDuration(durations as dynamic, itemId as string) as dynamic
+        if type(durations) <> "roAssociativeArray" or type(durations.ms) <> "roAssociativeArray" then return invalid
+        return durations.ms[itemId]
     end function
 
     ' The widest picture this Roku's display mode shows.
@@ -854,7 +881,8 @@ namespace PlexApi
     end function
 
     ' End the transcode a restart replaces; the Plex twin of
-    ' /Videos/ActiveEncodings.
+    ' /Videos/ActiveEncodings. Best effort, like Jellyfin's: Plex also ends an
+    ' unwatched transcode on its own, so the answer is not checked.
     function plexDoStopEncoding(request as object) as object
         sessionId = PlexMap.txt(request.playSessionId)
         if sessionId <> "" then PlexHttp.send("GET", "/video/:/transcode/universal/stop", { session: sessionId })
@@ -875,8 +903,7 @@ namespace PlexApi
     function plexDoReport(request as object) as object
         action = request.action
         itemId = PlexMap.txt(request.itemId)
-        durationMs = invalid
-        if m.plexDurations <> invalid then durationMs = m.plexDurations[itemId]
+        durationMs = rememberedDuration(m.plexDurations, itemId)
         q = PlexPlayback.timelineQuery({
             itemId: itemId
             state: PlexPlayback.timelineState(action, request.isPaused = true)
@@ -885,6 +912,8 @@ namespace PlexApi
             sessionId: request.playSessionId
         })
         r = PlexHttp.send("GET", "/:/timeline", q)
+        ' Best effort, as in plexDoStopEncoding: the report's answer is what
+        ' the player is told.
         if action = "reportStopped" and PlexMap.txt(request.playSessionId) <> ""
             PlexHttp.send("GET", "/video/:/transcode/universal/stop", { session: PlexMap.txt(request.playSessionId) })
         end if

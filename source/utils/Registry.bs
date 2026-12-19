@@ -16,6 +16,13 @@ namespace Registry
         return sec.Flush()
     end function
 
+    sub deleteKey(section as string, key as string)
+        sec = CreateObject("roRegistrySection", section)
+        if sec = invalid or not sec.Exists(key) then return
+        sec.Delete(key)
+        sec.Flush()
+    end sub
+
     sub deleteSection(section as string)
         sec = CreateObject("roRegistrySection", section)
         if sec = invalid then return

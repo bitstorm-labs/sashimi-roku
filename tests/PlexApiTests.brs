@@ -5,6 +5,7 @@
 sub main()
     t = { passed: 0, failed: 0 }
     testUnsupported(t)
+    testDurations(t)
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
 end sub
@@ -26,4 +27,25 @@ sub testUnsupported(t as object)
         eq(t, action + " unsupported", r.unsupported, true)
     end for
     eq(t, "no action", PlexApi_handle({}).action, "")
+end sub
+
+' Timeline reports' durations: one entry per item, the oldest dropped past
+' the cap (it grew by one entry per item played for as long as the app ran).
+sub testDurations(t as object)
+    d = invalid
+    eq(t, "none yet", PlexApi_rememberedDuration(d, "1") = invalid, true)
+    for i = 1 to 20
+        d = PlexApi_rememberDuration(d, str(i).Trim(), i * 1000)
+    end for
+    eq(t, "capped", d.ms.Count(), 8)
+    eq(t, "order capped", d.order.count(), 8)
+    eq(t, "newest kept", PlexApi_rememberedDuration(d, "20"), 20000)
+    eq(t, "oldest kept", PlexApi_rememberedDuration(d, "13"), 13000)
+    eq(t, "older dropped", PlexApi_rememberedDuration(d, "12") = invalid, true)
+    ' Playing 13 again makes it the newest: the next item drops 14 instead.
+    d = PlexApi_rememberDuration(d, "13", 13500)
+    d = PlexApi_rememberDuration(d, "21", 21000)
+    eq(t, "replayed kept", PlexApi_rememberedDuration(d, "13"), 13500)
+    eq(t, "next oldest dropped", PlexApi_rememberedDuration(d, "14") = invalid, true)
+    eq(t, "still capped", d.ms.Count(), 8)
 end sub

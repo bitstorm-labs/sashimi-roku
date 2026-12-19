@@ -20,6 +20,23 @@ import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/TaskGuard.bs"
 import "pkg:/source/utils/Redact.bs"
 
+' Newest-video lookup for a YouTube row (doGetNewestChannelVideos): enough
+' recent episodes to reach every channel on the row in one call.
+const NEWEST_CHANNEL_VIDEOS_LIMIT = 250
+' The bandwidth probe's waits: the warm-up and the 250 KB pilot, then the
+' sized sample (about six seconds' worth of the link, plus slack).
+const PROBE_STEP_TIMEOUT_MS = 8000
+const PROBE_SAMPLE_TIMEOUT_MS = 12000
+' Stopping an encode is best effort and the player is waiting to restart.
+const STOP_ENCODING_TIMEOUT_MS = 8000
+' Up Next's lookahead: from the finished episode on across the series, or a
+' whole season when there is no series id.
+const UP_NEXT_SERIES_LIMIT = 40
+const UP_NEXT_SEASON_LIMIT = 200
+' Ids per /Items?Ids= request: a few hundred GUIDs (33 characters each with
+' the comma) outrun the url length servers and proxies accept.
+const ITEMS_BY_IDS_CHUNK = 50
+
 sub init()
     m.top.functionName = "taskLoop"
 end sub
@@ -1163,19 +1180,17 @@ end function
 ' Batched item fetch (one call for N series) — used for "X new" badges and the
 ' series' overall CommunityRating (so episode cards can show the SERIES rating).
 sub doGetItemsByIds(request as object)
-    ids = request.ids
-    idStr = ""
-    for i = 0 to ids.count() - 1
-        if i > 0 then idStr += ","
-        idStr += ids[i]
+    items = []
+    for each idStr in Http.idChunks(request.ids, ITEMS_BY_IDS_CHUNK)
+        url = Http.apiUrl("/Users/" + requestUserId() + "/Items?Ids=" + idStr + "&Fields=UserData,CommunityRating")
+        result = Http.getJson(url)
+        if result = invalid or result.Items = invalid
+            m.top.response = { success: false, action: "getItemsByIds", items: [] }
+            return
+        end if
+        items.Append(result.Items)
     end for
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items?Ids=" + idStr + "&Fields=UserData,CommunityRating")
-    result = Http.getJson(url)
-    if result <> invalid and result.Items <> invalid
-        m.top.response = { success: true, action: "getItemsByIds", items: result.Items }
-    else
-        m.top.response = { success: false, action: "getItemsByIds", items: [] }
-    end if
+    m.top.response = { success: true, action: "getItemsByIds", items: items }
 end sub
 
 ' Newest video per channel for a YouTube library, in ONE request.
@@ -1195,7 +1210,7 @@ end sub
 sub doGetNewestChannelVideos(request as object)
     parentId = ""
     if request.parentId <> invalid then parentId = request.parentId
-    limit = 250
+    limit = NEWEST_CHANNEL_VIDEOS_LIMIT
     if request.limit <> invalid then limit = request.limit
 
     url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
@@ -1736,15 +1751,15 @@ end sub
 ' (PlexPlayback.probePart), which has no such route.
 function measureBps(partUrl as string) as integer
     bps = 0
-    warmUp = probeDownload(1, 8000, partUrl)
+    warmUp = probeDownload(1, PROBE_STEP_TIMEOUT_MS, partUrl)
     if warmUp.completed
         pilotBytes = StreamQuality.PROBE_PILOT_BYTES
-        pilot = probeDownload(pilotBytes, 8000, partUrl)
+        pilot = probeDownload(pilotBytes, PROBE_STEP_TIMEOUT_MS, partUrl)
         if pilot.completed
             bps = StreamQuality.probeRateBps(pilotBytes, pilot.ms)
             followUp = StreamQuality.probeFollowUpBytes(bps, pilot.ms)
             if followUp > 0
-                sample = probeDownload(followUp, 12000, partUrl)
+                sample = probeDownload(followUp, PROBE_SAMPLE_TIMEOUT_MS, partUrl)
                 if sample.completed
                     bps = StreamQuality.probeRateBps(followUp, sample.ms)
                 else if sample.timedOut
@@ -1808,7 +1823,7 @@ end function
 sub doStopEncoding(request as object)
     if request.playSessionId <> invalid and request.playSessionId <> ""
         url = Http.apiUrl("/Videos/ActiveEncodings") + "?deviceId=" + Http.escape(m.global.deviceId) + "&playSessionId=" + Http.escape(request.playSessionId)
-        code = Http.deleteRequest(url, 8000)
+        code = Http.deleteRequest(url, STOP_ENCODING_TIMEOUT_MS)
         #if DEBUG
             print "[Player] stopEncoding "; Left(request.playSessionId, 8); " -> HTTP "; code
         #end if
@@ -2226,11 +2241,11 @@ sub doGetSiblingEpisodes(request as object)
         ' run (a daily show, a YouTube channel) is not fetched whole with
         ' every episode's chapters just to find the next few.
         if request.startItemId <> invalid and request.startItemId <> "" then url += "&StartItemId=" + request.startItemId
-        url += "&Limit=40"
+        url += "&Limit=" + str(UP_NEXT_SERIES_LIMIT).Trim()
     else
         url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
         url += "?ParentId=" + request.parentId
-        url += "&IncludeItemTypes=Episode&SortBy=IndexNumber&SortOrder=Ascending&Recursive=true&Limit=200"
+        url += "&IncludeItemTypes=Episode&SortBy=IndexNumber&SortOrder=Ascending&Recursive=true&Limit=" + str(UP_NEXT_SEASON_LIMIT).Trim()
     end if
     url += fields
     url += "&EnableImageTypes=Primary,Thumb,Backdrop"

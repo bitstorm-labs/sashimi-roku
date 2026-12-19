@@ -21,6 +21,7 @@ sub main()
     testSideMenu(t)
     testSideMenuSeeding(t)
     testLayoutChanges(t)
+    testServerSnapshot(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -672,4 +673,18 @@ sub testLayoutChanges(t as object)
     cfg[2] = cfg[3]
     cfg[3] = tmp
     eq(t, "move row", SettingsSync_layoutChanges(base, cfg).Join(","), "homeRows,sideMenu")
+end sub
+
+' A reconcile is pinned to the server it started on: a switch between its
+' GET and POST abandons it instead of writing this user's prefs to the new
+' server's path.
+sub testServerSnapshot(t as object)
+    snap = SettingsSync_serverSnapshot("https://a.example", "tok", "u1")
+    eq(t, "snapshot url", snap.url, "https://a.example")
+    eq(t, "snapshot token", snap.token, "tok")
+    eq(t, "snapshot user", snap.userId, "u1")
+    ok(t, "same session", SettingsSync_sameServer(snap, "https://a.example", "u1"))
+    ok(t, "switched server", not SettingsSync_sameServer(snap, "https://b.example", "u1"))
+    ok(t, "switched user", not SettingsSync_sameServer(snap, "https://a.example", "u2"))
+    ok(t, "signed out", not SettingsSync_sameServer(snap, "", ""))
 end sub

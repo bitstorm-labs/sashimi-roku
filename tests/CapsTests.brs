@@ -15,6 +15,7 @@ sub main()
     testDestinations(t)
     testServerLabels(t)
     testHiddenKey(t)
+    testOrphanedAddresses(t)
     testRouteSignIn(t)
     testRouteBrowse(t)
     testRouteOverride(t)
@@ -260,4 +261,21 @@ sub testExpireEntry(t as object)
     eq(t, "jellyfin token dropped", jf.token, "")
     eq(t, "jellyfin has no accessToken", jf.accessToken, invalid)
     ServerKind_expireEntry(invalid)
+end sub
+
+' A removed server's link readings go only for addresses no other saved
+' server still uses (two logins on one server share them).
+sub testOrphanedAddresses(t as object)
+    jf = { id: "a", url: "http://jf:8096", userId: "u1" }
+    jf2 = { id: "b", url: "http://JF:8096", userId: "u2" }
+    other = { id: "c", url: "https://other.example.test", userId: "u1" }
+    plex = { id: "p", kind: "plex", url: "", uri: "https://p1.example.test:32400", connections: [{ uri: "https://p1.example.test:32400" }, { uri: "http://p2.example.test:32400" }, "junk"] }
+    eq(t, "plex addresses", ServerKind_addressesOf(plex).count(), 2)
+    eq(t, "no entry", ServerKind_addressesOf(invalid).count(), 0)
+    gone = ServerKind_orphanedAddresses(jf, [other])
+    eq(t, "sole user's address goes", gone.count(), 1)
+    eq(t, "the url", gone[0], "http://jf:8096")
+    eq(t, "shared address stays", ServerKind_orphanedAddresses(jf, [jf2, other]).count(), 0)
+    eq(t, "plex all go", ServerKind_orphanedAddresses(plex, [jf]).count(), 2)
+    eq(t, "last server", ServerKind_orphanedAddresses(jf, []).count(), 1)
 end sub
