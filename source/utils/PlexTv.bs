@@ -138,6 +138,12 @@ namespace PlexTv
         return code = 401 or code = 403
     end function
 
+    ' Whether a plexResources request is a background fetch (PlexApi reads
+    ' this off the request it was sent; ServerSwitch.resourcesRequest sets it).
+    function requestIsBackground(request as dynamic) as boolean
+        return type(request) = "roAssociativeArray" and request.background = true
+    end function
+
     function userUrl() as string
         return "https://plex.tv/api/v2/user"
     end function

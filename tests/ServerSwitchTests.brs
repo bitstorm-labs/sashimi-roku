@@ -13,6 +13,7 @@ sub main()
     testShouldAsk(t)
     testAfterAnswer(t)
     testEntryFor(t)
+    testBackgroundRequest(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -143,4 +144,18 @@ sub testEntryFor(t as object)
     eq(t, "owner", e.ownerName, "friend")
     eq(t, "connections kept", e.connections.count(), 1)
     eq(t, "unreachable copy", ServerSwitch_couldntReachText("New"), "Couldn't reach New. Check that it's on and try again.")
+end sub
+
+' The switcher's own request reaches PlexApi.tvResources as a background
+' fetch, so plex.tv refusing the token there keeps the Plex sign-in.
+sub testBackgroundRequest(t as object)
+    req = ServerSwitch_resourcesRequest()
+    eq(t, "asks for the account's servers", req.action, "plexResources")
+    eq(t, "marked background", PlexTv_requestIsBackground(req), true)
+    eq(t, "a refused token keeps the sign-in", PlexTv_clearsSignIn(401, PlexTv_requestIsBackground(req)), false)
+    eq(t, "a 403 keeps it too", PlexTv_clearsSignIn(403, PlexTv_requestIsBackground(req)), false)
+    ' The sign-in pick list's request (PlexSignInScreen) is not background.
+    signIn = { action: "plexResources", timeoutMs: 15000 }
+    eq(t, "sign-in request is not background", PlexTv_requestIsBackground(signIn), false)
+    eq(t, "sign-in refusal clears", PlexTv_clearsSignIn(401, PlexTv_requestIsBackground(signIn)), true)
 end sub

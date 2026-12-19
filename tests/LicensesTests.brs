@@ -61,7 +61,13 @@ sub testEveryLicenceIsPackaged(t as object)
     inter = ReadAsciiFile("pkg:/licenses/Inter.txt")
     eq(t, "Inter's copyright notice", Instr(1, inter, "Copyright (c) 2016 The Inter Project Authors") > 0, true)
     eq(t, "Inter's licence is the OFL", Instr(1, inter, "SIL OPEN FONT LICENSE Version 1.1") > 0, true)
-    eq(t, "bslib's copyright notice", Instr(1, ReadAsciiFile("pkg:/licenses/bslib.txt"), "Copyright (c) 2021 RokuCommunity") > 0, true)
+    for each word in ["Copyright", "Font Software", "Reserved Font Name"]
+        eq(t, "Inter's licence has " + word, Instr(1, inter, word) > 0, true)
+    end for
+    ' A whitespace-stripping pass once ate line-final "t"s.
+    eq(t, "no truncated Copyright", Instr(1, inter, "Copyrigh" + Chr(10)), 0)
+    eq(t, "no truncated Font", Instr(1, inter, "Fon" + Chr(10)), 0)
+        eq(t, "bslib's copyright notice", Instr(1, ReadAsciiFile("pkg:/licenses/bslib.txt"), "Copyright (c) 2021 RokuCommunity") > 0, true)
 end sub
 
 sub testParagraphSplit(t as object)

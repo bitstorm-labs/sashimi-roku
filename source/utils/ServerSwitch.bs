@@ -118,6 +118,13 @@ namespace ServerSwitch
         return askedFor
     end function
 
+    ' The switcher's plex.tv request. background: a refused account token
+    ' then shows no extra rows and never signs the Roku out of Plex
+    ' (PlexTv.requestIsBackground / clearsSignIn in PlexApi.tvResources).
+    function resourcesRequest() as object
+        return { action: "plexResources", timeoutMs: 15000, background: true }
+    end function
+
     ' The entry Servers.addPlex saves for a picked choice that answered at uri.
     function entryFor(choice as object, uri as string) as object
         return {

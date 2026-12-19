@@ -36,9 +36,9 @@ sub ask(force as boolean)
     if m.askedFor <> invalid then return
     if not ServerSwitch.shouldAsk(m.cache, PlexAccount.id(), PlexAccount.signedIn(), epochS(), force) then return
     m.askedFor = PlexAccount.id()
-    ' background: a refused token shows no extra rows here; it never signs
-    ' the Roku out of Plex (only the sign-in screens may).
-    apiTask().request = { action: "plexResources", timeoutMs: 15000, background: true }
+    ' A background fetch: a refused token shows no extra rows here; it never
+    ' signs the Roku out of Plex (only the sign-in screens may).
+    apiTask().request = ServerSwitch.resourcesRequest()
 end sub
 
 sub onOpen()

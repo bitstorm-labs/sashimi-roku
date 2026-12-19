@@ -69,7 +69,7 @@ namespace PlexApi
         else if request.action = "plexPinCheck"
             out = tvPinCheck(request)
         else if request.action = "plexResources"
-            out = tvResources(request.background = true)
+            out = tvResources(PlexTv.requestIsBackground(request))
         else if request.action = "plexResolve"
             out = tvResolve(request)
         end if
