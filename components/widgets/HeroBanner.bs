@@ -13,9 +13,7 @@ sub init()
     m.heroImage = m.top.findNode("heroImage")
     m.heroFadeLeft = m.top.findNode("heroFadeLeft")
     m.heroFadeBottom = m.top.findNode("heroFadeBottom")
-    m.heroTextScrim = m.top.findNode("heroTextScrim")
     m.imageLeft = -1          ' fitted image's left edge; -1 until it loads
-    m.textRight = 0           ' right edge of the widest text line (reflowHeroText)
     ' Flush-right the whole (scaleToFit) backdrop and park the left-edge feather
     ' at its actual left edge once the decoded bitmap size is known.
     m.heroImage.observeFieldScoped("loadStatus", "onHeroImageStatus")
@@ -71,7 +69,6 @@ sub onHeroImageStatus()
         m.heroImage.translation = [546, 0]
         placeFades(1274, 512)
         m.imageLeft = -1
-        layoutTextScrim()
         ' Jellyfin 404s an image type an item does not have, which is the normal
         ' way this chain advances — not an error worth surfacing.
         if m.heroImage.loadStatus = "failed" then tryNextHeroUri()
@@ -85,7 +82,6 @@ sub onHeroImageStatus()
     m.heroImage.translation = [546 + shift[0], shift[1]]
     placeFades(bw, bh)
     m.imageLeft = 1820 - bw
-    layoutTextScrim()
 end sub
 
 ' The left and bottom fades on the fitted image, which onHeroImageStatus puts
@@ -100,20 +96,6 @@ sub placeFades(bw as integer, bh as integer)
     m.heroFadeBottom.translation = [left, top + bh - fh]
     m.heroFadeBottom.width = bw
     m.heroFadeBottom.height = fh
-end sub
-
-' The title and overview sit over the image only when it is wide enough to
-' reach under them. Then a scrim runs from the image's left edge to 80px past
-' the widest text line, so the words stay on (nearly) page colour; otherwise
-' the image keeps its light fade and nothing else.
-sub layoutTextScrim()
-    if m.imageLeft < 0 or m.textRight <= 0 or m.imageLeft >= m.textRight + 40
-        m.heroTextScrim.visible = false
-        return
-    end if
-    m.heroTextScrim.translation = [m.imageLeft, 0]
-    m.heroTextScrim.width = m.textRight + 80 - m.imageLeft
-    m.heroTextScrim.visible = true
 end sub
 
 ' Advance to the next artwork candidate for the current slide. Terminates two
@@ -292,15 +274,6 @@ sub reflowHeroText()
         m.heroOverview.translation = [leftX, y]
     end if
 
-    widest = Int(m.heroTitle.boundingRect().width)
-    for each lbl in [m.heroSubtitle, m.heroOverview]
-        if lbl.text <> ""
-            w = Int(lbl.boundingRect().width)
-            if w > widest then widest = w
-        end if
-    end for
-    m.textRight = leftX + widest
-    layoutTextScrim()
 end sub
 
 ' Width of a Label's TEXT.
@@ -350,9 +323,13 @@ sub layoutMetaRow(isYouTube as boolean, hasCommunity as boolean, hasCritic as bo
     m.heroCritic.visible = m.tomatoIcon.visible
 
     if isYouTube
-        ' Play icon + the red wordmark (its width depends on the font, so it is
-        ' measured too), then the publish date.
-        m.heroMeta.translation = [leftX + iconRun + labelWidth(m.ytLabel) + 16, metaY]
+        ' tvOS order: the publish date, then the play icon and the red wordmark
+        ' (both widths measured: they depend on the font and the date).
+        m.heroMeta.translation = [leftX, metaY]
+        x = leftX
+        if m.heroMeta.text <> "" then x = leftX + labelWidth(m.heroMeta) + segGap
+        m.ytIcon.translation = [x, metaY]
+        m.ytLabel.translation = [x + iconRun, metaY]
         return
     end if
 

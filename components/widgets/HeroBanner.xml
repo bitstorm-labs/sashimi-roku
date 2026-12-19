@@ -41,11 +41,6 @@
             <Poster id="heroFadeLeft" uri="pkg:/images/hero_fade_left.png" width="127" height="512" translation="[546, 0]" />
             <Poster id="heroFadeBottom" uri="pkg:/images/hero_fade_bottom.png" width="1274" height="41" translation="[546, 471]" />
 
-            <!-- Legibility scrim, confined to the text: a wide image runs under
-                 the title and overview, and the light fade alone leaves them on
-                 the picture. Only shown then, from the image's left edge to just
-                 past the text (layoutTextScrim). -->
-            <Poster id="heroTextScrim" uri="pkg:/images/hero_fade_left.png" width="0" height="512" visible="false" />
         </Group>
 
         <!-- Text overlay — left, tvOS type scale -->
