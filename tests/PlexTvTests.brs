@@ -136,7 +136,12 @@ sub testParseSparse(t as object)
     eq(t, "sparse kept", list.count(), 2)
     eq(t, "sparse conns", list[0].connections.count(), 0)
     eq(t, "sparse name", list[0].name, "")
-    eq(t, "sparse online", list[0].online, false)
+    ' No presence field is not offline (Apple: "missing presence is not
+    ' shown as offline"); only presence: false is.
+    eq(t, "sparse online", list[0].online, true)
+    eq(t, "missing presence ticked", PlexTv_preselect(list[0]), true)
+    eq(t, "missing presence tag", PlexTv_serverTag(list[0]), "Shared")
+    eq(t, "explicit false offline", PlexTv_parseResources([{ provides: "server", presence: false }])[0].online, false)
 end sub
 
 sub testParseUser(t as object)
