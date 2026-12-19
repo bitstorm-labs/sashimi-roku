@@ -24,9 +24,9 @@ namespace ViewMode
     end function
 
     function label(mode as integer) as string
-        if mode = ViewMode.ZOOM then return "Zoom"
-        if mode = ViewMode.STRETCH then return "Stretch"
-        return "Normal"
+        if mode = ViewMode.ZOOM then return tr("Zoom")
+        if mode = ViewMode.STRETCH then return tr("Stretch")
+        return tr("Normal")
     end function
 
     ' The stored form: the session global and the "defaultViewMode" setting.

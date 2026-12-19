@@ -9,6 +9,8 @@ sub init()
     m.serverLine = m.top.findNode("serverLine")
     m.refreshBg = m.top.findNode("refreshBg")
     m.refreshLabel = m.top.findNode("refreshLabel")
+    m.top.findNode("heading").text = tr("Server Plugins")
+    m.refreshLabel.text = tr("Refresh")
     m.width = 1200
     m.cards = []
     m.kinds = []
@@ -46,7 +48,7 @@ sub render()
     if type(state) <> "roAssociativeArray" or state.loading = true or state.count() = 0
         ' Apple's "Asking the server..." message, focusable so focus has a
         ' home on the page while it loads.
-        addMessageCard("Asking the server" + Chr(8230))
+        addMessageCard(tr("Asking the server") + Chr(8230))
     else if state.failed = true
         addErrorCard()
     else
@@ -89,7 +91,7 @@ sub addErrorCard()
     card.appendChild(label(ServerPlugins.errorTitle(m.top.fallbackName), 84, 24, 900, 0, font("pkg:/fonts/Inter-Bold.ttf", 28), "#FFFFFF"))
     detail = label(ServerPlugins.errorDetail(), 84, 66, 900, 0, font("pkg:/fonts/Inter-Medium.ttf", 22), "#8C8C8C")
     card.appendChild(detail)
-    retry = label("Retry", m.width - 180, 0, 152, 120, font("pkg:/fonts/Inter-Bold.ttf", 24), "#FFFFFF")
+    retry = label(tr("Retry"), m.width - 180, 0, 152, 120, font("pkg:/fonts/Inter-Bold.ttf", 24), "#FFFFFF")
     retry.horizAlign = "right"
     retry.vertAlign = "center"
     card.appendChild(retry)

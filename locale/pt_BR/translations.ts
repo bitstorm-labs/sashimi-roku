@@ -36,6 +36,10 @@
         <translation>%1 temporadas</translation>
     </message>
     <message>
+        <source>%1 after the next restart</source>
+        <translation>%1 após a próxima reinicialização</translation>
+    </message>
+    <message>
         <source>%1 and %2, so this list may be incomplete.</source>
         <translation>%1 e %2, então esta lista pode estar incompleta.</translation>
     </message>
@@ -60,6 +64,10 @@
         <translation>%1 min atrás do ao vivo</translation>
     </message>
     <message>
+        <source>%1 need attention</source>
+        <translation>%1 precisam de atenção</translation>
+    </message>
+    <message>
         <source>%1 new</source>
         <translation>%1 novos</translation>
     </message>
@@ -68,8 +76,20 @@
         <translation>%1 não estão na sua biblioteca · de %2</translation>
     </message>
     <message>
+        <source>%1 of %2 detected on %3</source>
+        <translation>%1 de %2 detectados em %3</translation>
+    </message>
+    <message>
+        <source>%1 of %2 found on %3</source>
+        <translation>%1 de %2 encontrados em %3</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%1 de %2 assistidos</translation>
+    </message>
+    <message>
+        <source>%1 providers</source>
+        <translation>%1 provedores</translation>
     </message>
     <message>
         <source>%1 results for "%2"</source>
@@ -88,12 +108,32 @@
         <translation>%1 servidores precisam que você entre novamente</translation>
     </message>
     <message>
+        <source>%1 until Jellyfin restarts</source>
+        <translation>%1 até o Jellyfin reiniciar</translation>
+    </message>
+    <message>
+        <source>%1 until this is installed</source>
+        <translation>%1 até a instalação</translation>
+    </message>
+    <message>
+        <source>%1 while it's disabled</source>
+        <translation>%1 enquanto estiver desativado</translation>
+    </message>
+    <message>
         <source>%1, so this list may be incomplete.</source>
         <translation>%1, então esta lista pode estar incompleta.</translation>
     </message>
     <message>
         <source>%1, then %2</source>
         <translation>%1, depois %2</translation>
+    </message>
+    <message>
+        <source>%1: Jellyfin couldn't load it</source>
+        <translation>%1: o Jellyfin não conseguiu carregar</translation>
+    </message>
+    <message>
+        <source>%1: it doesn't support this Jellyfin version</source>
+        <translation>%1: não é compatível com esta versão do Jellyfin</translation>
     </message>
     <message>
         <source>%1h %2m</source>
@@ -124,6 +164,14 @@
         <translation>(código de erro %1)</translation>
     </message>
     <message>
+        <source>* Side menu</source>
+        <translation>* Menu lateral</translation>
+    </message>
+    <message>
+        <source>* remove</source>
+        <translation>* remover</translation>
+    </message>
+    <message>
         <source>+ Add Server</source>
         <translation>+ Adicionar servidor</translation>
     </message>
@@ -136,6 +184,18 @@
         <translation>1 episódio</translation>
     </message>
     <message>
+        <source>1 minute</source>
+        <translation>1 minuto</translation>
+    </message>
+    <message>
+        <source>1 needs attention</source>
+        <translation>1 precisa de atenção</translation>
+    </message>
+    <message>
+        <source>1 provider</source>
+        <translation>1 provedor</translation>
+    </message>
+    <message>
         <source>1 server couldn't be reached</source>
         <translation>1 servidor não pôde ser acessado</translation>
     </message>
@@ -144,8 +204,44 @@
         <translation>1 servidor precisa que você entre novamente</translation>
     </message>
     <message>
+        <source>10 minutes</source>
+        <translation>10 minutos</translation>
+    </message>
+    <message>
+        <source>10 seconds</source>
+        <translation>10 segundos</translation>
+    </message>
+    <message>
+        <source>2 minutes</source>
+        <translation>2 minutos</translation>
+    </message>
+    <message>
+        <source>24-Hour Time</source>
+        <translation>Formato de 24 horas</translation>
+    </message>
+    <message>
+        <source>30 seconds</source>
+        <translation>30 segundos</translation>
+    </message>
+    <message>
+        <source>5 minutes</source>
+        <translation>5 minutos</translation>
+    </message>
+    <message>
+        <source>A client for your own Jellyfin media server.</source>
+        <translation>Um cliente para o seu próprio servidor de mídia Jellyfin.</translation>
+    </message>
+    <message>
+        <source>About Sashimi</source>
+        <translation>Sobre o Sashimi</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Conta</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Ativo</translation>
     </message>
     <message>
         <source>Add to Channel</source>
@@ -168,6 +264,18 @@
         <translation>Todos</translation>
     </message>
     <message>
+        <source>Always Play Original</source>
+        <translation>Sempre reproduzir o original</translation>
+    </message>
+    <message>
+        <source>Always in the side menu: Home first, Settings last</source>
+        <translation>Sempre no menu lateral: Início primeiro, Ajustes por último</translation>
+    </message>
+    <message>
+        <source>Always resume</source>
+        <translation>Sempre retomar</translation>
+    </message>
+    <message>
         <source>Approved - signing in...</source>
         <translation>Aprovado - entrando...</translation>
     </message>
@@ -184,12 +292,20 @@
         <translation>Árabe</translation>
     </message>
     <message>
+        <source>Are you sure you want to sign out?</source>
+        <translation>Tem certeza de que deseja sair?</translation>
+    </message>
+    <message>
         <source>Arranger</source>
         <translation>Arranjador</translation>
     </message>
     <message>
         <source>Artist</source>
         <translation>Artista</translation>
+    </message>
+    <message>
+        <source>Asking the server</source>
+        <translation>Consultando o servidor</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -202,6 +318,10 @@
     <message>
         <source>Audio %1: %2</source>
         <translation>Áudio %1: %2</translation>
+    </message>
+    <message>
+        <source>Audio Language</source>
+        <translation>Idioma do áudio</translation>
     </message>
     <message>
         <source>Audio: %1</source>
@@ -224,8 +344,32 @@
         <translation>Automático</translation>
     </message>
     <message>
+        <source>Auto-Play Next Episode</source>
+        <translation>Reproduzir próximo episódio automaticamente</translation>
+    </message>
+    <message>
+        <source>Auto-Skip Credits</source>
+        <translation>Pular créditos automaticamente</translation>
+    </message>
+    <message>
+        <source>Auto-Skip Intro</source>
+        <translation>Pular abertura automaticamente</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Voltar</translation>
+    </message>
+    <message>
+        <source>Back done</source>
+        <translation>Voltar concluir</translation>
+    </message>
+    <message>
+        <source>Banner</source>
+        <translation>Banner</translation>
+    </message>
+    <message>
+        <source>Big List</source>
+        <translation>Lista grande</translation>
     </message>
     <message>
         <source>Buffering...</source>
@@ -248,12 +392,20 @@
         <translation>Elenco e equipe</translation>
     </message>
     <message>
+        <source>Channels</source>
+        <translation>Canais</translation>
+    </message>
+    <message>
         <source>Chapter %1</source>
         <translation>Capítulo %1</translation>
     </message>
     <message>
         <source>Chapters</source>
         <translation>Capítulos</translation>
+    </message>
+    <message>
+        <source>Checking %1</source>
+        <translation>Verificando %1</translation>
     </message>
     <message>
         <source>Checking %1 more servers...</source>
@@ -324,6 +476,10 @@
         <translation>Continuar assistindo</translation>
     </message>
     <message>
+        <source>Continue Watching falls back to the app's own order</source>
+        <translation>Continuar assistindo volta à ordem própria do app</translation>
+    </message>
+    <message>
         <source>Continuing</source>
         <translation>Em exibição</translation>
     </message>
@@ -354,6 +510,10 @@
     <message>
         <source>Couldn't add it. Check your connection.</source>
         <translation>Não foi possível adicionar. Verifique sua conexão.</translation>
+    </message>
+    <message>
+        <source>Couldn't check %1</source>
+        <translation>Não foi possível verificar %1</translation>
     </message>
     <message>
         <source>Couldn't create the list. Check your connection.</source>
@@ -390,6 +550,10 @@
     <message>
         <source>Couldn't load your lists. Check your connection.</source>
         <translation>Não foi possível carregar suas listas. Verifique sua conexão.</translation>
+    </message>
+    <message>
+        <source>Couldn't reach %1</source>
+        <translation>Não foi possível acessar %1</translation>
     </message>
     <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
@@ -464,6 +628,10 @@
         <translation>Padrão</translation>
     </message>
     <message>
+        <source>Default View Mode</source>
+        <translation>Modo de exibição padrão</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>Excluir</translation>
     </message>
@@ -476,8 +644,24 @@
         <translation>Excluir este item?</translation>
     </message>
     <message>
+        <source>Detected</source>
+        <translation>Detectado</translation>
+    </message>
+    <message>
         <source>Director</source>
         <translation>Direção</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Desativado</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Desconectar</translation>
+    </message>
+    <message>
+        <source>Disconnect Plex?</source>
+        <translation>Desconectar o Plex?</translation>
     </message>
     <message>
         <source>Discover Servers</source>
@@ -528,12 +712,20 @@
         <translation>Falha ao excluir</translation>
     </message>
     <message>
+        <source>Failed to load</source>
+        <translation>Falha ao carregar</translation>
+    </message>
+    <message>
         <source>Failed to refresh metadata</source>
         <translation>Falha ao atualizar os metadados</translation>
     </message>
     <message>
         <source>Favorites</source>
         <translation>Favoritos</translation>
+    </message>
+    <message>
+        <source>Featured</source>
+        <translation>Destaques</translation>
     </message>
     <message>
         <source>Feb</source>
@@ -620,12 +812,20 @@
         <translation>Hebraico</translation>
     </message>
     <message>
+        <source>Hidden: the Dashboard has no other way in</source>
+        <translation>Oculto: o Painel não tem outra forma de acesso</translation>
+    </message>
+    <message>
         <source>Hindi</source>
         <translation>Hindi</translation>
     </message>
     <message>
         <source>Home</source>
         <translation>Início</translation>
+    </message>
+    <message>
+        <source>Home &amp; Side Menu</source>
+        <translation>Início e menu lateral</translation>
     </message>
     <message>
         <source>Home Options</source>
@@ -638,6 +838,10 @@
     <message>
         <source>Indonesian</source>
         <translation>Indonésio</translation>
+    </message>
+    <message>
+        <source>Info List</source>
+        <translation>Lista com informações</translation>
     </message>
     <message>
         <source>It's your only server, so you'll be signed out.</source>
@@ -690,6 +894,18 @@
     <message>
         <source>LIVE</source>
         <translation>LIVE</translation>
+    </message>
+    <message>
+        <source>Left/Right move</source>
+        <translation>Esq./Dir. mover</translation>
+    </message>
+    <message>
+        <source>Licenses</source>
+        <translation>Licenças</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Lista</translation>
     </message>
     <message>
         <source>Lists</source>
@@ -750,6 +966,10 @@
     <message>
         <source>Mark every episode in %1 as watched?</source>
         <translation>Marcar todos os episódios de %1 como assistidos?</translation>
+    </message>
+    <message>
+        <source>Maximum Bitrate</source>
+        <translation>Taxa de bits máxima</translation>
     </message>
     <message>
         <source>May</source>
@@ -856,12 +1076,28 @@
         <translation>Nenhum servidor encontrado. Digite o endereço do seu servidor manualmente.</translation>
     </message>
     <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
         <source>Norwegian</source>
         <translation>Norueguês</translation>
     </message>
     <message>
+        <source>Not detected</source>
+        <translation>Não detectado</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Não instalado</translation>
+    </message>
+    <message>
         <source>Not signed in. Use an https address to keep your password private.</source>
         <translation>Não conectado. Use um endereço https para manter sua senha privada.</translation>
+    </message>
+    <message>
+        <source>Not supported</source>
+        <translation>Não compatível</translation>
     </message>
     <message>
         <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
@@ -884,6 +1120,14 @@
         <translation>OK</translation>
     </message>
     <message>
+        <source>OK Home</source>
+        <translation>OK Início</translation>
+    </message>
+    <message>
+        <source>OK switch</source>
+        <translation>OK alternar</translation>
+    </message>
+    <message>
         <source>Oct</source>
         <translation>out</translation>
     </message>
@@ -896,6 +1140,14 @@
         <translation>Desativado</translation>
     </message>
     <message>
+        <source>On</source>
+        <translation>Ativado</translation>
+    </message>
+    <message>
+        <source>On now on %1</source>
+        <translation>No ar agora em %1</translation>
+    </message>
+    <message>
         <source>On your phone or computer, go to plex.tv/link and enter:</source>
         <translation>No seu celular ou computador, acesse plex.tv/link e digite:</translation>
     </message>
@@ -904,8 +1156,16 @@
         <translation>No seu celular ou computador, entre no Jellyfin, abra o Quick Connect no menu do usuário e digite este código:</translation>
     </message>
     <message>
+        <source>Only an admin can check this</source>
+        <translation>Somente um administrador pode verificar isso</translation>
+    </message>
+    <message>
         <source>Only an administrator can refresh metadata.</source>
         <translation>Somente um administrador pode atualizar os metadados.</translation>
+    </message>
+    <message>
+        <source>Only reachable from Search</source>
+        <translation>Acessível somente pela Busca</translation>
     </message>
     <message>
         <source>Open List</source>
@@ -960,6 +1220,14 @@
         <translation>Reproduzir %1</translation>
     </message>
     <message>
+        <source>Play Theme Songs</source>
+        <translation>Reproduzir músicas-tema</translation>
+    </message>
+    <message>
+        <source>Play Trailers on Detail Screens</source>
+        <translation>Reproduzir trailers nas páginas de detalhes</translation>
+    </message>
+    <message>
         <source>Play in %1</source>
         <translation>Reproduzir em %1</translation>
     </message>
@@ -976,12 +1244,28 @@
         <translation>Reprodução travada</translation>
     </message>
     <message>
+        <source>Playback, display and Home rows follow you to every Sashimi app signed in as you on this server.</source>
+        <translation>Reprodução, exibição e linhas do Início acompanham você em todos os apps Sashimi conectados à sua conta neste servidor.</translation>
+    </message>
+    <message>
         <source>Please enter a server address.</source>
         <translation>Digite um endereço de servidor.</translation>
     </message>
     <message>
         <source>Please enter a username.</source>
         <translation>Digite um nome de usuário.</translation>
+    </message>
+    <message>
+        <source>Plex account</source>
+        <translation>Conta Plex</translation>
+    </message>
+    <message>
+        <source>Plex servers on this Roku</source>
+        <translation>Servidores Plex neste Roku</translation>
+    </message>
+    <message>
+        <source>Plugin status is unknown until it answers. Select to try again.</source>
+        <translation>O status do plugin é desconhecido até que ele responda. Selecione para tentar novamente.</translation>
     </message>
     <message>
         <source>Polish</source>
@@ -992,12 +1276,20 @@
         <translation>Português</translation>
     </message>
     <message>
+        <source>Poster</source>
+        <translation>Pôster</translation>
+    </message>
+    <message>
         <source>Press * for options</source>
         <translation>Pressione * para opções</translation>
     </message>
     <message>
         <source>Press Back to cancel</source>
         <translation>Pressione Voltar para cancelar</translation>
+    </message>
+    <message>
+        <source>Press Play to watch</source>
+        <translation>Pressione Play para assistir</translation>
     </message>
     <message>
         <source>Press Select to get a new code (Back cancels)</source>
@@ -1038,6 +1330,14 @@
     <message>
         <source>Raising quality for your connection...</source>
         <translation>Melhorando a qualidade para sua conexão...</translation>
+    </message>
+    <message>
+        <source>Random Episode</source>
+        <translation>Episódio aleatório</translation>
+    </message>
+    <message>
+        <source>Random Show, Next Episode</source>
+        <translation>Série aleatória, próximo episódio</translation>
     </message>
     <message>
         <source>Rating</source>
@@ -1092,6 +1392,10 @@
         <translation>Removido de Continuar assistindo</translation>
     </message>
     <message>
+        <source>Removed on restart</source>
+        <translation>Removido ao reiniciar</translation>
+    </message>
+    <message>
         <source>Replay</source>
         <translation>Repetir</translation>
     </message>
@@ -1108,12 +1412,24 @@
         <translation>Solicitações</translation>
     </message>
     <message>
+        <source>Requests sign-in</source>
+        <translation>Login de Solicitações</translation>
+    </message>
+    <message>
+        <source>Restart needed</source>
+        <translation>Reinicialização necessária</translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation>Retomar</translation>
     </message>
     <message>
         <source>Resume %1</source>
         <translation>Retomar %1</translation>
+    </message>
+    <message>
+        <source>Resume Threshold</source>
+        <translation>Limite para retomar</translation>
     </message>
     <message>
         <source>Retry</source>
@@ -1144,8 +1460,24 @@
         <translation>T%1E%2</translation>
     </message>
     <message>
+        <source>Sashimi for Roku %1</source>
+        <translation>Sashimi para Roku %1</translation>
+    </message>
+    <message>
         <source>Sashimi will switch to another saved server. You can add this one back by signing in again.</source>
         <translation>O Sashimi mudará para outro servidor salvo. Você pode adicionar este de volta entrando novamente.</translation>
+    </message>
+    <message>
+        <source>Sashimi's source code is available at %1. The open-source components below are bundled in the channel; select one to read its licence.</source>
+        <translation>O código-fonte do Sashimi está disponível em %1. Os componentes de código aberto abaixo estão incluídos no canal; selecione um para ler a licença.</translation>
+    </message>
+    <message>
+        <source>SashimiTV channels and the guide</source>
+        <translation>Canais do SashimiTV e o guia</translation>
+    </message>
+    <message>
+        <source>SashimiTV channels won't appear</source>
+        <translation>Os canais do SashimiTV não vão aparecer</translation>
     </message>
     <message>
         <source>Sat</source>
@@ -1154,6 +1486,10 @@
     <message>
         <source>Saturday</source>
         <translation>sábado</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>Salvo</translation>
     </message>
     <message>
         <source>Search</source>
@@ -1224,12 +1560,24 @@
         <translation>Endereço do servidor</translation>
     </message>
     <message>
+        <source>Server Plugins</source>
+        <translation>Plugins do servidor</translation>
+    </message>
+    <message>
         <source>Server address, then sign in</source>
         <translation>Endereço do servidor e depois login</translation>
     </message>
     <message>
+        <source>Server-ranked Continue Watching, Remove from row</source>
+        <translation>Continuar assistindo ordenado pelo servidor, Remover da linha</translation>
+    </message>
+    <message>
         <source>Server: %1</source>
         <translation>Servidor: %1</translation>
+    </message>
+    <message>
+        <source>Servers</source>
+        <translation>Servidores</translation>
     </message>
     <message>
         <source>Session expired. Please sign in again.</source>
@@ -1244,8 +1592,28 @@
         <translation>Ajustes</translation>
     </message>
     <message>
+        <source>Shared lists won't show who owns them, and there's no Watchlist or Wrapped</source>
+        <translation>As listas compartilhadas não mostrarão quem é o dono, e não há lista para assistir nem Wrapped</translation>
+    </message>
+    <message>
+        <source>Shared lists, list owners, the Watchlist and Wrapped</source>
+        <translation>Listas compartilhadas, donos das listas, a lista para assistir e o Wrapped</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>Série</translation>
+    </message>
+    <message>
+        <source>Show Quality Badges</source>
+        <translation>Mostrar selos de qualidade</translation>
+    </message>
+    <message>
+        <source>Show Review Ratings</source>
+        <translation>Mostrar avaliações da crítica</translation>
+    </message>
+    <message>
+        <source>Show and movie pages stay silent</source>
+        <translation>As páginas de séries e filmes permanecem silenciosas</translation>
     </message>
     <message>
         <source>Shuffle</source>
@@ -1256,12 +1624,28 @@
         <translation>Falha na reprodução aleatória. Verifique sua conexão.</translation>
     </message>
     <message>
+        <source>Side menu</source>
+        <translation>Menu lateral</translation>
+    </message>
+    <message>
         <source>Sign In Anyway</source>
         <translation>Entrar mesmo assim</translation>
     </message>
     <message>
         <source>Sign In with Quick Connect</source>
         <translation>Entrar com Quick Connect</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Sair</translation>
+    </message>
+    <message>
+        <source>Sign Out of Plex</source>
+        <translation>Sair do Plex</translation>
+    </message>
+    <message>
+        <source>Sign Out of Plex?</source>
+        <translation>Sair do Plex?</translation>
     </message>
     <message>
         <source>Sign in to Plex first.</source>
@@ -1296,12 +1680,24 @@
         <translation>Pular abertura</translation>
     </message>
     <message>
+        <source>Skip Intro / Skip Credits buttons</source>
+        <translation>Botões Pular abertura / Pular créditos</translation>
+    </message>
+    <message>
+        <source>Skip Intro and Skip Credits won't appear</source>
+        <translation>Pular abertura e Pular créditos não vão aparecer</translation>
+    </message>
+    <message>
         <source>Skip Preview</source>
         <translation>Pular prévia</translation>
     </message>
     <message>
         <source>Skip Recap</source>
         <translation>Pular recapitulação</translation>
+    </message>
+    <message>
+        <source>Skip segments</source>
+        <translation>Pular trechos</translation>
     </message>
     <message>
         <source>Some of Home couldn't load. It will try again shortly.</source>
@@ -1336,8 +1732,16 @@
         <translation>Recomeçar</translation>
     </message>
     <message>
+        <source>Starts in %1 min on %2</source>
+        <translation>Começa em %1 min em %2</translation>
+    </message>
+    <message>
         <source>Stereo</source>
         <translation>Estéreo</translation>
+    </message>
+    <message>
+        <source>Stretch</source>
+        <translation>Esticar</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
@@ -1348,6 +1752,10 @@
         <translation>Legenda %1: %2</translation>
     </message>
     <message>
+        <source>Subtitle Language</source>
+        <translation>Idioma das legendas</translation>
+    </message>
+    <message>
         <source>Subtitle: %1</source>
         <translation>Legenda: %1</translation>
     </message>
@@ -1356,12 +1764,20 @@
         <translation>Legendas</translation>
     </message>
     <message>
+        <source>Subtitles On By Default</source>
+        <translation>Legendas ativadas por padrão</translation>
+    </message>
+    <message>
         <source>Sun</source>
         <translation>dom</translation>
     </message>
     <message>
         <source>Sunday</source>
         <translation>domingo</translation>
+    </message>
+    <message>
+        <source>Superseded</source>
+        <translation>Substituído</translation>
     </message>
     <message>
         <source>Swedish</source>
@@ -1394,6 +1810,14 @@
     <message>
         <source>Switching to Auto...</source>
         <translation>Trocando para Automático...</translation>
+    </message>
+    <message>
+        <source>Sync Settings Across Devices</source>
+        <translation>Sincronizar ajustes entre dispositivos</translation>
+    </message>
+    <message>
+        <source>TV Shuffle</source>
+        <translation>TV aleatória</translation>
     </message>
     <message>
         <source>Thai</source>
@@ -1430,6 +1854,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>O código do Plex expirou. Tente novamente.</translation>
+    </message>
+    <message>
+        <source>The licence text could not be loaded.</source>
+        <translation>Não foi possível carregar o texto da licença.</translation>
     </message>
     <message>
         <source>The server could not sign you in right now. Try again in a moment.</source>
@@ -1472,6 +1900,14 @@
         <translation>O vídeo parou de carregar. Geralmente é uma conexão lenta ou interrompida com o servidor.</translation>
     </message>
     <message>
+        <source>Theme Songs</source>
+        <translation>Músicas-tema</translation>
+    </message>
+    <message>
+        <source>Theme music on show and movie pages</source>
+        <translation>Música-tema nas páginas de séries e filmes</translation>
+    </message>
+    <message>
         <source>There are no more episodes.</source>
         <translation>Não há mais episódios.</translation>
     </message>
@@ -1490,6 +1926,10 @@
     <message>
         <source>This removes its files from the server and cannot be undone.</source>
         <translation>Isso remove os arquivos do servidor e não pode ser desfeito.</translation>
+    </message>
+    <message>
+        <source>This removes:</source>
+        <translation>Isso remove:</translation>
     </message>
     <message>
         <source>This server doesn't allow you to delete this.</source>
@@ -1514,6 +1954,10 @@
     <message>
         <source>Thu</source>
         <translation>qui</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Miniaturas</translation>
     </message>
     <message>
         <source>Thursday</source>
@@ -1580,12 +2024,20 @@
         <translation>A seguir...</translation>
     </message>
     <message>
+        <source>Up/Down select</source>
+        <translation>Cima/Baixo selecionar</translation>
+    </message>
+    <message>
         <source>Upcoming</source>
         <translation>Em breve</translation>
     </message>
     <message>
         <source>Updated</source>
         <translation>Atualizado</translation>
+    </message>
+    <message>
+        <source>Use Episode Ratings</source>
+        <translation>Usar avaliações de episódios</translation>
     </message>
     <message>
         <source>Use for All Videos</source>
@@ -1598,6 +2050,14 @@
     <message>
         <source>Username: %1</source>
         <translation>Nome de usuário: %1</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>Versão</translation>
+    </message>
+    <message>
+        <source>Versions are visible to server admins.</source>
+        <translation>As versões são visíveis para os administradores do servidor.</translation>
     </message>
     <message>
         <source>Video</source>
@@ -1626,6 +2086,14 @@
     <message>
         <source>View, Sort &amp; Filter</source>
         <translation>Exibição, ordem e filtro</translation>
+    </message>
+    <message>
+        <source>View: %1</source>
+        <translation>Exibição: %1</translation>
+    </message>
+    <message>
+        <source>Visit the Home tab first to load your libraries</source>
+        <translation>Acesse a aba Início primeiro para carregar suas bibliotecas</translation>
     </message>
     <message>
         <source>Waiting for approval...</source>
@@ -1676,6 +2144,10 @@
         <translation>Seu login do Plex expirou. Entre novamente.</translation>
     </message>
     <message>
+        <source>Your Watchlist stays as it is and stops syncing with Plex.</source>
+        <translation>Sua lista para assistir fica como está e para de sincronizar com o Plex.</translation>
+    </message>
+    <message>
         <source>Your server</source>
         <translation>Seu servidor</translation>
     </message>
@@ -1686,6 +2158,10 @@
     <message>
         <source>Your sign-in to this server expired. Sign in again.</source>
         <translation>Seu login neste servidor expirou. Entre novamente.</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
     </message>
     <message>
         <source>audio channels</source>
@@ -1734,6 +2210,10 @@
     <message>
         <source>video codec</source>
         <translation>codec de vídeo</translation>
+    </message>
+    <message>
+        <source>your server</source>
+        <translation>seu servidor</translation>
     </message>
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>

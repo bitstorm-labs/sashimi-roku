@@ -1,3 +1,5 @@
+import "pkg:/source/utils/I18n.bs"
+
 ' Library view modes (#140): how a library's items are laid out. The first
 ' four, their stored keys and their order are the Apple client's
 ' LibraryViewMode (Poster, Thumbnails, Info List, List; rawValues "poster",
@@ -20,12 +22,12 @@ namespace LibraryView
 
     function label(mode as dynamic) as string
         m2 = LibraryView.fromKey(mode)
-        if m2 = "thumbnails" then return "Thumbnails"
-        if m2 = "infoList" then return "Info List"
-        if m2 = "list" then return "List"
-        if m2 = "bigList" then return "Big List"
-        if m2 = "banner" then return "Banner"
-        return "Poster"
+        if m2 = "thumbnails" then return tr("Thumbnails")
+        if m2 = "infoList" then return tr("Info List")
+        if m2 = "list" then return tr("List")
+        if m2 = "bigList" then return tr("Big List")
+        if m2 = "banner" then return tr("Banner")
+        return tr("Poster")
     end function
 
     ' Unknown or empty keys (a mode another build added, or a stray value)
@@ -171,8 +173,8 @@ namespace LibraryView
         totalMinutes = Int(t / 600000000.0)
         hours = Int(totalMinutes / 60)
         minutes = totalMinutes - hours * 60
-        if hours > 0 then return hours.toStr() + "h " + minutes.toStr() + "m"
-        return minutes.toStr() + "m"
+        if hours > 0 then return I18n.fmt(tr("%1h %2m"), [hours, minutes])
+        return tr("%1m").Replace("%1", minutes.toStr())
     end function
 
     function year(item as dynamic) as string
@@ -207,7 +209,7 @@ namespace LibraryView
     ' The root chooser's first button: Apple's View pill sits first in the
     ' library header and names the current mode.
     function menuButton(mode as dynamic) as string
-        return "View: " + LibraryView.label(mode)
+        return tr("View: %1").Replace("%1", LibraryView.label(mode))
     end function
 
     ' The View dialog: every mode, then Cancel. The current one is marked so
@@ -220,7 +222,7 @@ namespace LibraryView
             if known = cur then text = text + "  " + Chr(10003)
             buttons.push(text)
         end for
-        buttons.push("Cancel")
+        buttons.push(tr("Cancel"))
         return buttons
     end function
 

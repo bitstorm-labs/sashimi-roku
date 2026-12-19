@@ -22,11 +22,11 @@ namespace Licenses
     end function
 
     function notice() as string
-        return "Sashimi's source code is available at " + SOURCE_URL + ". The open-source components below are bundled in the channel; select one to read its licence."
+        return tr("Sashimi's source code is available at %1. The open-source components below are bundled in the channel; select one to read its licence.").Replace("%1", SOURCE_URL)
     end function
 
     function unreadable() as string
-        return "The licence text could not be loaded."
+        return tr("The licence text could not be loaded.")
     end function
 
     ' The text's blank-line-separated paragraphs, trimmed, empty ones dropped,

@@ -9,7 +9,7 @@
              serverVersion, rows } (ServerPlugins.bs). -->
         <field id="state" type="assocarray" onChange="render" />
         <!-- Who to name while the server can't be asked. -->
-        <field id="fallbackName" type="string" value="your server" />
+        <field id="fallbackName" type="string" />
         <field id="refresh" type="boolean" alwaysNotify="true" />
         <field id="close" type="boolean" alwaysNotify="true" />
     </interface>
@@ -17,7 +17,7 @@
         <!-- Opaque: the Settings list must not show through (same as the
              Servers and Home & Side Menu panels). -->
         <Rectangle width="1920" height="1080" color="#121215" />
-        <Label text="Server Plugins" color="#FFFFFF" translation="[560, 90]">
+        <Label id="heading" color="#FFFFFF" translation="[560, 90]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="40" />
         </Label>
         <Label id="serverLine" color="#BFBFBF" translation="[560, 146]" width="900">
@@ -25,7 +25,7 @@
         </Label>
         <Group id="refreshButton" translation="[1560, 96]">
             <Poster id="refreshBg" uri="pkg:/images/btn_dark.9.png" width="200" height="56" />
-            <Label id="refreshLabel" text="Refresh" color="#BFBFBF" width="200" height="56" horizAlign="center" vertAlign="center">
+            <Label id="refreshLabel" color="#BFBFBF" width="200" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="24" />
             </Label>
         </Group>

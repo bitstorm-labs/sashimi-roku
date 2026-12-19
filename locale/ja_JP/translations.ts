@@ -36,6 +36,10 @@
         <translation>%1シーズン</translation>
     </message>
     <message>
+        <source>%1 after the next restart</source>
+        <translation>%1（次回の再起動後）</translation>
+    </message>
+    <message>
         <source>%1 and %2, so this list may be incomplete.</source>
         <translation>%1、%2ため、このリストは不完全な場合があります。</translation>
     </message>
@@ -60,6 +64,10 @@
         <translation>ライブより%1分遅れ</translation>
     </message>
     <message>
+        <source>%1 need attention</source>
+        <translation>%1件の確認が必要</translation>
+    </message>
+    <message>
         <source>%1 new</source>
         <translation>新着%1件</translation>
     </message>
@@ -68,8 +76,20 @@
         <translation>ライブラリにない作品%1件 · %2から</translation>
     </message>
     <message>
+        <source>%1 of %2 detected on %3</source>
+        <translation>%3で%2件中%1件を検出</translation>
+    </message>
+    <message>
+        <source>%1 of %2 found on %3</source>
+        <translation>%3で%2件中%1件が見つかりました</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%2件中%1件を視聴済み</translation>
+    </message>
+    <message>
+        <source>%1 providers</source>
+        <translation>%1件のプロバイダ</translation>
     </message>
     <message>
         <source>%1 results for "%2"</source>
@@ -88,12 +108,32 @@
         <translation>%1台のサーバで再サインインが必要な</translation>
     </message>
     <message>
+        <source>%1 until Jellyfin restarts</source>
+        <translation>Jellyfinが再起動するまで%1</translation>
+    </message>
+    <message>
+        <source>%1 until this is installed</source>
+        <translation>インストールされるまで%1</translation>
+    </message>
+    <message>
+        <source>%1 while it's disabled</source>
+        <translation>無効の間は%1</translation>
+    </message>
+    <message>
         <source>%1, so this list may be incomplete.</source>
         <translation>%1ため、このリストは不完全な場合があります。</translation>
     </message>
     <message>
         <source>%1, then %2</source>
         <translation>%1、続いて%2</translation>
+    </message>
+    <message>
+        <source>%1: Jellyfin couldn't load it</source>
+        <translation>%1: Jellyfinが読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>%1: it doesn't support this Jellyfin version</source>
+        <translation>%1: このJellyfinのバージョンに対応していません</translation>
     </message>
     <message>
         <source>%1h %2m</source>
@@ -124,6 +164,14 @@
         <translation>（エラーコード%1）</translation>
     </message>
     <message>
+        <source>* Side menu</source>
+        <translation>* サイドメニュー</translation>
+    </message>
+    <message>
+        <source>* remove</source>
+        <translation>* 削除</translation>
+    </message>
+    <message>
         <source>+ Add Server</source>
         <translation>+ サーバを追加</translation>
     </message>
@@ -136,6 +184,18 @@
         <translation>1エピソード</translation>
     </message>
     <message>
+        <source>1 minute</source>
+        <translation>1分</translation>
+    </message>
+    <message>
+        <source>1 needs attention</source>
+        <translation>1件の確認が必要</translation>
+    </message>
+    <message>
+        <source>1 provider</source>
+        <translation>1件のプロバイダ</translation>
+    </message>
+    <message>
         <source>1 server couldn't be reached</source>
         <translation>1台のサーバに接続できなかった</translation>
     </message>
@@ -144,8 +204,44 @@
         <translation>1台のサーバで再サインインが必要な</translation>
     </message>
     <message>
+        <source>10 minutes</source>
+        <translation>10分</translation>
+    </message>
+    <message>
+        <source>10 seconds</source>
+        <translation>10秒</translation>
+    </message>
+    <message>
+        <source>2 minutes</source>
+        <translation>2分</translation>
+    </message>
+    <message>
+        <source>24-Hour Time</source>
+        <translation>24時間表示</translation>
+    </message>
+    <message>
+        <source>30 seconds</source>
+        <translation>30秒</translation>
+    </message>
+    <message>
+        <source>5 minutes</source>
+        <translation>5分</translation>
+    </message>
+    <message>
+        <source>A client for your own Jellyfin media server.</source>
+        <translation>自分のJellyfinメディアサーバ用クライアント。</translation>
+    </message>
+    <message>
+        <source>About Sashimi</source>
+        <translation>Sashimiについて</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>アカウント</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>アクティブ</translation>
     </message>
     <message>
         <source>Add to Channel</source>
@@ -168,6 +264,18 @@
         <translation>すべて</translation>
     </message>
     <message>
+        <source>Always Play Original</source>
+        <translation>常にオリジナルを再生</translation>
+    </message>
+    <message>
+        <source>Always in the side menu: Home first, Settings last</source>
+        <translation>サイドメニューに常に表示: ホームが最初、設定が最後</translation>
+    </message>
+    <message>
+        <source>Always resume</source>
+        <translation>常に再開</translation>
+    </message>
+    <message>
         <source>Approved - signing in...</source>
         <translation>承認されました - サインイン中...</translation>
     </message>
@@ -184,12 +292,20 @@
         <translation>アラビア語</translation>
     </message>
     <message>
+        <source>Are you sure you want to sign out?</source>
+        <translation>サインアウトしてもよろしいですか？</translation>
+    </message>
+    <message>
         <source>Arranger</source>
         <translation>編曲</translation>
     </message>
     <message>
         <source>Artist</source>
         <translation>アーティスト</translation>
+    </message>
+    <message>
+        <source>Asking the server</source>
+        <translation>サーバに問い合わせ中</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -202,6 +318,10 @@
     <message>
         <source>Audio %1: %2</source>
         <translation>オーディオ%1: %2</translation>
+    </message>
+    <message>
+        <source>Audio Language</source>
+        <translation>音声の言語</translation>
     </message>
     <message>
         <source>Audio: %1</source>
@@ -224,8 +344,32 @@
         <translation>自動</translation>
     </message>
     <message>
+        <source>Auto-Play Next Episode</source>
+        <translation>次のエピソードを自動再生</translation>
+    </message>
+    <message>
+        <source>Auto-Skip Credits</source>
+        <translation>クレジットを自動スキップ</translation>
+    </message>
+    <message>
+        <source>Auto-Skip Intro</source>
+        <translation>イントロを自動スキップ</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Back done</source>
+        <translation>戻る 完了</translation>
+    </message>
+    <message>
+        <source>Banner</source>
+        <translation>バナー</translation>
+    </message>
+    <message>
+        <source>Big List</source>
+        <translation>大きいリスト</translation>
     </message>
     <message>
         <source>Buffering...</source>
@@ -248,12 +392,20 @@
         <translation>出演者とスタッフ</translation>
     </message>
     <message>
+        <source>Channels</source>
+        <translation>チャンネル</translation>
+    </message>
+    <message>
         <source>Chapter %1</source>
         <translation>チャプター%1</translation>
     </message>
     <message>
         <source>Chapters</source>
         <translation>チャプター</translation>
+    </message>
+    <message>
+        <source>Checking %1</source>
+        <translation>%1を確認中</translation>
     </message>
     <message>
         <source>Checking %1 more servers...</source>
@@ -324,6 +476,10 @@
         <translation>視聴中の番組</translation>
     </message>
     <message>
+        <source>Continue Watching falls back to the app's own order</source>
+        <translation>「視聴中の番組」はアプリ独自の順序に戻ります</translation>
+    </message>
+    <message>
         <source>Continuing</source>
         <translation>放送中</translation>
     </message>
@@ -354,6 +510,10 @@
     <message>
         <source>Couldn't add it. Check your connection.</source>
         <translation>追加できませんでした。接続を確認してください。</translation>
+    </message>
+    <message>
+        <source>Couldn't check %1</source>
+        <translation>%1を確認できませんでした</translation>
     </message>
     <message>
         <source>Couldn't create the list. Check your connection.</source>
@@ -390,6 +550,10 @@
     <message>
         <source>Couldn't load your lists. Check your connection.</source>
         <translation>リストを読み込めませんでした。接続を確認してください。</translation>
+    </message>
+    <message>
+        <source>Couldn't reach %1</source>
+        <translation>%1に接続できませんでした</translation>
     </message>
     <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
@@ -464,6 +628,10 @@
         <translation>デフォルト</translation>
     </message>
     <message>
+        <source>Default View Mode</source>
+        <translation>デフォルトの表示モード</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>削除</translation>
     </message>
@@ -476,8 +644,24 @@
         <translation>この項目を削除しますか？</translation>
     </message>
     <message>
+        <source>Detected</source>
+        <translation>検出済み</translation>
+    </message>
+    <message>
         <source>Director</source>
         <translation>監督</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>無効</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>接続を解除</translation>
+    </message>
+    <message>
+        <source>Disconnect Plex?</source>
+        <translation>Plexの接続を解除しますか？</translation>
     </message>
     <message>
         <source>Discover Servers</source>
@@ -528,12 +712,20 @@
         <translation>削除できませんでした</translation>
     </message>
     <message>
+        <source>Failed to load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
         <source>Failed to refresh metadata</source>
         <translation>メタデータを更新できませんでした</translation>
     </message>
     <message>
         <source>Favorites</source>
         <translation>お気に入り</translation>
+    </message>
+    <message>
+        <source>Featured</source>
+        <translation>注目</translation>
     </message>
     <message>
         <source>Feb</source>
@@ -620,12 +812,20 @@
         <translation>ヘブライ語</translation>
     </message>
     <message>
+        <source>Hidden: the Dashboard has no other way in</source>
+        <translation>非表示: ダッシュボードには他の入口がありません</translation>
+    </message>
+    <message>
         <source>Hindi</source>
         <translation>ヒンディー語</translation>
     </message>
     <message>
         <source>Home</source>
         <translation>ホーム</translation>
+    </message>
+    <message>
+        <source>Home &amp; Side Menu</source>
+        <translation>ホームとサイドメニュー</translation>
     </message>
     <message>
         <source>Home Options</source>
@@ -638,6 +838,10 @@
     <message>
         <source>Indonesian</source>
         <translation>インドネシア語</translation>
+    </message>
+    <message>
+        <source>Info List</source>
+        <translation>情報付きリスト</translation>
     </message>
     <message>
         <source>It's your only server, so you'll be signed out.</source>
@@ -690,6 +894,18 @@
     <message>
         <source>LIVE</source>
         <translation>ライブ</translation>
+    </message>
+    <message>
+        <source>Left/Right move</source>
+        <translation>左右 移動</translation>
+    </message>
+    <message>
+        <source>Licenses</source>
+        <translation>ライセンス</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>リスト</translation>
     </message>
     <message>
         <source>Lists</source>
@@ -750,6 +966,10 @@
     <message>
         <source>Mark every episode in %1 as watched?</source>
         <translation>%1のすべてのエピソードを視聴済みにしますか？</translation>
+    </message>
+    <message>
+        <source>Maximum Bitrate</source>
+        <translation>最大ビットレート</translation>
     </message>
     <message>
         <source>May</source>
@@ -856,12 +1076,28 @@
         <translation>サーバが見つかりません。サーバのアドレスを手動で入力してください。</translation>
     </message>
     <message>
+        <source>Normal</source>
+        <translation>標準</translation>
+    </message>
+    <message>
         <source>Norwegian</source>
         <translation>ノルウェー語</translation>
     </message>
     <message>
+        <source>Not detected</source>
+        <translation>未検出</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>未インストール</translation>
+    </message>
+    <message>
         <source>Not signed in. Use an https address to keep your password private.</source>
         <translation>サインインしていません。パスワードを保護するため、httpsのアドレスを使用してください。</translation>
+    </message>
+    <message>
+        <source>Not supported</source>
+        <translation>非対応</translation>
     </message>
     <message>
         <source>Nothing answered as a Jellyfin server at that address. Check the address and the port.</source>
@@ -884,6 +1120,14 @@
         <translation>OK</translation>
     </message>
     <message>
+        <source>OK Home</source>
+        <translation>OK ホーム</translation>
+    </message>
+    <message>
+        <source>OK switch</source>
+        <translation>OK 切り替え</translation>
+    </message>
+    <message>
         <source>Oct</source>
         <translation>10月</translation>
     </message>
@@ -896,6 +1140,14 @@
         <translation>オフ</translation>
     </message>
     <message>
+        <source>On</source>
+        <translation>オン</translation>
+    </message>
+    <message>
+        <source>On now on %1</source>
+        <translation>%1で放送中</translation>
+    </message>
+    <message>
         <source>On your phone or computer, go to plex.tv/link and enter:</source>
         <translation>スマートフォンまたはコンピュータでplex.tv/linkにアクセスし、次のコードを入力:</translation>
     </message>
@@ -904,8 +1156,16 @@
         <translation>スマートフォンまたはコンピュータでJellyfinにサインインし、ユーザメニューからQuick Connectを開いて、このコードを入力してください:</translation>
     </message>
     <message>
+        <source>Only an admin can check this</source>
+        <translation>管理者のみ確認できます</translation>
+    </message>
+    <message>
         <source>Only an administrator can refresh metadata.</source>
         <translation>メタデータを更新できるのは管理者のみです。</translation>
+    </message>
+    <message>
+        <source>Only reachable from Search</source>
+        <translation>検索からのみ表示</translation>
     </message>
     <message>
         <source>Open List</source>
@@ -960,6 +1220,14 @@
         <translation>%1を再生</translation>
     </message>
     <message>
+        <source>Play Theme Songs</source>
+        <translation>テーマ曲を再生</translation>
+    </message>
+    <message>
+        <source>Play Trailers on Detail Screens</source>
+        <translation>詳細ページで予告編を再生</translation>
+    </message>
+    <message>
         <source>Play in %1</source>
         <translation>%1秒後に再生</translation>
     </message>
@@ -976,12 +1244,28 @@
         <translation>再生が停止しました</translation>
     </message>
     <message>
+        <source>Playback, display and Home rows follow you to every Sashimi app signed in as you on this server.</source>
+        <translation>再生、表示、ホームの行の設定は、このサーバに同じユーザでサインインしているすべてのSashimiアプリに反映されます。</translation>
+    </message>
+    <message>
         <source>Please enter a server address.</source>
         <translation>サーバのアドレスを入力してください。</translation>
     </message>
     <message>
         <source>Please enter a username.</source>
         <translation>ユーザ名を入力してください。</translation>
+    </message>
+    <message>
+        <source>Plex account</source>
+        <translation>Plexアカウント</translation>
+    </message>
+    <message>
+        <source>Plex servers on this Roku</source>
+        <translation>このRokuのPlexサーバ</translation>
+    </message>
+    <message>
+        <source>Plugin status is unknown until it answers. Select to try again.</source>
+        <translation>プラグインの状態は、応答があるまで不明です。選択して再試行してください。</translation>
     </message>
     <message>
         <source>Polish</source>
@@ -992,12 +1276,20 @@
         <translation>ポルトガル語</translation>
     </message>
     <message>
+        <source>Poster</source>
+        <translation>ポスター</translation>
+    </message>
+    <message>
         <source>Press * for options</source>
         <translation>*でオプション</translation>
     </message>
     <message>
         <source>Press Back to cancel</source>
         <translation>「戻る」でキャンセル</translation>
+    </message>
+    <message>
+        <source>Press Play to watch</source>
+        <translation>再生ボタンで視聴</translation>
     </message>
     <message>
         <source>Press Select to get a new code (Back cancels)</source>
@@ -1038,6 +1330,14 @@
     <message>
         <source>Raising quality for your connection...</source>
         <translation>接続に合わせて画質を改善中...</translation>
+    </message>
+    <message>
+        <source>Random Episode</source>
+        <translation>ランダムなエピソード</translation>
+    </message>
+    <message>
+        <source>Random Show, Next Episode</source>
+        <translation>ランダムな番組の次のエピソード</translation>
     </message>
     <message>
         <source>Rating</source>
@@ -1092,6 +1392,10 @@
         <translation>「視聴中の番組」から削除しました</translation>
     </message>
     <message>
+        <source>Removed on restart</source>
+        <translation>再起動時に削除されます</translation>
+    </message>
+    <message>
         <source>Replay</source>
         <translation>もう一度再生</translation>
     </message>
@@ -1108,12 +1412,24 @@
         <translation>リクエスト</translation>
     </message>
     <message>
+        <source>Requests sign-in</source>
+        <translation>リクエストのサインイン</translation>
+    </message>
+    <message>
+        <source>Restart needed</source>
+        <translation>再起動が必要です</translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation>再開</translation>
     </message>
     <message>
         <source>Resume %1</source>
         <translation>%1を再開</translation>
+    </message>
+    <message>
+        <source>Resume Threshold</source>
+        <translation>再開のしきい値</translation>
     </message>
     <message>
         <source>Retry</source>
@@ -1144,8 +1460,24 @@
         <translation>S%1E%2</translation>
     </message>
     <message>
+        <source>Sashimi for Roku %1</source>
+        <translation>Sashimi for Roku %1</translation>
+    </message>
+    <message>
         <source>Sashimi will switch to another saved server. You can add this one back by signing in again.</source>
         <translation>Sashimiは保存済みの別のサーバに切り替わります。もう一度サインインすると、このサーバを再度追加できます。</translation>
+    </message>
+    <message>
+        <source>Sashimi's source code is available at %1. The open-source components below are bundled in the channel; select one to read its licence.</source>
+        <translation>Sashimiのソースコードは%1で公開されています。以下のオープンソースコンポーネントがチャンネルに含まれています。選択するとライセンスを表示できます。</translation>
+    </message>
+    <message>
+        <source>SashimiTV channels and the guide</source>
+        <translation>SashimiTVのチャンネルとガイド</translation>
+    </message>
+    <message>
+        <source>SashimiTV channels won't appear</source>
+        <translation>SashimiTVのチャンネルが表示されません</translation>
     </message>
     <message>
         <source>Sat</source>
@@ -1154,6 +1486,10 @@
     <message>
         <source>Saturday</source>
         <translation>土曜日</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>保存しました</translation>
     </message>
     <message>
         <source>Search</source>
@@ -1224,12 +1560,24 @@
         <translation>サーバのアドレス</translation>
     </message>
     <message>
+        <source>Server Plugins</source>
+        <translation>サーバプラグイン</translation>
+    </message>
+    <message>
         <source>Server address, then sign in</source>
         <translation>サーバのアドレスを入力してサインイン</translation>
     </message>
     <message>
+        <source>Server-ranked Continue Watching, Remove from row</source>
+        <translation>サーバ順の「視聴中の番組」、行から削除</translation>
+    </message>
+    <message>
         <source>Server: %1</source>
         <translation>サーバ: %1</translation>
+    </message>
+    <message>
+        <source>Servers</source>
+        <translation>サーバ</translation>
     </message>
     <message>
         <source>Session expired. Please sign in again.</source>
@@ -1244,8 +1592,28 @@
         <translation>設定</translation>
     </message>
     <message>
+        <source>Shared lists won't show who owns them, and there's no Watchlist or Wrapped</source>
+        <translation>共有リストの所有者は表示されず、ウォッチリストとWrappedもありません</translation>
+    </message>
+    <message>
+        <source>Shared lists, list owners, the Watchlist and Wrapped</source>
+        <translation>共有リスト、リストの所有者、ウォッチリスト、Wrapped</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>表示</translation>
+    </message>
+    <message>
+        <source>Show Quality Badges</source>
+        <translation>画質バッジを表示</translation>
+    </message>
+    <message>
+        <source>Show Review Ratings</source>
+        <translation>レビュー評価を表示</translation>
+    </message>
+    <message>
+        <source>Show and movie pages stay silent</source>
+        <translation>番組と映画のページには何も表示されません</translation>
     </message>
     <message>
         <source>Shuffle</source>
@@ -1256,12 +1624,28 @@
         <translation>シャッフルに失敗しました。接続を確認してください。</translation>
     </message>
     <message>
+        <source>Side menu</source>
+        <translation>サイドメニュー</translation>
+    </message>
+    <message>
         <source>Sign In Anyway</source>
         <translation>このままサインイン</translation>
     </message>
     <message>
         <source>Sign In with Quick Connect</source>
         <translation>Quick Connectでサインイン</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>サインアウト</translation>
+    </message>
+    <message>
+        <source>Sign Out of Plex</source>
+        <translation>Plexからサインアウト</translation>
+    </message>
+    <message>
+        <source>Sign Out of Plex?</source>
+        <translation>Plexからサインアウトしますか？</translation>
     </message>
     <message>
         <source>Sign in to Plex first.</source>
@@ -1296,12 +1680,24 @@
         <translation>イントロをスキップ</translation>
     </message>
     <message>
+        <source>Skip Intro / Skip Credits buttons</source>
+        <translation>イントロをスキップ/クレジットをスキップのボタン</translation>
+    </message>
+    <message>
+        <source>Skip Intro and Skip Credits won't appear</source>
+        <translation>「イントロをスキップ」と「クレジットをスキップ」は表示されません</translation>
+    </message>
+    <message>
         <source>Skip Preview</source>
         <translation>プレビューをスキップ</translation>
     </message>
     <message>
         <source>Skip Recap</source>
         <translation>あらすじをスキップ</translation>
+    </message>
+    <message>
+        <source>Skip segments</source>
+        <translation>セグメントをスキップ</translation>
     </message>
     <message>
         <source>Some of Home couldn't load. It will try again shortly.</source>
@@ -1336,8 +1732,16 @@
         <translation>最初から</translation>
     </message>
     <message>
+        <source>Starts in %1 min on %2</source>
+        <translation>%2で%1分後に開始</translation>
+    </message>
+    <message>
         <source>Stereo</source>
         <translation>ステレオ</translation>
+    </message>
+    <message>
+        <source>Stretch</source>
+        <translation>引き伸ばし</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
@@ -1348,6 +1752,10 @@
         <translation>字幕%1: %2</translation>
     </message>
     <message>
+        <source>Subtitle Language</source>
+        <translation>字幕の言語</translation>
+    </message>
+    <message>
         <source>Subtitle: %1</source>
         <translation>字幕: %1</translation>
     </message>
@@ -1356,12 +1764,20 @@
         <translation>字幕</translation>
     </message>
     <message>
+        <source>Subtitles On By Default</source>
+        <translation>字幕をデフォルトでオン</translation>
+    </message>
+    <message>
         <source>Sun</source>
         <translation>日</translation>
     </message>
     <message>
         <source>Sunday</source>
         <translation>日曜日</translation>
+    </message>
+    <message>
+        <source>Superseded</source>
+        <translation>置き換え済み</translation>
     </message>
     <message>
         <source>Swedish</source>
@@ -1394,6 +1810,14 @@
     <message>
         <source>Switching to Auto...</source>
         <translation>自動に切り替え中...</translation>
+    </message>
+    <message>
+        <source>Sync Settings Across Devices</source>
+        <translation>デバイス間で設定を同期</translation>
+    </message>
+    <message>
+        <source>TV Shuffle</source>
+        <translation>テレビシャッフル</translation>
     </message>
     <message>
         <source>Thai</source>
@@ -1430,6 +1854,10 @@
     <message>
         <source>The Plex code expired. Try again.</source>
         <translation>Plexのコードの有効期限が切れました。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The licence text could not be loaded.</source>
+        <translation>ライセンス文を読み込めませんでした。</translation>
     </message>
     <message>
         <source>The server could not sign you in right now. Try again in a moment.</source>
@@ -1472,6 +1900,14 @@
         <translation>ビデオの読み込みが止まりました。通常、サーバへの接続が遅いか途切れていることが原因です。</translation>
     </message>
     <message>
+        <source>Theme Songs</source>
+        <translation>テーマ曲</translation>
+    </message>
+    <message>
+        <source>Theme music on show and movie pages</source>
+        <translation>番組と映画のページでテーマ曲を再生</translation>
+    </message>
+    <message>
         <source>There are no more episodes.</source>
         <translation>これ以上エピソードはありません。</translation>
     </message>
@@ -1490,6 +1926,10 @@
     <message>
         <source>This removes its files from the server and cannot be undone.</source>
         <translation>ファイルがサーバから削除されます。この操作は取り消せません。</translation>
+    </message>
+    <message>
+        <source>This removes:</source>
+        <translation>削除される項目:</translation>
     </message>
     <message>
         <source>This server doesn't allow you to delete this.</source>
@@ -1514,6 +1954,10 @@
     <message>
         <source>Thu</source>
         <translation>木</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>サムネイル</translation>
     </message>
     <message>
         <source>Thursday</source>
@@ -1580,12 +2024,20 @@
         <translation>次はこちら...</translation>
     </message>
     <message>
+        <source>Up/Down select</source>
+        <translation>上/下 選択</translation>
+    </message>
+    <message>
         <source>Upcoming</source>
         <translation>公開予定</translation>
     </message>
     <message>
         <source>Updated</source>
         <translation>更新しました</translation>
+    </message>
+    <message>
+        <source>Use Episode Ratings</source>
+        <translation>エピソードの評価を使用</translation>
     </message>
     <message>
         <source>Use for All Videos</source>
@@ -1598,6 +2050,14 @@
     <message>
         <source>Username: %1</source>
         <translation>ユーザ名: %1</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>バージョン</translation>
+    </message>
+    <message>
+        <source>Versions are visible to server admins.</source>
+        <translation>バージョンはサーバ管理者に表示されます。</translation>
     </message>
     <message>
         <source>Video</source>
@@ -1626,6 +2086,14 @@
     <message>
         <source>View, Sort &amp; Filter</source>
         <translation>表示・並べ替え・フィルタ</translation>
+    </message>
+    <message>
+        <source>View: %1</source>
+        <translation>表示: %1</translation>
+    </message>
+    <message>
+        <source>Visit the Home tab first to load your libraries</source>
+        <translation>ライブラリを読み込むには、先にホームタブを開いてください</translation>
     </message>
     <message>
         <source>Waiting for approval...</source>
@@ -1676,6 +2144,10 @@
         <translation>Plexのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
     </message>
     <message>
+        <source>Your Watchlist stays as it is and stops syncing with Plex.</source>
+        <translation>ウォッチリストはそのまま残り、Plexとの同期は停止します。</translation>
+    </message>
+    <message>
         <source>Your server</source>
         <translation>あなたのサーバ</translation>
     </message>
@@ -1686,6 +2158,10 @@
     <message>
         <source>Your sign-in to this server expired. Sign in again.</source>
         <translation>このサーバのサインインの有効期限が切れました。もう一度サインインしてください。</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>ズーム</translation>
     </message>
     <message>
         <source>audio channels</source>
@@ -1734,6 +2210,10 @@
     <message>
         <source>video codec</source>
         <translation>ビデオコーデック</translation>
+    </message>
+    <message>
+        <source>your server</source>
+        <translation>あなたのサーバ</translation>
     </message>
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>

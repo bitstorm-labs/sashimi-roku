@@ -19,7 +19,7 @@
 
         <!-- Section header -->
         <Label
-            text="Settings"
+            id="heading"
             color="#FFFFFF"
             translation="[560, 124]"
         >

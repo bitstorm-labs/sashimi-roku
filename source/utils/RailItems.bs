@@ -57,10 +57,32 @@ namespace RailItems
     function note(entry as dynamic) as string
         if kindOf(entry) = "dashboard"
             if inRail(entry) then return ""
-            return "Hidden: the Dashboard has no other way in"
+            return tr("Hidden: the Dashboard has no other way in")
         end if
-        if onlyFromSearch(entry) then return "Only reachable from Search"
+        if onlyFromSearch(entry) then return tr("Only reachable from Search")
         return ""
+    end function
+
+    ' The editor's name for a row. A saved `name` is stored and synced, so it
+    ' stays English; the built-in rows are named here in the viewer's
+    ' language. Libraries and lists show the name Home saved for them.
+    function displayName(entry as dynamic) as string
+        k = kindOf(entry)
+        if k = "hero" then return tr("Featured")
+        if k = "cw" then return tr("Continue Watching")
+        if k = "search" then return tr("Search")
+        if k = "watchlist" then return tr("Watchlist")
+        if k = "lists" then return tr("Lists")
+        if k = "requests" then return tr("Requests")
+        if k = "dashboard" then return tr("Dashboard")
+        if k = "" or entry.name = invalid or GetInterface(entry.name, "ifString") = invalid then return ""
+        ' Home saves a library row as "Recently Added <library>" in English
+        ' (the name is stored and synced); show it in the viewer's language.
+        prefix = "Recently Added "
+        if k = "library" and Left(entry.name, Len(prefix)) = prefix
+            return tr("Recently Added %1").Replace("%1", Mid(entry.name, Len(prefix) + 1))
+        end if
+        return entry.name
     end function
 
     ' Requests and the Dashboard come and go with the account: `available` is

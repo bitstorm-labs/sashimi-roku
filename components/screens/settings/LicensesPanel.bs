@@ -42,7 +42,7 @@ end sub
 
 sub showList(focusIndex as integer)
     m.page = "list"
-    m.title.text = "Licenses"
+    m.title.text = tr("Licenses")
     clearBody()
     notice = label(Licenses.notice(), 0, 0, m.width, 0, font("pkg:/fonts/Inter-Medium.ttf", 22), "#BFBFBF")
     notice.wrap = true

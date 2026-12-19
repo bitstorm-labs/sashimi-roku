@@ -21,7 +21,7 @@
                    ellipsizeOnBoundary="true" translation="[42, 60]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="22" />
             </Label>
-            <Label id="hint" text="Press Play to watch" width="630"
+            <Label id="hint" width="630"
                    translation="[42, 100]">
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="20" />
             </Label>
