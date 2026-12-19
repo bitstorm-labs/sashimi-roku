@@ -1,0 +1,149 @@
+import "pkg:/source/utils/RailItems.bs"
+
+' How Home loads, kept off the screen so it can be tested: when the first
+' rows may be drawn, which refresh a moment calls for, what a failed fetch
+' leaves on screen, which series a row still has to look up, and where a row
+' that arrives late goes among the rows already drawn.
+namespace HomeLoad
+
+    ' Settings sync has no foreground event on Roku, so Home asks for a
+    ' reconcile, but at most this often (seconds).
+    const SYNC_INTERVAL_S = 300
+    ' A YouTube library's newest-video scan (one 250-item request each).
+    const NEWEST_SCAN_S = 600
+    ' Coming back to Home after this long refreshes Continue Watching.
+    const RETURN_STALE_S = 20
+
+    ' Whether something last done at `lastSecs` (0: never) is due again.
+    function due(lastSecs as integer, nowSecs as integer, intervalSecs as integer) as boolean
+        if lastSecs <= 0 then return true
+        return nowSecs - lastSecs >= intervalSecs
+    end function
+
+    ' The first rows may go up once Continue Watching has answered (and the
+    ' YouTube folders it is drawn with), and either some row is ready or
+    ' nothing else is coming. `pending` is { cw, folders, hero, rows }.
+    function firstRenderReady(pending as object, rowCount as integer) as boolean
+        if pending.cw = true or pending.folders = true then return false
+        if rowCount > 0 then return true
+        return allDone(pending)
+    end function
+
+    function allDone(pending as object) as boolean
+        for each key in pending
+            if pending[key] = true then return false
+        end for
+        return true
+    end function
+
+    ' The 30 s timer: "none" while a load runs, "full" when the rows
+    ' themselves are stale (a row order synced in, or a fetch that failed and
+    ' is due a retry) and the viewer is not browsing them, otherwise "light":
+    ' Continue Watching and Next Up only, in place.
+    function autoRefreshKind(busy as boolean, needsFull as boolean, browsing as boolean) as string
+        if busy then return "none"
+        if needsFull and not browsing then return "full"
+        return "light"
+    end function
+
+    ' Coming back to Home: a change made here (watched state, channels,
+    ' lists, row order) reloads everything; otherwise only a stale Continue
+    ' Watching is refreshed.
+    function returnRefreshKind(dirty as boolean, ageSecs as integer) as string
+        if dirty then return "full"
+        if ageSecs > RETURN_STALE_S then return "light"
+        return "none"
+    end function
+
+    ' What a row shows after a fetch: the fresh answer when the request
+    ' worked (an empty one included: the server said there is nothing), else
+    ' the last good answer, else invalid (the row stays hidden).
+    function keepLastGood(succeeded as boolean, fresh as dynamic, lastGood as dynamic) as dynamic
+        if succeeded then return fresh
+        return lastGood
+    end function
+
+    ' Series whose "N new" count and overall rating a Recently Added row
+    ' still needs: those of its episodes. A Series card carries its own
+    ' UserData and CommunityRating, so it never needs a lookup, and nor does an
+    ' episode of a series already on the row as a card.
+    function seriesLookupIds(items as dynamic) as object
+        out = []
+        if type(items) <> "roArray" then return out
+        have = {}
+        for each item in items
+            if type(item) = "roAssociativeArray" and item.Type = "Series" and item.Id <> invalid then have[item.Id] = true
+        end for
+        for each item in items
+            if type(item) <> "roAssociativeArray" or item.Type = "Series" then continue for
+            sid = item.SeriesId
+            if sid = invalid or sid = "" or have.DoesExist(sid) then continue for
+            have[sid] = true
+            out.push(sid)
+        end for
+        return out
+    end function
+
+    ' What Continue Watching shows, as one string: a refresh that changes
+    ' none of it leaves the row (and the viewer's place in it) alone.
+    function cwSignature(items as dynamic) as string
+        if type(items) <> "roArray" then return ""
+        parts = []
+        for each item in items
+            if type(item) <> "roAssociativeArray" then continue for
+            id = ""
+            if item.Id <> invalid then id = item.Id
+            ticks = "0"
+            played = "0"
+            if type(item.UserData) = "roAssociativeArray"
+                if item.UserData.PlaybackPositionTicks <> invalid then ticks = item.UserData.PlaybackPositionTicks.ToStr()
+                if item.UserData.Played = true then played = "1"
+            end if
+            parts.push(id + ":" + ticks + ":" + played)
+        end for
+        return parts.Join(",")
+    end function
+
+    ' The hero's slides as a set: the same titles in another order is the
+    ' same hero, so a reload keeps the banner (and where it is) as it is.
+    function heroSignature(ids as object) as string
+        sorted = []
+        for each id in ids
+            if id <> invalid then sorted.push(id)
+        end for
+        sorted.Sort()
+        return sorted.Join(",")
+    end function
+
+    ' Where a row that arrives after the first rows are up goes: where the
+    ' Home & Side Menu order puts it among the rows on screen
+    ' (RailItems.rowPosition), but never above the Wrapped row, which is
+    ' pinned first whatever the order says.
+    function insertAt(config as dynamic, key as string, shownKeys as object) as integer
+        at = RailItems.rowPosition(config, key, shownKeys)
+        if at = 0 and shownKeys.count() > 0 and shownKeys[0] = "wrapped" and key <> "wrapped" then return 1
+        return at
+    end function
+
+    ' Where focus goes when a row goes in at `at` (or out, `removed` true)
+    ' while the viewer is on [row, col]: the same row, wherever it now is; a
+    ' removed focused row hands focus to the row that took its place.
+    function focusAfter(focused as dynamic, at as integer, removed as boolean, rowCount as integer) as dynamic
+        if focused = invalid or focused.count() < 2 then return invalid
+        row = focused[0]
+        col = focused[1]
+        if removed
+            if row = at
+                col = 0
+                if row > rowCount - 1 then row = rowCount - 1
+            else if row > at
+                row = row - 1
+            end if
+        else if at <= row
+            row = row + 1
+        end if
+        if row < 0 then return invalid
+        return [row, col]
+    end function
+
+end namespace

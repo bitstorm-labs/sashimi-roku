@@ -11,6 +11,7 @@ import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
+import "pkg:/source/utils/HomeLoad.bs"
 
 sub init()
     ' What the active server offers. Home is rebuilt on every server switch
@@ -31,9 +32,16 @@ sub init()
 
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
-    m.cwTask = m.top.findNode("cwTask")
-    m.cwTask.observeFieldScoped("response", "onCwTaskResponse")
-    m.cwTask.control = "RUN"
+    m.rowsTask = m.top.findNode("rowsTask")
+    m.rowsTask.observeFieldScoped("response", "onRowsResponse")
+    m.rowsTask.control = "RUN"
+    m.sideTask = m.top.findNode("sideTask")
+    m.sideTask.observeFieldScoped("response", "onSideResponse")
+    m.sideTask.control = "RUN"
+    ' Every request goes through its task's queue (send): a task's request
+    ' field coalesces same-tick writes, and a tune-in, a refresh and a load
+    ' can all want apiTask at once.
+    m.q = { api: newQueue(m.apiTask), rows: newQueue(m.rowsTask), side: newQueue(m.sideTask) }
     m.optionsTarget = invalid
     m.optionsList = invalid
     m.optionsWrapped = invalid
@@ -66,20 +74,14 @@ sub init()
     m.global.observeFieldScoped("seerrState", "loadRequestsRow")
     m.global.observeFieldScoped("seerrVersion", "loadRequestsRow")
 
-    ' Sashimi Wrapped. m.wrappedKey is the server+user the latest request was
-    ' for; an answer for any other is dropped. m.wrappedPending is the key of
-    ' the request still out ("" when none), so a reload during a slow fetch
-    ' doesn't queue the same request again.
-    m.wrappedTask = m.top.findNode("wrappedTask")
-    m.wrappedTask.observeFieldScoped("response", "onWrappedResponse")
-    m.wrappedTask.control = "RUN"
+    ' Sashimi Wrapped (on sideTask). m.wrappedKey is the server+user the
+    ' latest request was for; an answer for any other is dropped.
+    ' m.wrappedPending is the key of the request still out ("" when none), so
+    ' a reload during a slow fetch doesn't queue the same request again.
     m.wrappedKey = ""
     m.wrappedPending = ""
     ' An earlier year's card: m.wrappedYearWanted is Wrapped.yearKey of the
     ' last one chosen ("" when none is out); any other answer is dropped.
-    m.wrappedYearTask = m.top.findNode("wrappedYearTask")
-    m.wrappedYearTask.observeFieldScoped("response", "onWrappedYearResponse")
-    m.wrappedYearTask.control = "RUN"
     m.wrappedYearWanted = ""
 
     ' Hero banner
@@ -94,10 +96,36 @@ sub init()
     m.continueWatchingItems = []
     m.heroPool = []
     m.heroChannels = []
-    ' Deliberately NOT reset by loadHomeData() — the hero order is shuffled once
-    ' per session and stays put across refreshes (see buildHeroContent).
-    m.heroShuffled = false
+    ' The hero's slides as a set (HomeLoad.heroSignature): a reload that finds
+    ' the same titles keeps the banner, and its place, as it is.
+    m.heroSig = ""
+    ' What is on screen. A load builds into m.build: straight onto the screen
+    ' when nothing is there yet (m.progressive: Continue Watching goes up
+    ' first, the other rows join as they arrive), otherwise off screen,
+    ' swapped in once complete so a refresh never blanks Home.
     m.rowContent = invalid
+    m.build = invalid
+    m.progressive = false
+    m.firstRendered = false
+    m.pending = { cw: false, folders: false, hero: false, stations: false, rows: false }
+    m.lightBusy = false
+    m.cwMode = "full"
+    m.cwShownSig = ""
+    m.userRefresh = false
+    m.loadFailures = 0
+    ' A fetch failed in the last full load: the next timer tick reloads
+    ' everything (when the viewer is not browsing) instead of only Continue
+    ' Watching.
+    m.retryFull = false
+    ' Last good answers, so a row whose fetch fails keeps its content.
+    m.lastGoodRows = {}
+    m.lastGoodCards = invalid
+    m.lastHero = {}
+    ' The YouTube folders are read once per Home (they rarely change; a
+    ' non-admin's 403 is an answer too).
+    m.foldersKnown = false
+    m.lastSyncAt = 0
+    m.newestScanAt = 0
     m.pendingRowItemSizes = invalid
     ' True while the rows' artwork has been handed back under memory pressure
     ' (releaseArtwork); m.rowContent still holds the URIs to rebuild from.
@@ -109,7 +137,8 @@ sub init()
     m.startOnRows = false
     m.chainBusy = false
     m.reloadPending = false
-    m.currentLibraryIndex = 0
+    m.rowLibIndex = 0
+    m.heroLibIndex = 0
     m.wideRowIndices = {}  ' track which row indices should use landscape sizing
     ' channelId -> that channel's newest video, so a YouTube card opens the
     ' video instead of the channel page (tvOS parity). Empty until the
@@ -201,9 +230,10 @@ sub restoreArtwork() as void
     if not m.artworkReleased then return
     m.artworkReleased = false
     m.heroBanner.callFunc("restoreArtwork", "restore")
-    ' A load already in flight will set the content itself when it finishes.
-    if m.chainBusy then return
-    ' Same two-tick path showRows uses, and for the same reason: the RowList
+    ' A load that has not put its rows up yet will set the content itself.
+    if m.chainBusy and not (m.progressive and m.firstRendered) then return
+    if m.rowContent = invalid then return
+    ' Same two-tick path showContent uses, and for the same reason: the RowList
     ' needs a render pass between nil and the new content to discard its
     ' recycled item components.
     m.pendingRowContent = m.rowContent
@@ -213,23 +243,29 @@ sub restoreArtwork() as void
     #end if
 end sub
 
+' The 30 s timer (and a row order synced in from another device). It never
+' rebuilds the rows: Continue Watching and Next Up are refreshed in place,
+' keeping the viewer's place and the hero. Only rows that are themselves
+' stale (a new order, a fetch that failed last time) reload everything, and
+' only while the viewer is not browsing them.
 sub onAutoRefresh()
-    if m.chainBusy then return
-    ' Only refresh what the user is actually looking at, and only when parked
-    ' on the hero — a reload tears the rows down (loadHomeData), so mid-browse
-    ' it would yank the grid out from under them. The old gate was the inverse:
-    ' it fired precisely when home was NOT on screen.
     if not m.top.isInFocusChain() then return
-    if m.rowList.isInFocusChain() then return
-    loadHomeData()
+    needsFull = m.retryFull or m.rowsSeen <> m.global.homeRowsVersion or m.rowContent = invalid or m.rowContent.getChildCount() = 0
+    kind = HomeLoad.autoRefreshKind(m.chainBusy or m.lightBusy, needsFull, m.rowList.isInFocusChain())
+    if kind = "full"
+        loadHomeData()
+    else if kind = "light"
+        lightRefresh()
+    end if
 end sub
 
 sub onFocusDelegate()
     if m.top.hasFocus()
-        ' Refresh on return (e.g. finished a show on another device) — debounced
-        ' so quick focus churn doesn't re-fetch. Reload if >20s since last load.
-        ' NEVER reload while a build chain is in flight: two interleaved chains
-        ' shuffle row indices and corrupt every row's layout/content.
+        ' Refresh on return (e.g. finished a show on another device). A change
+        ' made here (watched state, channels, lists, row order) reloads every
+        ' row; otherwise a Continue Watching over 20 s old is refreshed in
+        ' place. loadHomeData defers itself while a load is in flight: two
+        ' interleaved chains shuffle row indices and corrupt every row.
         now = CreateObject("roDateTime").AsSeconds()
         dirty = (m.global.watchStateDirty = true)
         if dirty then m.global.watchStateDirty = false
@@ -239,13 +275,15 @@ sub onFocusDelegate()
         end if
         if m.listsSeen <> m.global.listsVersion then dirty = true
         if m.rowsSeen <> m.global.homeRowsVersion then dirty = true
-        if dirty or (m.lastLoadTime <> invalid and (now - m.lastLoadTime) > 20)
-            if m.chainBusy
-                m.reloadPending = true
-            else
-                loadHomeData()
-                return
-            end if
+        ' Rows whose fetch failed last time are retried on the way back.
+        if m.retryFull then dirty = true
+        age = 0
+        if m.lastLoadTime <> invalid then age = now - m.lastLoadTime
+        kind = HomeLoad.returnRefreshKind(dirty, age)
+        if kind = "full"
+            loadHomeData()
+        else if kind = "light"
+            lightRefresh()
         end if
         if m.rowList.visible
             m.rowList.setFocus(true)
@@ -259,24 +297,70 @@ sub onChannelsRefresh()
     m.channelsDirty = true
 end sub
 
-sub loadHomeData()
+' ---------- Task queues ----------
+
+function newQueue(task as object) as object
+    return { task: task, items: [], busy: false }
+end function
+
+sub send(q as object, req as object)
+    q.items.push(req)
+    pump(q)
+end sub
+
+sub pump(q as object)
+    if q.busy or q.items.count() = 0 then return
+    q.busy = true
+    q.task.request = q.items.shift()
+end sub
+
+' An answer frees its task for the next request in its queue.
+sub released(q as object)
+    q.busy = false
+    pump(q)
+end sub
+
+' ---------- Loading ----------
+
+' A full load: every row, the hero, lists, requests and Wrapped. Request
+' order (Jellyfin, L libraries):
+'   apiTask   libraries -> resume -> next up -> [Continue Watching drawn]
+'             -> one hero query per library -> [hero drawn]
+'   rowsTask  (after libraries) YouTube folders (first load only) ->
+'             SashimiTV -> per library: latest (+ one series lookup when the
+'             row has episodes) -> [each row drawn as it lands]
+' Before, all of it ran one request after another on one task and nothing
+' was drawn until the last library answered.
+sub loadHomeData(userAsked = false as boolean)
+    if m.chainBusy or m.lightBusy
+        m.reloadPending = true
+        if userAsked then m.userRefresh = true
+        return
+    end if
     m.chainBusy = true
     m.reloadPending = false
+    m.userRefresh = userAsked
+    m.loadFailures = 0
     m.lastLoadTime = CreateObject("roDateTime").AsSeconds()
-    m.loadingLabel.visible = true
-    m.rowList.visible = false
-    m.emptyLabel.visible = false
-    m.wideRowIndices = {}
+    m.build = CreateObject("roSGNode", "ContentNode")
+    m.progressive = (m.rowContent = invalid or m.rowContent.getChildCount() = 0)
+    m.firstRendered = false
+    m.pending = { cw: true, folders: true, hero: true, stations: true, rows: true }
     m.heroPool = []
     m.heroChannels = []
+    m.pendingRow = invalid
     ' Cancel any newest-video prefetch still in flight: index -1 makes its
-    ' response a no-op. m.ytNewestByChannel is deliberately NOT cleared — the
-    ' 30s auto-refresh would otherwise blank it on every cycle and taps during
-    ' the reload would silently regress to opening the channel.
+    ' response a no-op. m.ytNewestByChannel is deliberately NOT cleared, so
+    ' taps during the reload still open the newest video.
     m.ytPrefetchLibs = []
     m.ytPrefetchIndex = -1
-    m.heroBanner.visible = false
-    m.apiTask.request = { action: "getLibraryViews" }
+    if m.progressive
+        m.loadingLabel.visible = true
+        m.rowList.visible = false
+        m.emptyLabel.visible = false
+        m.heroBanner.visible = false
+    end if
+    send(m.q.api, { action: "getLibraryViews" })
 
     m.listsGen = m.listsGen + 1
     m.listRows = invalid
@@ -291,13 +375,45 @@ sub loadHomeData()
     loadWrapped()
 end sub
 
+' The 30 s refresh: Continue Watching and Next Up only (two requests on
+' apiTask, three without the plugin), patched into the row on screen.
+sub lightRefresh()
+    if m.chainBusy or m.lightBusy then return
+    if m.rowContent = invalid
+        loadHomeData()
+        return
+    end if
+    m.lastLoadTime = CreateObject("roDateTime").AsSeconds()
+    syncSettingsIfDue()
+    if not m.cwEnabled then return
+    m.lightBusy = true
+    m.cwMode = "light"
+    send(m.q.api, { action: "getResumeItems", limit: 20 })
+end sub
+
+' Settings sync has no foreground event on Roku, so Home asks for a
+' reconcile, at most every five minutes rather than on every load.
+sub syncSettingsIfDue()
+    now = CreateObject("roDateTime").AsSeconds()
+    if not HomeLoad.due(m.lastSyncAt, now, HomeLoad.SYNC_INTERVAL_S) then return
+    m.lastSyncAt = now
+    SettingsSyncLocal.requestSync()
+end sub
+
+' Rows on screen that a late answer may be placed into now: nothing is
+' being built off screen to replace them.
+function liveRows() as boolean
+    if m.rowContent = invalid or m.rowContent.getChildCount() = 0 then return false
+    return not m.chainBusy or (m.progressive and m.firstRendered)
+end function
+
 ' ---------- Sashimi Wrapped ----------
 
 ' The plugin computes the wrap on every request, so Home asks once per
 ' server+user per 30 minutes (5 after a failure; Wrapped.needsFetch) instead
 ' of on each 20-second refresh, and everyone else reads m.global.wrapped.
 ' A cached answer needs nothing here: loadHomeData is building a new set of
-' rows, and showRows places the tile on them.
+' rows, and showContent places the tile on them.
 sub loadWrapped()
     if not m.can.wrapped then return
     key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
@@ -313,23 +429,38 @@ sub loadWrapped()
     m.wrappedPending = key
     ' The server travels with the request, so the answer is always the one
     ' for the key it is filed under, even if the session moves on meanwhile.
-    m.wrappedTask.request = {
+    send(m.q.side, {
         action: "wrapped"
         key: key
         tz: tz
         server: { url: m.global.serverUrl, token: m.global.authToken, userId: m.global.userId }
-    }
+    })
 end sub
 
-sub onWrappedResponse()
-    r = m.wrappedTask.response
-    if r = invalid or r.action <> "wrapped" then return
+' sideTask's answers: this year's Wrapped (year 0), an earlier year's (its
+' year), or a Remove from Continue Watching.
+sub onSideResponse()
+    r = m.sideTask.response
+    released(m.q.side)
+    if r = invalid then return
+    if r.action = "wrapped"
+        if r.year <> invalid and r.year > 0
+            onWrappedYearResponse(r)
+        else
+            onWrappedResponse(r)
+        end if
+    else if r.action = "removeFromContinueWatching"
+        onCwTaskResponse(r)
+    end if
+end sub
+
+sub onWrappedResponse(r as object)
     if r.key = m.wrappedPending then m.wrappedPending = ""
     cache = Wrapped.cacheAfterFetch(r, m.wrappedKey, CreateObject("roDateTime").AsSeconds(), m.global.wrapped)
     if cache = invalid then return
     m.global.wrapped = cache
-    ' Mid-load, showRows places it on the new rows instead.
-    if m.chainBusy or m.rowContent = invalid or m.rowContent.getChildCount() = 0 then return
+    ' Mid-load, the new rows get it when they go up.
+    if not liveRows() then return
     ' Most answers change nothing on screen (a refresh of the same year):
     ' leave the rows, and the viewer's place in them, alone.
     idx = wrappedRowIndex()
@@ -428,18 +559,16 @@ sub openPastWrapped(year as integer)
     wanted = Wrapped.yearKey(key, year)
     if m.wrappedYearWanted = wanted then return
     m.wrappedYearWanted = wanted
-    m.wrappedYearTask.request = {
+    send(m.q.side, {
         action: "wrapped"
         key: key
         year: year
         tz: Wrapped.ianaZone(CreateObject("roDeviceInfo").GetTimeZone())
         server: { url: m.global.serverUrl, token: m.global.authToken, userId: m.global.userId }
-    }
+    })
 end sub
 
-sub onWrappedYearResponse()
-    r = m.wrappedYearTask.response
-    if r = invalid or r.action <> "wrapped" then return
+sub onWrappedYearResponse(r as object)
     wanted = m.wrappedYearWanted
     key = Wrapped.cacheKey(m.global.serverUrl, m.global.userId)
     if r.key <> invalid and r.year <> invalid and Wrapped.yearKey(r.key, r.year) = wanted then m.wrappedYearWanted = ""
@@ -479,7 +608,7 @@ sub loadRequestsRow()
     m.requestCards = invalid
     if not Seerr.isActive(m.global.seerrState)
         ' No account, or it expired: no row, and nothing asked of Seerr.
-        if m.rowContent <> invalid and removeRequestsRow() and not m.chainBusy then relayoutRows()
+        if liveRows() and removeRequestsRow() then relayoutRows()
         return
     end if
     m.seerrTask.request = { action: "homeRow", context: m.seerrGen.ToStr() }
@@ -493,9 +622,18 @@ sub onSeerrResponse()
     m.requestCards = cards
     m.requestsTitle = ""
     if r.title <> invalid then m.requestsTitle = r.title
-    if not m.chainBusy and m.rowContent <> invalid and m.rowContent.getChildCount() > 0
-        placeRequestsRow()
+    if liveRows()
+        focused = currentFocus()
+        was = rowIndexOfKind("requests")
+        at = placeRequestsRow()
+        if m.rowContent.getChildCount() = 0 then return
         relayoutRows()
+        ' A row going in above the viewer, or out, takes their row with it.
+        if was < 0 and at >= 0
+            moveFocus(HomeLoad.focusAfter(focused, at, false, m.rowContent.getChildCount()))
+        else if was >= 0 and at < 0
+            moveFocus(HomeLoad.focusAfter(focused, was, true, m.rowContent.getChildCount()))
+        end if
     end if
 end sub
 
@@ -515,10 +653,11 @@ end function
 ' The row goes where the config puts it among the rows on screen; it is
 ' drawn only while signed in, shown on Home, and something waits or arrived
 ' this week.
-sub placeRequestsRow()
+' Returns where it went, or -1.
+function placeRequestsRow() as integer
     removeRequestsRow()
-    if m.requestCards = invalid or m.requestCards.count() = 0 or m.rowContent = invalid then return
-    if not m.requestsEnabled or not Seerr.isActive(m.global.seerrState) then return
+    if m.requestCards = invalid or m.requestCards.count() = 0 or m.rowContent = invalid then return -1
+    if not m.requestsEnabled or not Seerr.isActive(m.global.seerrState) then return -1
     row = CreateObject("roSGNode", "ContentNode")
     row.title = m.requestsTitle
     row.addFields({ rowKey: "requests", rowKind: "requests" })
@@ -534,9 +673,10 @@ sub placeRequestsRow()
         if key = invalid then key = ""
         shown.push(key)
     end for
-    at = RailItems.rowPosition(Registry.readJson("settings", "homeRowOrder"), "requests", shown)
+    at = HomeLoad.insertAt(Registry.readJson("settings", "homeRowOrder"), "requests", shown)
     m.rowContent.insertChild(row, at)
-end sub
+    return at
+end function
 
 ' Re-measure after a row arrived (or left) late, as the lists do.
 sub relayoutRows()
@@ -583,28 +723,21 @@ end sub
 
 sub onApiResponse()
     response = m.apiTask.response
+    released(m.q.api)
     if response = invalid then return
 
     action = response.action
 
     if action = "getLibraryViews"
         onLibrariesLoaded(response)
-    else if action = "getVirtualFolders"
-        onVirtualFoldersLoaded(response)
     else if action = "getResumeItems"
         onResumeItemsLoaded(response)
     else if action = "getNextUp"
         onNextUpLoaded(response)
-    else if action = "getLatestMedia"
-        onLatestMediaLoaded(response)
     else if action = "getHeroMedia"
         onHeroMediaLoaded(response)
-    else if action = "getItemsByIds"
-        onItemsByIdsLoaded(response)
     else if action = "getNewestChannelVideos"
         onNewestChannelVideosLoaded(response)
-    else if action = "getChannelCards"
-        onChannelCardsLoaded(response)
     else if action = "getChannelNowPlaying"
         onChannelNowPlayingLoaded(response)
     else if action = "getItem" and response.context = "channelTune"
@@ -612,12 +745,45 @@ sub onApiResponse()
     end if
 end sub
 
+sub onRowsResponse()
+    response = m.rowsTask.response
+    released(m.q.rows)
+    if response = invalid then return
+    action = response.action
+    if action = "getVirtualFolders"
+        onVirtualFoldersLoaded(response)
+    else if action = "getChannelCards"
+        onChannelCardsLoaded(response)
+    else if action = "getLatestMedia"
+        onLatestMediaLoaded(response)
+    else if action = "getItemsByIds"
+        onItemsByIdsLoaded(response)
+    end if
+end sub
+
 sub onLibrariesLoaded(response as object)
     if not response.success
-        ' Do NOT just return: chainBusy would stay true forever, which also
-        ' disables the 30s auto-refresh AND the focus-return reload, leaving
-        ' "Loading your library..." on screen for the rest of the session.
+        code = 0
+        if response.statusCode <> invalid then code = response.statusCode
         m.chainBusy = false
+        if not m.progressive and code <> 401 and code <> 403
+            ' Rows from the last load are on screen: keep them, and try the
+            ' whole load again on the next refresh.
+            m.retryFull = true
+            if m.userRefresh then m.global.toastMessage = { message: "Couldn't refresh Home. Check your connection." }
+            m.userRefresh = false
+            ' restoreArtwork left the rows to this load, which has no rows.
+            if m.rowList.content = invalid and m.pendingRowContent = invalid and not m.artworkReleased
+                m.pendingRowContent = m.rowContent
+                m.relayoutTimer.control = "start"
+            end if
+            if m.reloadPending then loadHomeData()
+            return
+        end if
+        m.retryFull = true
+        ' Do NOT leave chainBusy set: it would also disable the 30s
+        ' auto-refresh AND the focus-return reload, leaving "Loading your
+        ' library..." on screen for the rest of the session.
         m.reloadPending = false
         m.loadingLabel.visible = false
         m.rowList.visible = false
@@ -627,8 +793,6 @@ sub onLibrariesLoaded(response as object)
         m.emptyLabel.visible = true
         ' An expired/rejected token needs a re-login, not a retry. MainScene
         ' observes this and routes to the auth screen.
-        code = 0
-        if response.statusCode <> invalid then code = response.statusCode
         ' A rejected token goes to sign-in, whose dialog precedes the beacon.
         if code = 401 or code = 403
             m.global.sessionExpired = true
@@ -648,27 +812,52 @@ sub onLibrariesLoaded(response as object)
     end for
 
     applyHomeRowConfig()
-    ' Settings sync has no foreground event on Roku: every Home load
-    ' reconciles, once this server's libraries are merged into the rows.
-    SettingsSyncLocal.requestSync()
+    ' Once this server's libraries are merged into the rows.
+    syncSettingsIfDue()
 
     #if DEBUG
         print "[Home] Loaded " + str(m.libraries.count()) + " libraries"
     #end if
-    ' Learn the YouTube library's physical folder(s) before building rows, so
-    ' Continue Watching items can be attributed to it by membership. This is
-    ' next in the request chain (the task coalesces same-tick writes).
-    m.apiTask.request = { action: "getVirtualFolders" }
+
+    ' rowsTask: the YouTube library's folders (which Continue Watching is
+    ' drawn with), SashimiTV, then each library's row.
+    if m.foldersKnown
+        m.pending.folders = false
+    else
+        send(m.q.rows, { action: "getVirtualFolders" })
+    end if
+    if m.stationsEnabled
+        send(m.q.rows, { action: "getChannelCards" })
+    else
+        ' Hidden from Home (Settings > Home & Side Menu); its channels stay out
+        ' of the hero rotation too.
+        m.pending.stations = false
+    end if
+    m.rowLibIndex = 0
+    nextLibraryRow()
+
+    ' apiTask: Continue Watching, then the hero.
+    if m.cwEnabled
+        m.cwMode = "full"
+        send(m.q.api, { action: "getResumeItems", limit: 20 })
+    else
+        m.pending.cw = false
+        startHero()
+    end if
+    checkProgress()
 end sub
 
 ' Select libraries BY NAME (the "YouTube" library) and record their own
 ' configured folder roots. Membership under one of these is what makes a
 ' cross-library Continue Watching item count as YouTube — reliable where the
-' "Channel - Videos" naming isn't. Non-admin tokens get nothing here and fall
-' back to the name/suffix heuristics. Always chains on to the resume load.
+' "Channel - Videos" naming isn't. Non-admin tokens get a 403 here and fall
+' back to the name/suffix heuristics. A failed read keeps the last answer
+' and is asked again next load.
 sub onVirtualFoldersLoaded(response as object)
-    paths = []
+    code = 0
+    if response.statusCode <> invalid then code = response.statusCode
     if response.success and response.items <> invalid
+        paths = []
         for each folder in response.items
             if YT.isLibraryName(folder.Name) and folder.Locations <> invalid
                 for each loc in folder.Locations
@@ -676,12 +865,16 @@ sub onVirtualFoldersLoaded(response as object)
                 end for
             end if
         end for
+        m.global.youtubePaths = paths
+        m.foldersKnown = true
+        #if DEBUG
+            print "[Home] YouTube library folders: " + FormatJSON(paths)
+        #end if
+    else if code = 401 or code = 403
+        m.foldersKnown = true
     end if
-    m.global.youtubePaths = paths
-    #if DEBUG
-        print "[Home] YouTube library folders: " + FormatJSON(paths)
-    #end if
-    m.apiTask.request = { action: "getResumeItems", limit: 20 }
+    m.pending.folders = false
+    checkProgress()
 end sub
 
 ' Merge the saved row config (Settings > Home Screen Rows) with the live
@@ -774,49 +967,125 @@ sub applyHomeRowConfig()
     m.libraries = ordered
 end sub
 
+' Continue Watching, for a full load or the light refresh (m.cwMode): resume
+' items, then Next Up merged in. A request that fails keeps the row as it
+' was (m.continueWatchingItems), and Next Up is not asked of a server that
+' just failed to answer.
 sub onResumeItemsLoaded(response as object)
-    if response.success and response.ranked = true and response.items <> invalid
-        ' Already ranked by the server's Continue Watching plugin: no merge here.
-        ' Local hides still apply: the plugin may predate the hide endpoint.
-        m.continueWatchingItems = applyLocalHides(response.items)
-        buildHomeRows()
+    if not response.success or response.items = invalid
+        cwDone(false)
         return
     end if
-    if response.success and response.items <> invalid
-        ' Dedup resume items by series — keep only the most recent per series
-        seenSeries = {}
-        deduped = []
-        for each item in applyLocalHides(response.items)
-            seriesId = ""
-            if item.SeriesId <> invalid then seriesId = item.SeriesId
-            if seriesId = ""
-                ' Not a series item (movie etc) — always include
-                deduped.push(item)
-            else if not seenSeries.DoesExist(seriesId)
-                seenSeries[seriesId] = true
-                deduped.push(item)
-            end if
-        end for
-        m.continueWatchingItems = deduped
-        #if DEBUG
-            print "[Home] Loaded " + str(deduped.count()) + " resume items (deduped from " + str(response.items.count()) + ")"
-        #end if
+    if response.ranked = true
+        ' Already ranked by the server's Continue Watching plugin: no merge here.
+        ' Local hides still apply: the plugin may predate the hide endpoint.
+        m.cwFresh = applyLocalHides(response.items)
+        cwDone(true)
+        return
     end if
-    m.apiTask.request = { action: "getNextUp", limit: 20, withSeriesDates: true }
+    ' Dedup resume items by series — keep only the most recent per series
+    seenSeries = {}
+    deduped = []
+    for each item in applyLocalHides(response.items)
+        seriesId = ""
+        if item.SeriesId <> invalid then seriesId = item.SeriesId
+        if seriesId = ""
+            ' Not a series item (movie etc) — always include
+            deduped.push(item)
+        else if not seenSeries.DoesExist(seriesId)
+            seenSeries[seriesId] = true
+            deduped.push(item)
+        end if
+    end for
+    m.cwFresh = deduped
+    #if DEBUG
+        print "[Home] Loaded " + str(deduped.count()) + " resume items (deduped from " + str(response.items.count()) + ")"
+    #end if
+    send(m.q.api, { action: "getNextUp", limit: 20, withSeriesDates: true })
 end sub
 
 sub onNextUpLoaded(response as object)
-    if response.success and response.items <> invalid
-        #if DEBUG
-            print "[Home] Loaded " + str(response.items.count()) + " next up items"
-        #end if
-        ' Order the row by real activity, newest first (ContinueWatching.bs).
-        seriesDates = response.seriesLastPlayed
-        if seriesDates = invalid then seriesDates = {}
-        m.continueWatchingItems = ContinueWatching.merge(m.continueWatchingItems, applyLocalHides(response.items), seriesDates)
+    if not response.success or response.items = invalid
+        cwDone(false)
+        return
     end if
-    buildHomeRows()
+    #if DEBUG
+        print "[Home] Loaded " + str(response.items.count()) + " next up items"
+    #end if
+    ' Order the row by real activity, newest first (ContinueWatching.bs).
+    seriesDates = response.seriesLastPlayed
+    if seriesDates = invalid then seriesDates = {}
+    m.cwFresh = ContinueWatching.merge(m.cwFresh, applyLocalHides(response.items), seriesDates)
+    cwDone(true)
 end sub
+
+sub cwDone(ok as boolean)
+    if ok then m.continueWatchingItems = m.cwFresh
+    m.cwFresh = invalid
+    if m.cwMode = "light"
+        m.lightBusy = false
+        if ok then updateContinueWatchingRow()
+        if m.reloadPending then loadHomeData(m.userRefresh)
+        return
+    end if
+    if not ok then m.loadFailures = m.loadFailures + 1
+    if m.cwEnabled and m.continueWatchingItems.count() > 0
+        placeRow(makeContinueWatchingRow(m.continueWatchingItems))
+    end if
+    m.cwShownSig = HomeLoad.cwSignature(m.continueWatchingItems)
+    m.pending.cw = false
+    startHero()
+    checkProgress()
+end sub
+
+' The light refresh's answer, patched into the row on screen: the same
+' cards leave it alone; new ones replace its cards in place, keeping focus
+' on the card the viewer was on; a row that appears or empties goes in or
+' out where Home & Side Menu puts it.
+sub updateContinueWatchingRow()
+    if m.rowContent = invalid then return
+    sig = HomeLoad.cwSignature(m.continueWatchingItems)
+    if sig = m.cwShownSig then return
+    m.cwShownSig = sig
+    idx = rowIndexOfKind("cw")
+    fresh = invalid
+    if m.cwEnabled and m.continueWatchingItems.count() > 0 then fresh = makeContinueWatchingRow(m.continueWatchingItems)
+    if idx < 0
+        if fresh <> invalid then insertRowLive(fresh)
+        return
+    end if
+    if fresh = invalid
+        removeRowLive(idx)
+        return
+    end if
+    row = m.rowContent.getChild(idx)
+    focused = currentFocus()
+    keepId = ""
+    if focused <> invalid and focused[0] = idx
+        card = row.getChild(focused[1])
+        if card <> invalid and card.itemId <> invalid then keepId = card.itemId
+    end if
+    row.removeChildrenIndex(row.getChildCount(), 0)
+    row.appendChildren(fresh.getChildren(-1, 0))
+    if focused = invalid or focused[0] <> idx then return
+    col = focused[1]
+    if col > row.getChildCount() - 1 then col = row.getChildCount() - 1
+    for i = 0 to row.getChildCount() - 1
+        if keepId <> "" and row.getChild(i).itemId = keepId
+            col = i
+            exit for
+        end if
+    end for
+    moveFocus([idx, col])
+end sub
+
+function rowIndexOfKind(kind as string) as integer
+    if m.rowContent = invalid then return -1
+    for i = 0 to m.rowContent.getChildCount() - 1
+        if m.rowContent.getChild(i).rowKind = kind then return i
+    end for
+    return -1
+end function
 
 ' Drop cards hidden on this device (Remove from Continue Watching without the
 ' plugin), and forget hides whose series has moved on to another episode.
@@ -828,37 +1097,25 @@ function applyLocalHides(items as object) as object
     return result.items
 end function
 
-sub buildHomeRows()
-    m.rowContent = CreateObject("roSGNode", "ContentNode")
-    ' Reset so a stale index from the previous load can't tag a library row as
-    ' the landscape CW row (addContinueWatchingRow re-sets it when CW exists).
-    m.continueWatchingRowIndex = invalid
-    ' Same reason: a stale index would tag a library row as the Stations row.
-    m.channelsRowIndex = invalid
-
-    if m.continueWatchingItems.count() > 0 and m.cwEnabled
-        addContinueWatchingRow(m.continueWatchingItems)
-    end if
-
-    ' Stations sits between Continue Watching and the libraries, as it does on the
-    ' other clients. One request assembles the whole row (see doGetChannelCards);
-    ' a server without the plugin answers with no cards, and the chain carries on.
-    if m.stationsEnabled
-        m.apiTask.request = { action: "getChannelCards" }
-    else
-        ' Hidden from Home (Settings > Home & Side Menu); its channels stay out
-        ' of the hero rotation too.
-        m.heroChannels = []
-        startLibraryChain()
-    end if
-end sub
-
+' SashimiTV, between Continue Watching and the libraries as on the other
+' clients. One request assembles the whole row (see doGetChannelCards); a
+' server without the plugin answers with no cards. A failed read keeps the
+' last good cards.
 sub onChannelCardsLoaded(response as object)
-    if response.success and response.cards <> invalid and response.cards.count() > 0
-        addChannelsRow(response.cards)
-        collectChannelHeroItems(response.cards)
+    cards = HomeLoad.keepLastGood(response.success = true, response.cards, m.lastGoodCards)
+    if response.success = true
+        m.lastGoodCards = response.cards
+    else
+        m.loadFailures = m.loadFailures + 1
     end if
-    startLibraryChain()
+    m.heroChannels = []
+    if cards <> invalid and cards.count() > 0
+        placeRow(makeChannelsRow(cards))
+        collectChannelHeroItems(cards)
+    end if
+    m.pending.stations = false
+    heroIfReady()
+    checkProgress()
 end sub
 
 ' Channels belong in the hero rotation too — nothing at the top of Home said
@@ -883,65 +1140,77 @@ sub collectChannelHeroItems(cards as object)
     end for
 end sub
 
-sub startLibraryChain()
-    if m.libraries.count() > 0
-        m.currentLibraryIndex = 0
-        lib = m.libraries[0]
-        m.apiTask.request = { action: "getLatestMedia", parentId: lib.Id, limit: 30, isYouTube: YT.isLibraryName(lib.Name) }
-    else
-        showRows()
+sub nextLibraryRow()
+    if m.rowLibIndex >= m.libraries.count()
+        m.pending.rows = false
+        checkProgress()
+        return
     end if
+    lib = m.libraries[m.rowLibIndex]
+    send(m.q.rows, { action: "getLatestMedia", parentId: lib.Id, limit: 30, isYouTube: YT.isLibraryName(lib.Name) })
 end sub
 
 sub onLatestMediaLoaded(response as object)
-    if response.success and response.items <> invalid and response.items.count() > 0
-        libName = "Recently Added"
-        for each lib in m.libraries
-            if lib.Id = response.parentId
-                libName = lib.Name
-                exit for
-            end if
-        end for
-        ' Detect YouTube libraries by name (unified helper)
-        isYouTube = YT.isLibraryName(libName)
-
-        ' Remember the library so its channels' newest videos can be resolved
-        ' AFTER the rows are on screen (see startNewestVideoPrefetch).
-        if isYouTube and response.parentId <> invalid and response.parentId <> ""
-            m.ytPrefetchLibs.push(response.parentId)
+    parentId = ""
+    if response.parentId <> invalid then parentId = response.parentId
+    key = "library_" + parentId
+    if not response.success or response.items = invalid
+        ' Keep the row it had, or keep it hidden; the next load asks again.
+        m.loadFailures = m.loadFailures + 1
+        last = m.lastGoodRows[key]
+        if last <> invalid
+            if last.isYouTube then m.ytPrefetchLibs.push(parentId)
+            placeRow(makeLibraryRow(last))
         end if
-
-        ' Clean YouTube library names for row titles (strip " - Videos")
-        displayName = libName
-        if isYouTube then displayName = YT.cleanTitle(displayName)
-
-        ' The hero pool is NOT built from these items any more — it has its own
-        ' query per library (see finishLibrary / doGetHeroMedia).
-
-        ' "X new" badges live on the SERIES (episodes lack UnplayedItemCount).
-        ' Fetch all series for this row in ONE batched call, then add the row.
-        ids = {}
-        for each item in response.items
-            sid = ""
-            if item.SeriesId <> invalid then sid = item.SeriesId
-            if sid = "" and item.Type <> invalid and item.Type = "Series" then sid = item.Id
-            if sid <> "" then ids[sid] = true
-        end for
-        idList = []
-        for each k in ids
-            idList.push(k)
-        end for
-        if idList.count() > 0
-            m.pendingRow = { title: "Recently Added " + displayName, items: response.items, isYouTube: isYouTube, rowKey: "library_" + response.parentId }
-            m.apiTask.request = { action: "getItemsByIds", ids: idList }
-            return
-        end if
-
-        ' tvOS row title: "Recently Added {Library}"
-        addRow("Recently Added " + displayName, response.items, isYouTube, invalid, invalid, "library_" + response.parentId)
+        advanceLibraryRow()
+        return
+    end if
+    if response.items.count() = 0
+        m.lastGoodRows.Delete(key)
+        advanceLibraryRow()
+        return
     end if
 
-    finishLibrary()
+    libName = "Recently Added"
+    for each lib in m.libraries
+        if lib.Id = parentId
+            libName = lib.Name
+            exit for
+        end if
+    end for
+    ' Detect YouTube libraries by name (unified helper)
+    isYouTube = YT.isLibraryName(libName)
+
+    ' Remember the library so its channels' newest videos can be resolved
+    ' AFTER the rows are on screen (see startNewestVideoPrefetch).
+    if isYouTube and parentId <> "" then m.ytPrefetchLibs.push(parentId)
+
+    ' Clean YouTube library names for row titles (strip " - Videos")
+    displayName = libName
+    if isYouTube then displayName = YT.cleanTitle(displayName)
+
+    ' tvOS row title: "Recently Added {Library}". The hero has its own query
+    ' per library (doGetHeroMedia).
+    data = { title: "Recently Added " + displayName, items: response.items, isYouTube: isYouTube, rowKey: key, badges: invalid, ratings: invalid }
+
+    ' "X new" badges and the series rating live on the SERIES, and an
+    ' episode card carries neither: one batched lookup for the row's
+    ' episodes' series. Series cards (a YouTube row is all channels) carry
+    ' their own, so a row without episodes asks nothing.
+    ids = HomeLoad.seriesLookupIds(response.items)
+    if ids.count() > 0
+        m.pendingRow = data
+        send(m.q.rows, { action: "getItemsByIds", ids: ids })
+        return
+    end if
+    m.lastGoodRows[key] = data
+    placeRow(makeLibraryRow(data))
+    advanceLibraryRow()
+end sub
+
+sub advanceLibraryRow()
+    m.rowLibIndex = m.rowLibIndex + 1
+    nextLibraryRow()
 end sub
 
 ' First 5 of a library's latest items join the hero rotation (tvOS
@@ -961,45 +1230,72 @@ sub addHeroItems(items as object, isYouTube as boolean)
     end for
 end sub
 
-' A library is done only once the hero has its own items too. The row's answer
-' cannot stand in for the hero's — for a YouTube library the row deliberately
-' lists CHANNELS, and even where both hit /Items/Latest the row asks for 30 and
-' the hero for 10, which that endpoint answers differently (see doGetHeroMedia).
-' So this is one extra request per library, on purpose.
-sub finishLibrary()
-    if m.currentLibraryIndex < m.libraries.count()
-        lib = m.libraries[m.currentLibraryIndex]
-        m.apiTask.request = { action: "getHeroMedia", parentId: lib.Id, limit: 10 }
+' The hero's own query per library, after Continue Watching on apiTask. The
+' row's answer cannot stand in for the hero's: for a YouTube library the row
+' lists CHANNELS, and even where both hit /Items/Latest the row asks for 30
+' and the hero for 10, which that endpoint answers differently (see
+' doGetHeroMedia). A failed one keeps that library's last good slides.
+sub startHero()
+    m.heroPool = []
+    m.heroLibIndex = 0
+    if not m.heroEnabled
+        m.pending.hero = false
+        heroIfReady()
         return
     end if
-    advanceLatest()
+    nextHero()
+end sub
+
+sub nextHero()
+    if m.heroLibIndex >= m.libraries.count()
+        m.pending.hero = false
+        heroIfReady()
+        checkProgress()
+        return
+    end if
+    send(m.q.api, { action: "getHeroMedia", parentId: m.libraries[m.heroLibIndex].Id, limit: 10 })
 end sub
 
 sub onHeroMediaLoaded(response as object)
-    if response.success and response.items <> invalid
+    parentId = ""
+    if response.parentId <> invalid then parentId = response.parentId
+    items = HomeLoad.keepLastGood(response.success = true, response.items, m.lastHero[parentId])
+    if response.success = true
+        m.lastHero[parentId] = response.items
+    else
+        m.loadFailures = m.loadFailures + 1
+    end if
+    if items <> invalid
         libName = ""
         for each lib in m.libraries
-            if lib.Id = response.parentId
+            if lib.Id = parentId
                 libName = lib.Name
                 exit for
             end if
         end for
-        addHeroItems(response.items, YT.isLibraryName(libName))
+        addHeroItems(items, YT.isLibraryName(libName))
     end if
-    advanceLatest()
+    m.heroLibIndex = m.heroLibIndex + 1
+    nextHero()
 end sub
 
-sub advanceLatest()
-    m.currentLibraryIndex = m.currentLibraryIndex + 1
-    if m.currentLibraryIndex < m.libraries.count()
-        lib = m.libraries[m.currentLibraryIndex]
-        m.apiTask.request = { action: "getLatestMedia", parentId: lib.Id, limit: 30, isYouTube: YT.isLibraryName(lib.Name) }
-    else
-        showRows()
-    end if
+' The hero goes up once its slides and the SashimiTV channels are in: now,
+' when the rows are already being drawn; otherwise with them.
+sub heroIfReady()
+    if not heroReady() then return
+    if m.progressive and m.firstRendered then buildHeroContent()
 end sub
+
+' Hidden needs nothing; shown, it waits for its slides and the channels.
+function heroReady() as boolean
+    if not m.heroEnabled then return true
+    return not m.pending.hero and not m.pending.stations
+end function
 
 sub onItemsByIdsLoaded(response as object)
+    data = m.pendingRow
+    m.pendingRow = invalid
+    if data = invalid then return
     badges = {}
     ratings = {}
     if response.success and response.items <> invalid
@@ -1013,12 +1309,18 @@ sub onItemsByIdsLoaded(response as object)
                 ratings[s.Id] = s.CommunityRating
             end if
         end for
+    else
+        ' The row still goes up; its badges are the last good ones.
+        m.loadFailures = m.loadFailures + 1
+        last = m.lastGoodRows[data.rowKey]
+        if last <> invalid and last.badges <> invalid then badges = last.badges
+        if last <> invalid and last.ratings <> invalid then ratings = last.ratings
     end if
-    if m.pendingRow <> invalid
-        addRow(m.pendingRow.title, m.pendingRow.items, m.pendingRow.isYouTube, badges, ratings, m.pendingRow.rowKey)
-        m.pendingRow = invalid
-    end if
-    finishLibrary()
+    data.badges = badges
+    data.ratings = ratings
+    m.lastGoodRows[data.rowKey] = data
+    placeRow(makeLibraryRow(data))
+    advanceLibraryRow()
 end sub
 
 ' Format remaining playback time like tvOS: "1h 23m left" / "23m left"
@@ -1042,18 +1344,9 @@ function formatRemaining(item as object) as string
     return str(mins).Trim() + "m left"
 end function
 
-' The Stations row: one card per channel, showing what it is airing now.
-'
-' Landscape cards, like Continue Watching, because a channel card is a frame of
-' the programme rather than its poster. The channel badge and LIVE pill are
-' drawn by HomeItem from the fields set here.
 ' Re-read Home. Used when a channel turns out to have moved on between the row
 ' being drawn and the viewer pressing OK.
 sub reloadRows()
-    if m.chainBusy
-        m.reloadPending = true
-        return
-    end if
     loadHomeData()
 end sub
 
@@ -1082,11 +1375,8 @@ function interleaveHero(base as object, inserts as object) as object
     return out
 end function
 
-sub addChannelsRow(cards as object)
-    if m.rowContent = invalid then return
-    m.channelsRowIndex = m.rowContent.getChildCount()
-
-    row = m.rowContent.createChild("ContentNode")
+function makeChannelsRow(cards as object) as object
+    row = CreateObject("roSGNode", "ContentNode")
     row.title = "SashimiTV"
     row.addFields({ rowKey: "fintv", rowKind: "channels" })
 
@@ -1145,7 +1435,8 @@ sub addChannelsRow(cards as object)
             child.remainingText = formatTimeLeft(runtime - elapsed)
         end if
     end for
-end sub
+    return row
+end function
 
 function channelCardTitle(item as object) as string
     if item.Type <> invalid and item.Type = "Episode" and item.SeriesName <> invalid and item.SeriesName <> ""
@@ -1222,11 +1513,8 @@ function formatTimeLeft(seconds as integer) as string
     return str(seconds).Trim() + "s left"
 end function
 
-sub addContinueWatchingRow(items as object)
-    if m.rowContent = invalid then return
-    m.continueWatchingRowIndex = m.rowContent.getChildCount()
-
-    row = m.rowContent.createChild("ContentNode")
+function makeContinueWatchingRow(items as object) as object
+    row = CreateObject("roSGNode", "ContentNode")
     row.title = "Continue Watching"
     row.addFields({ rowKey: "cw", rowKind: "cw" })
 
@@ -1322,7 +1610,7 @@ sub addContinueWatchingRow(items as object)
             child.description = description
         end if
 
-        child.addFields({ itemJson: "", isPlayed: false, playedPercentage: 0, remainingText: "", badgeCount: 0 })
+        child.addFields({ itemJson: "", isPlayed: false, playedPercentage: 0, remainingText: "", badgeCount: 0, itemId: itemId })
         child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item) })
         ' YouTube badge marker for the card (the hero already badges YouTube; the
         ' cards did not, so a resumed YouTube video looked like any other CW card).
@@ -1352,19 +1640,21 @@ sub addContinueWatchingRow(items as object)
             end if
         end if
     end for
-end sub
+    return row
+end function
 
-sub addRow(title as string, items as object, isYouTube = false as boolean, badgeMap = invalid as dynamic, ratingMap = invalid as dynamic, rowKey = "" as string)
-    if m.rowContent = invalid then return
+' A Recently Added row from { title, items, isYouTube, rowKey, badges,
+' ratings } (onLatestMediaLoaded; kept as the row's last good answer).
+function makeLibraryRow(data as object) as object
+    title = data.title
+    items = data.items
+    isYouTube = (data.isYouTube = true)
+    badgeMap = data.badges
+    ratingMap = data.ratings
+    rowKey = data.rowKey
 
-    rowIndex = m.rowContent.getChildCount()
-
-    ' YouTube rows use circular channel layout
-    if isYouTube
-        m.wideRowIndices[str(rowIndex).Trim()] = true
-    end if
-
-    row = m.rowContent.createChild("ContentNode")
+    ' YouTube rows use circular channel layout (rowKind "wide")
+    row = CreateObject("roSGNode", "ContentNode")
     row.title = title
     kind = "poster"
     if isYouTube then kind = "wide"
@@ -1463,6 +1753,71 @@ sub addRow(title as string, items as object, isYouTube = false as boolean, badge
             if bkey <> "" and badgeMap.DoesExist(bkey) then child.badgeCount = badgeMap[bkey]
         end if
     end for
+    return row
+end function
+
+' A finished row joins the load: into the rows on screen when this load is
+' drawing progressively and they are up (where Home & Side Menu puts it,
+' focus kept), otherwise into the rows being built (ordered when drawn).
+sub placeRow(row as object)
+    if m.progressive and m.firstRendered and m.rowContent <> invalid
+        insertRowLive(row)
+    else
+        m.build.appendChild(row)
+        checkProgress()
+    end if
+end sub
+
+sub insertRowLive(row as object)
+    shown = []
+    for i = 0 to m.rowContent.getChildCount() - 1
+        key = m.rowContent.getChild(i).rowKey
+        if key = invalid then key = ""
+        shown.push(key)
+    end for
+    key = row.rowKey
+    if key = invalid then key = ""
+    at = HomeLoad.insertAt(Registry.readJson("settings", "homeRowOrder"), key, shown)
+    focused = currentFocus()
+    m.rowContent.insertChild(row, at)
+    relayoutRows()
+    moveFocus(HomeLoad.focusAfter(focused, at, false, m.rowContent.getChildCount()))
+    if m.rowList.content = invalid and m.pendingRowContent = invalid and not m.artworkReleased
+        ' The first row on a Home that had none: put the rows up.
+        m.pendingRowContent = m.rowContent
+        m.relayoutTimer.control = "start"
+    else if not m.rowList.visible and m.pendingRowContent = invalid and m.rowList.content <> invalid
+        m.rowList.visible = true
+    end if
+end sub
+
+sub removeRowLive(idx as integer)
+    focused = currentFocus()
+    m.rowContent.removeChildIndex(idx)
+    if m.rowContent.getChildCount() = 0
+        m.rowList.visible = false
+        m.emptyLabel.text = "No content found on this server."
+        m.emptyLabel.visible = true
+        return
+    end if
+    relayoutRows()
+    moveFocus(HomeLoad.focusAfter(focused, idx, true, m.rowContent.getChildCount()))
+end sub
+
+' [row, col] the rows on screen have focus on (kept while the side menu or a
+' dialog is up, too: that is where the viewer comes back to).
+function currentFocus() as dynamic
+    if m.pendingRowContent <> invalid or m.rowList.content = invalid then return invalid
+    f = m.rowList.rowItemFocused
+    if f = invalid or f.count() < 2 then return invalid
+    return [f[0], f[1]]
+end function
+
+sub moveFocus(target as dynamic)
+    if target = invalid then return
+    f = m.rowList.rowItemFocused
+    if f <> invalid and f.count() >= 2 and f[0] = target[0] and f[1] = target[1] then return
+    m.rowList.jumpToRowItem = target
 end sub
 
 ' Fisher-Yates shuffle (tvOS hero pool is .shuffled())
@@ -1578,17 +1933,29 @@ sub buildHeroContent()
         m.rowList.translation = [40, 150]
         return
     end if
-    if m.heroPool.count() = 0 then return
+    if m.heroPool.count() = 0 and m.heroChannels.count() = 0 then return
 
-    ' Shuffled on the FIRST build only. tvOS reshuffled on every refresh and
-    ' paid for it: the reordered pool was republished while the banner's index
-    ' stayed put, so the hero cut to an unrelated title every refresh —
-    ' off-cadence from its own 6s rotation — and re-downloaded the backdrop
-    ' each time (Shared/ViewModels/HomeViewModel.swift).
-    if not m.heroShuffled
-        shuffleArray(m.heroPool)
-        m.heroShuffled = true
+    ' The same slides as the banner already has: leave it, and where it is in
+    ' its rotation, alone. tvOS reshuffled on every refresh and paid for it:
+    ' the reordered pool was republished while the banner's index stayed put,
+    ' so the hero cut to an unrelated title every refresh, off-cadence from
+    ' its own 6s rotation, and re-downloaded the backdrop each time
+    ' (Shared/ViewModels/HomeViewModel.swift). Shuffled only when the set
+    ' changes.
+    ids = []
+    for each item in m.heroPool
+        ids.push(item.Id)
+    end for
+    for each item in m.heroChannels
+        ids.push(item.Id)
+    end for
+    sig = HomeLoad.heroSignature(ids)
+    if sig = m.heroSig and m.heroBanner.content <> invalid
+        m.heroBanner.visible = true
+        return
     end if
+    m.heroSig = sig
+    shuffleArray(m.heroPool)
 
     ' Spread the channels through the rotation rather than letting the shuffle
     ' decide: grouped, six channels at six seconds each is half a minute of
@@ -1631,36 +1998,65 @@ sub buildHeroContent()
     m.heroBanner.visible = true
 end sub
 
-sub showRows()
+' Whether the first rows can go up, and whether the load is done.
+sub checkProgress()
+    if not m.chainBusy then return
+    if m.progressive and not m.firstRendered and HomeLoad.firstRenderReady(m.pending, m.build.getChildCount())
+        m.firstRendered = true
+        m.rowContent = m.build
+        showContent()
+    end if
+    if HomeLoad.allDone(m.pending) then finishLoad()
+end sub
+
+sub finishLoad()
     m.chainBusy = false
-    ' A completed load supersedes anything releaseArtwork was holding back.
-    m.artworkReleased = false
+    if not m.progressive
+        ' Built off screen: swap it in whole.
+        m.rowContent = m.build
+        showContent()
+    end if
+    m.build = invalid
+    ' A row that failed keeps its last content; the timer retries them all.
+    m.retryFull = (m.loadFailures > 0)
+    if m.loadFailures > 0 and m.userRefresh then m.global.toastMessage = { message: "Some of Home couldn't load. It will try again shortly." }
+    m.userRefresh = false
     if m.reloadPending
         loadHomeData()
         return
     end if
+    ' Last thing, deliberately: the rows are on their way to the screen, so
+    ' this extra request delays nothing the user can see.
+    startNewestVideoPrefetch()
+end sub
+
+' Put m.rowContent on screen (the first rows of a progressive load, or a
+' finished off-screen build), with whatever late rows have already answered.
+sub showContent()
+    ' A completed load supersedes anything releaseArtwork was holding back.
+    m.artworkReleased = false
     m.startOnRows = true
     m.loadingLabel.visible = false
 
-    ' Hero built from the full latest-media pool (tvOS behavior)
-    buildHeroContent()
+    ' The hero, once its slides are in (else heroIfReady draws it later).
+    if heroReady() then buildHeroContent()
 
     if m.rowContent = invalid or m.rowContent.getChildCount() = 0
+        m.rowList.visible = false
         m.emptyLabel.text = "No content found on this server."
         m.emptyLabel.visible = true
+        reportHomeRendered()
         return
     end if
+    m.emptyLabel.visible = false
 
-    ' Subscribed lists and the requests row that answered before the chain
-    ' finished.
+    ' Subscribed lists and the requests row that answered first.
     if m.listRows <> invalid then placeListRows()
     if m.requestCards <> invalid then placeRequestsRow()
     placeWrappedRow()
+    m.cwShownSig = HomeLoad.cwSignature(m.continueWatchingItems)
 
     sizes = rowSizes()
-    itemSizes = sizes.itemSizes
-    itemSpacings = sizes.itemSpacings
-    rowHeights = sizes.rowHeights
     ' Force a clean re-layout on reload: nil the content, then set it back on
     ' the NEXT tick (relayoutTimer). Setting it synchronously right after nil
     ' doesn't give the RowList a render pass to discard recycled item
@@ -1672,14 +2068,10 @@ sub showRows()
     ' stray quality/rating chips).
     m.rowList.content = invalid
     m.pendingRowContent = m.rowContent
-    m.pendingRowItemSizes = itemSizes
-    m.pendingRowSpacings = itemSpacings
-    m.pendingRowHeights = rowHeights
+    m.pendingRowItemSizes = sizes.itemSizes
+    m.pendingRowSpacings = sizes.itemSpacings
+    m.pendingRowHeights = sizes.rowHeights
     m.relayoutTimer.control = "start"
-
-    ' Last thing, deliberately: the load chain is done and the rows are on their
-    ' way to the screen, so this extra request delays nothing the user can see.
-    startNewestVideoPrefetch()
 end sub
 
 ' Per-row item sizes (tvOS: CW 440x248, posters 220x330, YouTube circles
@@ -1752,8 +2144,11 @@ sub onListsResponse()
     if r.success = true and r.rows <> invalid then rows = r.rows
     m.listRows = rows
     syncListConfig(rows)
-    ' The chain finished first: place them into the rows already on screen.
-    if not m.chainBusy and m.rowContent <> invalid and m.rowContent.getChildCount() > 0
+    ' The rows are already up: place them into the rows on screen.
+    if liveRows()
+        focusRow = invalid
+        focused = currentFocus()
+        if focused <> invalid then focusRow = m.rowContent.getChild(focused[0])
         if placeListRows()
             sizes = rowSizes()
             m.pendingRowItemSizes = sizes.itemSizes
@@ -1765,6 +2160,15 @@ sub onListsResponse()
                 m.rowList.rowHeights = sizes.rowHeights
             end if
             m.emptyLabel.visible = false
+            ' Keep the viewer on the row they were on, wherever it now is.
+            if focusRow <> invalid
+                for i = 0 to m.rowContent.getChildCount() - 1
+                    if m.rowContent.getChild(i).isSameNode(focusRow)
+                        moveFocus([i, focused[1]])
+                        exit for
+                    end if
+                end for
+            end if
         end if
     end if
 end sub
@@ -1861,7 +2265,7 @@ end function
 
 ' The subscribed list whose row has focus, for Home's * menu.
 function focusedListRow() as dynamic
-    if m.chainBusy or not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
+    if not liveRows() or not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
     focused = m.rowList.rowItemFocused
     if focused = invalid or focused.count() < 1 or m.rowContent = invalid then return invalid
     row = m.rowContent.getChild(focused[0])
@@ -1874,11 +2278,16 @@ end function
 ' runs one request at a time, so doing this inside the load chain would hold
 ' every remaining row behind it. Until the answer lands, onRowItemSelected falls
 ' back to opening the channel.
+' One 250-item scan per YouTube library, so at most every ten minutes
+' (HomeLoad.NEWEST_SCAN_S): channels gain videos far slower than Home loads.
 sub startNewestVideoPrefetch()
     if m.ytPrefetchLibs.count() = 0 then return
+    now = CreateObject("roDateTime").AsSeconds()
+    if not HomeLoad.due(m.newestScanAt, now, HomeLoad.NEWEST_SCAN_S) then return
+    m.newestScanAt = now
     m.ytPrefetchIndex = 0
     m.ytPendingNewest = {}
-    m.apiTask.request = { action: "getNewestChannelVideos", parentId: m.ytPrefetchLibs[0] }
+    send(m.q.api, { action: "getNewestChannelVideos", parentId: m.ytPrefetchLibs[0] })
 end sub
 
 sub onNewestChannelVideosLoaded(response as object)
@@ -1887,7 +2296,13 @@ sub onNewestChannelVideosLoaded(response as object)
     if m.ytPrefetchIndex < 0 or m.ytPrefetchIndex >= m.ytPrefetchLibs.count() then return
     if response.parentId <> m.ytPrefetchLibs[m.ytPrefetchIndex] then return
 
-    if response.success and response.items <> invalid
+    if not response.success
+        ' Keep the map from the last scan; ask again next time it is due.
+        m.ytPrefetchIndex = -1
+        m.newestScanAt = 0
+        return
+    end if
+    if response.items <> invalid
         ' Newest-first, so the FIRST video seen for a channel is its newest.
         for each video in response.items
             sid = ""
@@ -1900,7 +2315,7 @@ sub onNewestChannelVideosLoaded(response as object)
 
     m.ytPrefetchIndex = m.ytPrefetchIndex + 1
     if m.ytPrefetchIndex < m.ytPrefetchLibs.count()
-        m.apiTask.request = { action: "getNewestChannelVideos", parentId: m.ytPrefetchLibs[m.ytPrefetchIndex] }
+        send(m.q.api, { action: "getNewestChannelVideos", parentId: m.ytPrefetchLibs[m.ytPrefetchIndex] })
         return
     end if
 
@@ -2008,13 +2423,20 @@ sub tuneToChannel(card as object)
     if card = invalid then return
     if card.offAir <> invalid and card.offAir = true then return
     m.pendingTuneCard = card
-    m.apiTask.request = { action: "getChannelNowPlaying", channelId: card.channelId }
+    send(m.q.api, { action: "getChannelNowPlaying", channelId: card.channelId })
 end sub
 
 sub onChannelNowPlayingLoaded(response as object)
     card = m.pendingTuneCard
     m.pendingTuneCard = invalid
     if card = invalid then return
+
+    ' The schedule could not be read: say so, rather than reloading Home
+    ' over one dropped request.
+    if response.success <> true
+        m.global.toastMessage = { message: "Couldn't tune in. Check your connection." }
+        return
+    end if
 
     ' Went off air between rendering and pressing. Reload so the row tells the
     ' truth rather than appearing to do nothing.
@@ -2036,7 +2458,7 @@ sub onChannelNowPlayingLoaded(response as object)
         breakUntil: valueOrZero(now.BreakUntil)
     }
     if now.NextItemId <> invalid then m.pendingChannelContext.nextItemId = now.NextItemId
-    m.apiTask.request = { action: "getItem", itemId: itemId, context: "channelTune" }
+    send(m.q.api, { action: "getItem", itemId: itemId, context: "channelTune" })
 end sub
 
 sub onChannelItemLoaded(response as object)
@@ -2044,7 +2466,7 @@ sub onChannelItemLoaded(response as object)
     m.pendingChannelContext = invalid
     if context = invalid then return
     if not response.success or response.item = invalid
-        reloadRows()
+        m.global.toastMessage = { message: "Couldn't tune in. Check your connection." }
         return
     end if
     m.top.playItem = { action: "play", item: response.item, channelContext: context }
@@ -2124,7 +2546,7 @@ sub onOptionsButton()
         return
     end if
     if label = "Refresh"
-        loadHomeData()
+        loadHomeData(true)
     else if label = ContinueWatching.REMOVE_LABEL() and target <> invalid
         removeContinueWatchingCard(target)
     end if
@@ -2145,7 +2567,7 @@ end sub
 
 ' The focused Wrapped tile ({ year, title }) when the rows are settled.
 function focusedWrappedTile() as dynamic
-    if m.chainBusy or not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
+    if not liveRows() or not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
     focused = m.rowList.rowItemFocused
     if focused = invalid or focused.count() < 1 or m.rowContent = invalid then return invalid
     row = m.rowContent.getChild(focused[0])
@@ -2175,7 +2597,7 @@ end function
 ' settled. Not during a load: m.rowContent is being rebuilt, and its indices
 ' are not the ones on screen.
 function focusedContinueWatchingCard() as dynamic
-    if m.chainBusy or m.continueWatchingRowIndex = invalid then return invalid
+    if not liveRows() or m.continueWatchingRowIndex = invalid then return invalid
     if not m.rowList.visible or not m.rowList.isInFocusChain() then return invalid
     focused = m.rowList.rowItemFocused
     if focused = invalid or focused.count() < 2 then return invalid
@@ -2222,14 +2644,14 @@ sub removeContinueWatchingCard(target as object)
     end if
 
     m.global.toastMessage = { message: ContinueWatching.REMOVED_TOAST() }
-    m.cwTask.request = { action: "removeFromContinueWatching", plan: plan }
-    ' An empty row can't stay on screen; the reload lays Home out without it.
-    if emptied then reloadRows()
+    send(m.q.side, { action: "removeFromContinueWatching", plan: plan })
+    m.cwShownSig = HomeLoad.cwSignature(m.continueWatchingItems)
+    ' An empty row can't stay on screen.
+    if emptied then removeRowLive(m.continueWatchingRowIndex)
 end sub
 
-sub onCwTaskResponse()
-    response = m.cwTask.response
-    if response = invalid or response.plan = invalid then return
+sub onCwTaskResponse(response as object)
+    if response.plan = invalid then return
     plan = response.plan
     if plan.hide and response.hiddenOnServer
         ' The plugin holds it now, and an Undo on another device has to be able

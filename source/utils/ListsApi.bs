@@ -4,6 +4,7 @@ import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/ListLayout.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/WatchlistApi.bs"
+import "pkg:/source/utils/Quality.bs"
 
 ' Shared lists over the network, on the JellyfinApi task thread (one action,
 ' "lists", dispatches here by `op`). Lists are ordinary Jellyfin playlists;
@@ -135,7 +136,7 @@ namespace ListsApi
         path += "&EnableImageTypes=Primary,Backdrop,Thumb&EnableUserData=true"
         r = Http.send("GET", path)
         items = []
-        if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray" then items = r.data.Items
+        if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray" then items = Quality.slim(r.data.Items)
         return { ok: r.ok, code: r.code, items: items }
     end function
 
@@ -321,6 +322,14 @@ namespace ListsApi
             subIds.push(s.id)
         end for
         owners = pluginOwners(subIds)
+        ' Every list's name in one request, not one per list.
+        listNames = {}
+        r = Http.send("GET", "/Items?Ids=" + subIds.Join(",") + "&userId=" + me)
+        if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray"
+            for each it in r.data.Items
+                if type(it) = "roAssociativeArray" and SharedLists.isStr(it.Id) then listNames[it.Id] = textOf(it.Name)
+            end for
+        end if
         for each s in prefs.subs
             pi = info(s.id)
             if not pi.ok
@@ -333,8 +342,7 @@ namespace ListsApi
                 continue for
             end if
             name = ""
-            r = Http.send("GET", "/Items?Ids=" + s.id + "&userId=" + me)
-            if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray" and r.data.Items.count() > 0 then name = textOf(r.data.Items[0].Name)
+            if listNames.DoesExist(s.id) then name = listNames[s.id]
             o = ownerOf(s.id, owners[s.id], pi.data, who, me)
             rows.push({ id: s.id, name: name, ownerName: o.name, isMine: o.isMine, items: e.items, seen: s.seen })
         end for

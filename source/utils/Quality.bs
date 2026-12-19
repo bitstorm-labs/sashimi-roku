@@ -6,6 +6,8 @@ namespace Quality
 
     function badge(item as object) as string
         if item = invalid then return ""
+        ' Stamped by the task (slim): the streams themselves are gone.
+        if item._quality <> invalid then return item._quality
 
         ' Item lists request Fields=MediaStreams (streams on the item); the
         ' detail path carries them under MediaSources[0]. Handle both.
@@ -31,6 +33,23 @@ namespace Quality
             end if
         end for
         return ""
+    end function
+
+    ' Item lists ask for MediaStreams only to draw the quality badge, and the
+    ' streams (every audio and subtitle track) are most of an item's JSON: the
+    ' task stamps the badge on each item as `_quality` and drops the streams,
+    ' so the answer crossing to the render thread and every card's stored
+    ' itemJson stay small. The detail screen and the player read streams
+    ' from PlaybackInfo, never from a list item. Returns the same array.
+    function slim(items as dynamic) as dynamic
+        if type(items) <> "roArray" then return items
+        for each item in items
+            if type(item) = "roAssociativeArray" and item.MediaStreams <> invalid
+                item._quality = badge(item)
+                item.Delete("MediaStreams")
+            end if
+        end for
+        return items
     end function
 
     ' Community (TMDb) review rating for cover art. Returns the raw 0-10 float

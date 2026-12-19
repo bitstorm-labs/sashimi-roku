@@ -165,6 +165,8 @@ sub onApiResponse()
     else if r.action = "seriesNextEpisode"
         if r.success and r.items <> invalid and r.items.count() > 0
             m.top.playItem = { item: r.items[0], action: ListLayout.titleAction({ item: r.items[0] }).kind }
+        else if r.success <> true
+            toast("Couldn't load this show. Check your connection.")
         else
             toast("This show has no episodes to play yet.")
         end if

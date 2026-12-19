@@ -217,11 +217,11 @@ namespace PlexApi
 
     ' A section's recently added titles: movies, or SHOWS for a TV section
     ' (type=2; Plex lists episodes otherwise, Jellyfin's Latest groups them).
-    function recentIn(section as object, limit as integer) as object
+    function recentIn(section as object, limit as integer) as dynamic
         query = sizeQuery(limit)
         if PlexMap.txt(section.type) = "show" then query.type = "2"
         c = PlexHttp.getJson("/library/sections/" + PlexMap.txt(section.key) + "/recentlyAdded", query)
-        if c = invalid then return []
+        if c = invalid then return invalid
         return PlexMap.items(c).Items
     end function
 
@@ -283,10 +283,16 @@ namespace PlexApi
             end for
             if found.Count() = 0 then found.Append(PlexMap.items(c).Items)
         end if
+        answered = (c <> invalid)
         if found.Count() = 0
             d = PlexHttp.getJson("/library/onDeck", sizeQuery(size))
-            if d <> invalid then found = PlexMap.items(d).Items
+            if d <> invalid
+                found = PlexMap.items(d).Items
+                answered = true
+            end if
         end if
+        ' Neither answered: a failed read, not "nothing to resume".
+        if not answered then return { success: false, action: "getResumeItems", items: [] }
         return { success: true, action: "getResumeItems", items: PlexMap.resumeRow(found, limit) }
     end function
 
@@ -300,12 +306,14 @@ namespace PlexApi
         ' found nothing for any show that wasn't first on it, so Play fell back
         ' to the first unwatched episode and a deep link to S1E1.
         if seriesId <> ""
-            ep = seriesNext(PlexMap.txt(seriesId))
+            status = { failed: false }
+            ep = seriesNext(PlexMap.txt(seriesId), status)
             if ep <> invalid then out.Push(ep)
-            return { success: true, action: "getNextUp", items: out, context: request.context }
+            return { success: ep <> invalid or not status.failed, action: "getNextUp", items: out, context: request.context }
         end if
         ' On Deck also lists started episodes (Continue Watching's).
         c = PlexHttp.getJson("/library/onDeck", sizeQuery(PlexMap.overfetch(limit)))
+        if c = invalid then return { success: false, action: "getNextUp", items: [], context: request.context }
         if c <> invalid
             for each it in PlexMap.items(c).Items
                 if it.Type <> "Episode" or it.UserData.PlaybackPositionTicks > 0 then continue for
@@ -318,7 +326,8 @@ namespace PlexApi
     function plexDoGetLatestMedia(request as object) as object
         limit = opt(request, "limit", 16)
         parentId = opt(request, "parentId", "")
-        return { success: true, action: "getLatestMedia", items: latest(parentId, limit, false), parentId: parentId }
+        found = latest(parentId, limit, false)
+        return { success: found <> invalid, action: "getLatestMedia", items: found ?? [], parentId: parentId }
     end function
 
     ' Hero slides: movies and shows newest first across libraries, taken
@@ -326,16 +335,20 @@ namespace PlexApi
     function plexDoGetHeroMedia(request as object) as object
         limit = opt(request, "limit", 10)
         parentId = opt(request, "parentId", "")
-        return { success: true, action: "getHeroMedia", items: latest(parentId, limit, true), parentId: parentId }
+        found = latest(parentId, limit, true)
+        return { success: found <> invalid, action: "getHeroMedia", items: found ?? [], parentId: parentId }
     end function
 
-    function latest(parentId as string, limit as integer, interleave as boolean) as object
+    ' invalid when a request failed (Home then keeps what it had).
+    function latest(parentId as string, limit as integer, interleave as boolean) as dynamic
         list = sections()
-        if list = invalid then return []
+        if list = invalid then return invalid
         lists = []
         for each d in list
             if parentId <> "" and PlexMap.txt(d.key) <> parentId then continue for
-            lists.Push(recentIn(d, limit))
+            recent = recentIn(d, limit)
+            if recent = invalid then return invalid
+            lists.Push(recent)
         end for
         out = []
         if not interleave
@@ -454,7 +467,7 @@ namespace PlexApi
         end for
         if ids = "" then return { success: true, action: "getItemsByIds", items: [] }
         c = PlexHttp.getJson("/library/metadata/" + ids, invalid)
-        if c = invalid then return { success: true, action: "getItemsByIds", items: [] }
+        if c = invalid then return { success: false, action: "getItemsByIds", items: [] }
         return { success: true, action: "getItemsByIds", items: PlexMap.items(c).Items }
     end function
 
@@ -465,6 +478,7 @@ namespace PlexApi
         itemId = request.itemId
         out = []
         c = PlexHttp.getJson("/library/metadata/" + PlexMap.txt(itemId), invalid)
+        if c = invalid then return { success: false, action: "getAncestors", items: [], itemId: itemId }
         if c <> invalid
             for each md in PlexMap.list(c.Metadata)
                 if type(md) <> "roAssociativeArray" then continue for
@@ -597,28 +611,42 @@ namespace PlexApi
 
     ' The episode a series' Play button starts, or invalid. The show's own
     ' On Deck (includeOnDeck), then its first unwatched and first episodes,
-    ' specials last, one page each.
-    function seriesNext(seriesId as string) as dynamic
-        deck = PlexMap.showOnDeck(metadataOf(seriesId, { includeOnDeck: "1" }))
+    ' specials last, one page each. A failed request sets status.failed
+    ' (status: { failed }), so invalid can say "couldn't ask" apart from
+    ' "nothing to play".
+    function seriesNext(seriesId as string, status = invalid as dynamic) as dynamic
+        if status = invalid then status = {}
+        show = metadataOf(seriesId, { includeOnDeck: "1" })
+        if show = invalid then status.failed = true
+        deck = PlexMap.showOnDeck(show)
         base = "/library/metadata/" + seriesId + "/allLeaves"
         unwatched = []
         if deck = invalid or PlexMap.isSpecial(deck)
             page = regularFirstPage(seriesId, { path: base, query: { unwatched: "1" } }, false, 0, 1)
-            if page <> invalid then unwatched = page.items
+            if page <> invalid
+                unwatched = page.items
+            else
+                status.failed = true
+            end if
         end if
         all = []
         if deck = invalid and unwatched.Count() = 0
             page = regularFirstPage(seriesId, { path: base, query: {} }, invalid, 0, 1)
-            if page <> invalid then all = page.items
+            if page <> invalid
+                all = page.items
+            else
+                status.failed = true
+            end if
         end if
         return PlexMap.nextEpisode(deck, unwatched, all)
     end function
 
     function plexDoSeriesNextEpisode(request as object) as object
         out = []
-        ep = seriesNext(PlexMap.txt(request.seriesId))
+        status = { failed: false }
+        ep = seriesNext(PlexMap.txt(request.seriesId), status)
         if ep <> invalid then out.Push(ep)
-        return { success: true, action: "seriesNextEpisode", items: out, seriesId: request.seriesId }
+        return { success: ep <> invalid or status.failed <> true, action: "seriesNextEpisode", items: out, seriesId: request.seriesId }
     end function
 
     ' "Random Show, Next Episode": a random series of the library, then the

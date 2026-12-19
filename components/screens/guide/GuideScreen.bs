@@ -66,6 +66,7 @@ sub init()
 
     m.rows = []
     m.cells = []
+    m.guideFailed = false
     m.rowIndex = 0
     m.colIndex = 0
     m.windowStart = 0
@@ -129,7 +130,17 @@ sub onApiResponse()
 end sub
 
 sub onGuideLoaded(r as object)
-    if not r.success or r.rows = invalid or r.rows.count() = 0
+    m.guideFailed = (r.success <> true)
+    if m.guideFailed
+        ' A guide that could not be read is not "no channels": say so, and
+        ' let OK ask again.
+        m.statusLabel.text = "Couldn't load the guide. Press OK to try again."
+        m.rows = []
+        m.cells = []
+        m.grid.visible = false
+        return
+    end if
+    if r.rows = invalid or r.rows.count() = 0
         m.statusLabel.text = "No channels yet. Channels are created in Jellyfin under Dashboard -> Plugins -> Channels."
         ' An administrator can make one from here instead.
         if isAdministrator() and not m.top.overlay
@@ -444,6 +455,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if m.cells.count() = 0
+        if key = "OK" and m.guideFailed = true
+            load()
+            return true
+        end if
         ' No channels at all: OK is the way into Manage Channels to make one.
         if key = "OK" and isAdministrator() and not m.top.overlay
             m.top.manageChannels = { mode: "manage" }

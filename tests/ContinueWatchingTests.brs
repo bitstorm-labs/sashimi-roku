@@ -12,6 +12,7 @@ sub main()
     testStaleNextUpDateUsesSeries(t)
     testServerRowRequest(t)
     testServerRowAnswer(t)
+    testServerRowOutcome(t)
     testRemovalPlan(t)
     testHiddenOnServer(t)
     testHiddenStore(t)
@@ -263,4 +264,15 @@ sub testOptionsButtons(t as object)
     eq(t, "elsewhere: refresh only", ContinueWatching_optionsButtons(false).count(), 2)
     eq(t, "elsewhere: refresh first", ContinueWatching_optionsButtons(false)[0], "Refresh")
     eq(t, "toast copy", ContinueWatching_REMOVED_TOAST(), "Removed from Continue Watching")
+end sub
+
+' The plugin's 404 is remembered for the session; a timeout or a 500 is
+' not, and a real answer is used whatever its status says.
+sub testServerRowOutcome(t as object)
+    eq(t, "outcome ranked", ContinueWatching_serverRowOutcome({ Items: [] }, 200), "ranked")
+    eq(t, "outcome missing", ContinueWatching_serverRowOutcome(invalid, 404), "missing")
+    eq(t, "outcome timeout", ContinueWatching_serverRowOutcome(invalid, 0), "failed")
+    eq(t, "outcome 500", ContinueWatching_serverRowOutcome(invalid, 500), "failed")
+    eq(t, "outcome no status", ContinueWatching_serverRowOutcome(invalid, invalid), "failed")
+    eq(t, "outcome malformed 200", ContinueWatching_serverRowOutcome({ Error: "x" }, 200), "failed")
 end sub

@@ -156,6 +156,17 @@ namespace ContinueWatching
         return response.Items
     end function
 
+    ' What one ask of the plugin's route says about it: "ranked" (use its
+    ' items), "missing" (404: no plugin on this server; the task remembers
+    ' that for the session instead of asking again on every refresh), or
+    ' "failed" (a timeout or server error says nothing about the plugin, so
+    ' it is asked again next time). Both of the last two fall back to Resume.
+    function serverRowOutcome(response as dynamic, statusCode as dynamic) as string
+        if serverRowItems(response) <> invalid then return "ranked"
+        if statusCode <> invalid and statusCode = 404 then return "missing"
+        return "failed"
+    end function
+
     ' ---------- Remove from Continue Watching ----------
     ' The contract every Sashimi client and the plugin share
     ' (sashimi-apple#742): clear a resume position, and hide an episode's series
