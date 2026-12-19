@@ -15,6 +15,7 @@ import "pkg:/source/utils/ServerPluginsApi.bs"
 import "pkg:/components/tasks/PlexApi.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/DetailActions.bs"
+import "pkg:/source/utils/Quality.bs"
 
 sub init()
     m.top.functionName = "taskLoop"
@@ -121,12 +122,8 @@ sub processRequest()
         doGetNewestChannelVideos(request)
     else if action = "getIntroSegments"
         doGetIntroSegments(request)
-    else if action = "getVirtualChannels"
-        doGetVirtualChannels()
     else if action = "getChannelNowPlaying"
         doGetChannelNowPlaying(request)
-    else if action = "getChannelGuide"
-        doGetChannelGuide(request)
     else if action = "getChannelCards"
         doGetChannelCards()
     else if action = "getCurrentUser"
@@ -729,11 +726,20 @@ sub doGetResumeItems(request as object)
         print "[API] Getting resume items (limit=" + str(limit) + ")"
     #end if
     ' The server's Continue Watching plugin ranks the whole row, so every client
-    ' shows the same order. Without it (404) the row is merged on the device.
-    ranked = ContinueWatching.serverRowItems(Http.getJson(Http.apiUrl(ContinueWatching.serverRowPath(requestUserId(), limit))))
-    if ranked <> invalid
-        m.top.response = { success: true, action: "getResumeItems", items: ranked, ranked: true }
-        return
+    ' shows the same order. Without it (404) the row is merged on the device,
+    ' and the 404 is remembered for this task's life (Home's, which is rebuilt
+    ' on a server switch) instead of being asked again on every refresh.
+    if m.cwPluginMissing = invalid then m.cwPluginMissing = {}
+    base = Http.baseUrl()
+    if not m.cwPluginMissing.DoesExist(base)
+        pluginMeta = {}
+        answer = Http.getJson(Http.apiUrl(ContinueWatching.serverRowPath(requestUserId(), limit)), pluginMeta)
+        outcome = ContinueWatching.serverRowOutcome(answer, pluginMeta.statusCode)
+        if outcome = "ranked"
+            m.top.response = { success: true, action: "getResumeItems", items: Quality.slim(ContinueWatching.serverRowItems(answer)), ranked: true }
+            return
+        end if
+        if outcome = "missing" then m.cwPluginMissing[base] = true
     end if
 
     url = Http.apiUrl("/Users/" + requestUserId() + "/Items/Resume")
@@ -746,9 +752,10 @@ sub doGetResumeItems(request as object)
         #if DEBUG
             print "[API] Found " + str(result.Items.count()) + " resume items"
         #end if
-        m.top.response = { success: true, action: "getResumeItems", items: result.Items }
+        m.top.response = { success: true, action: "getResumeItems", items: Quality.slim(result.Items) }
     else
-        m.top.response = { success: true, action: "getResumeItems", items: [] }
+        ' A failed read, not "nothing to resume": Home keeps the row it has.
+        m.top.response = { success: false, action: "getResumeItems", items: [] }
     end if
 end sub
 
@@ -776,7 +783,7 @@ sub doGetNextUp(request as object)
         #if DEBUG
             print "[API] Found " + str(result.Items.count()) + " next up items"
         #end if
-        response = { success: true, action: "getNextUp", items: result.Items, context: request.context }
+        response = { success: true, action: "getNextUp", items: Quality.slim(result.Items), context: request.context }
         ' Continue Watching dates an unstarted next episode by its series' last
         ' finished one: Jellyfin gives neither the episode nor the Series item a
         ' LastPlayedDate. Optional -- without it the row keeps Next Up's order.
@@ -788,23 +795,8 @@ sub doGetNextUp(request as object)
         end if
         m.top.response = response
     else
-        m.top.response = { success: true, action: "getNextUp", items: [], context: request.context }
+        m.top.response = { success: false, action: "getNextUp", items: [], context: request.context }
     end if
-end sub
-
-' Stations virtual channels, served by the Channels plugin.
-'
-' A server without the plugin answers 404, which must read as "no channels"
-' rather than an error: the row simply does not appear, and nothing else on
-' Home is allowed to fail because of it.
-sub doGetVirtualChannels()
-    result = Http.getJson(Http.apiUrl("/VirtualChannels"))
-    channels = []
-    if result <> invalid and type(result) = "roArray" then channels = result
-    #if DEBUG
-        print "[API] Virtual channels: " + str(channels.count()).Trim()
-    #end if
-    m.top.response = { success: true, action: "getVirtualChannels", channels: channels }
 end sub
 
 ' What a channel is airing right now.
@@ -836,20 +828,6 @@ sub doGetChannelNowPlaying(request as object)
     }
 end sub
 
-' The whole schedule across a window, for the guide.
-sub doGetChannelGuide(request as object)
-    hours = 3
-    if request.hours <> invalid then hours = request.hours
-    url = Http.apiUrl("/VirtualChannels/Guide") + "?hours=" + str(hours).Trim()
-    result = Http.getJson(url)
-    rows = []
-    if result <> invalid and type(result) = "roArray" then rows = result
-    #if DEBUG
-        print "[API] Guide rows: " + str(rows.count()).Trim()
-    #end if
-    m.top.response = { success: true, action: "getChannelGuide", rows: rows }
-end sub
-
 ' Everything the Stations row needs, in one request.
 '
 ' The row needs three things the server keeps apart: the channel list, what
@@ -859,15 +837,19 @@ end sub
 ' This task already runs off the render thread, so it does the whole assembly
 ' and answers once.
 sub doGetChannelCards()
-    channels = Http.getJson(Http.apiUrl("/VirtualChannels"))
+    listMeta = {}
+    channels = Http.getJson(Http.apiUrl("/VirtualChannels"), listMeta)
     if channels = invalid or type(channels) <> "roArray" or channels.count() = 0
-        ' No plugin, or no channels. Both mean "no row", never an error.
-        m.top.response = { success: true, action: "getChannelCards", cards: [] }
+        ' No plugin (404), or no channels: "no row", never an error. Anything
+        ' else (a timeout, a 500) is a failed read: Home keeps the row it has.
+        ok = (listMeta.statusCode = 404 or type(channels) = "roArray")
+        m.top.response = { success: ok, action: "getChannelCards", cards: [] }
         return
     end if
 
     cards = []
     wantedIds = {}
+    failed = false
     for each channel in channels
         id = ""
         if channel.Id <> invalid then id = channel.Id
@@ -896,11 +878,23 @@ sub doGetChannelCards()
             card.endUtc = valueOr(now.EndUtc, "")
             wantedIds[card.itemId] = true
             if card.nextItemId <> "" then wantedIds[card.nextItemId] = true
+        else if meta.statusCode <> 204 and not isOkStatus(valueOrNumber(meta.statusCode, 0))
+            ' Not off air: the schedule could not be read, and a card that
+            ' said "off air" would be a guess.
+            failed = true
         end if
         cards.push(card)
     end for
 
     items = channelItemsById(wantedIds)
+    if items = invalid
+        failed = true
+        items = {}
+    end if
+    if failed
+        m.top.response = { success: false, action: "getChannelCards", cards: [] }
+        return
+    end if
     for each card in cards
         if card.itemId <> "" and items.DoesExist(card.itemId) then card.item = items[card.itemId]
         if card.nextItemId <> "" and items.DoesExist(card.nextItemId) then card.nextItem = items[card.nextItemId]
@@ -912,8 +906,9 @@ sub doGetChannelCards()
     m.top.response = { success: true, action: "getChannelCards", cards: cards }
 end sub
 
-' One batched lookup for every programme the row will show, keyed by id.
-function channelItemsById(wantedIds as object) as object
+' One batched lookup for every programme the row will show, keyed by id;
+' invalid when the lookup failed.
+function channelItemsById(wantedIds as object) as dynamic
     byId = {}
     idList = []
     for each key in wantedIds
@@ -930,11 +925,10 @@ function channelItemsById(wantedIds as object) as object
     url += "&Fields=Overview,CommunityRating,OfficialRating,ParentBackdropImageTags,PrimaryImageAspectRatio"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     result = Http.getJson(url)
-    if result <> invalid and result.Items <> invalid
-        for each item in result.Items
-            if item.Id <> invalid then byId[item.Id] = item
-        end for
-    end if
+    if result = invalid or type(result.Items) <> "roArray" then return invalid
+    for each item in result.Items
+        if item.Id <> invalid then byId[item.Id] = item
+    end for
     return byId
 end function
 
@@ -957,9 +951,13 @@ end function
 sub doGetGuide(request as object)
     hours = 3
     if request.hours <> invalid then hours = request.hours
-    rows = Http.getJson(Http.apiUrl("/VirtualChannels/Guide") + "?hours=" + str(hours).Trim())
+    guideMeta = {}
+    rows = Http.getJson(Http.apiUrl("/VirtualChannels/Guide") + "?hours=" + str(hours).Trim(), guideMeta)
     if rows = invalid or type(rows) <> "roArray" or rows.count() = 0
-        m.top.response = { success: true, action: "getGuide", rows: [] }
+        ' No plugin (404) or no channels is an empty guide; a timeout or a
+        ' server error is a guide that could not be read.
+        ok = (guideMeta.statusCode = 404 or type(rows) = "roArray")
+        m.top.response = { success: ok, action: "getGuide", rows: [] }
         return
     end if
 
@@ -975,6 +973,8 @@ sub doGetGuide(request as object)
     end for
     items = {}
     if wantedIds.count() > 0 then items = channelItemsById(wantedIds)
+    ' Titles from an older plugin that could not be fetched draw as "—".
+    if items = invalid then items = {}
 
     out = []
     for each row in rows
@@ -1144,7 +1144,7 @@ sub doGetItemsByIds(request as object)
     if result <> invalid and result.Items <> invalid
         m.top.response = { success: true, action: "getItemsByIds", items: result.Items }
     else
-        m.top.response = { success: true, action: "getItemsByIds", items: [] }
+        m.top.response = { success: false, action: "getItemsByIds", items: [] }
     end if
 end sub
 
@@ -1181,7 +1181,7 @@ sub doGetNewestChannelVideos(request as object)
         #end if
         m.top.response = { success: true, action: "getNewestChannelVideos", items: result.Items, parentId: parentId }
     else
-        m.top.response = { success: true, action: "getNewestChannelVideos", items: [], parentId: parentId }
+        m.top.response = { success: false, action: "getNewestChannelVideos", items: [], parentId: parentId }
     end if
 end sub
 
@@ -1205,7 +1205,9 @@ sub doGetLatestMedia(request as object)
         url += "&IncludeItemTypes=Series&Recursive=true"
         url += "&SortBy=DateLastContentAdded,SortName&SortOrder=Descending"
         url += "&Limit=" + str(limit).Trim()
-        url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,Path,ParentBackdropImageTags,MediaStreams"
+        ' No MediaStreams: a channel (Series) has none, so the row's cards never
+        ' had a quality badge to draw.
+        url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,Path,ParentBackdropImageTags"
         url += "&EnableImageTypes=Primary,Backdrop,Thumb"
         result = Http.getJson(url)
         if result <> invalid and result.Items <> invalid
@@ -1214,12 +1216,13 @@ sub doGetLatestMedia(request as object)
             #end if
             m.top.response = { success: true, action: "getLatestMedia", items: result.Items, parentId: parentId }
         else
-            m.top.response = { success: true, action: "getLatestMedia", items: [], parentId: parentId }
+            m.top.response = { success: false, action: "getLatestMedia", items: [], parentId: parentId }
         end if
         return
     end if
 
-    m.top.response = { success: true, action: "getLatestMedia", items: fetchLatestItems(parentId, limit), parentId: parentId }
+    items = fetchLatestItems(parentId, limit)
+    m.top.response = { success: items <> invalid, action: "getLatestMedia", items: items ?? [], parentId: parentId }
 end sub
 
 ' The hero's own source, mirroring tvOS.
@@ -1248,15 +1251,16 @@ sub doGetHeroMedia(request as object)
     #if DEBUG
         print "[API] Getting hero media (parentId=" + parentId + ", limit=" + str(limit) + ")"
     #end if
-    m.top.response = { success: true, action: "getHeroMedia", items: fetchLatestItems(parentId, limit, false), parentId: parentId }
+    items = fetchLatestItems(parentId, limit, false)
+    m.top.response = { success: items <> invalid, action: "getHeroMedia", items: items ?? [], parentId: parentId }
 end sub
 
 ' /Users/{id}/Items/Latest for one library (all libraries when parentId is
 ' empty). Watched items are filtered out by the endpoint itself, and a run of
 ' new episodes is grouped into its Series, so the answer is a mix of Episode,
-' Movie and Series. Returns [] on any failure, which every caller renders as an
-' empty row / no hero slides.
-function fetchLatestItems(parentId as string, limit as integer, groupItems = true as boolean) as object
+' Movie and Series. Returns invalid when the request failed, so a caller can
+' tell that from a library with nothing new.
+function fetchLatestItems(parentId as string, limit as integer, groupItems = true as boolean) as dynamic
     url = Http.apiUrl("/Users/" + requestUserId() + "/Items/Latest")
     url += "?Limit=" + str(limit).Trim()
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,MediaStreams"
@@ -1269,12 +1273,14 @@ function fetchLatestItems(parentId as string, limit as integer, groupItems = tru
     if not groupItems then url += "&GroupItems=false"
     if parentId <> "" then url += "&ParentId=" + parentId
     result = Http.getJson(url)
-    if result = invalid then return []
+    if result = invalid then return invalid
     ' /Items/Latest returns an array directly, not wrapped in Items
     items = result
     if type(result) = "roAssociativeArray" and result.Items <> invalid
         items = result.Items
     end if
+    if type(items) <> "roArray" then return invalid
+    Quality.slim(items)
     #if DEBUG
         print "[API] Found " + str(items.count()) + " latest items"
     #end if
@@ -1371,7 +1377,7 @@ sub doGetItems(request as object)
         m.top.response = {
             success: true
             action: "getItems"
-            items: result.Items
+            items: Quality.slim(result.Items)
             totalRecordCount: result.TotalRecordCount
             startIndex: startIndex
             context: ctx
@@ -1509,9 +1515,13 @@ sub doGetAncestors(request as object)
     url = Http.apiUrl("/Items/" + itemId + "/Ancestors")
     url += "?UserId=" + requestUserId()
     result = Http.getJson(url)
-    ancestors = []
-    if result <> invalid and GetInterface(result, "ifArray") <> invalid then ancestors = result
-    m.top.response = { success: true, action: "getAncestors", items: ancestors, itemId: itemId }
+    if result = invalid or GetInterface(result, "ifArray") = invalid
+        ' The detail screen goes on to load the item either way; it only
+        ' misses the library's YouTube signal.
+        m.top.response = { success: false, action: "getAncestors", items: [], itemId: itemId }
+        return
+    end if
+    m.top.response = { success: true, action: "getAncestors", items: result, itemId: itemId }
 end sub
 
 ' Local trailer files (from Trailarr etc.) that Jellyfin exposes as playable
@@ -2141,8 +2151,9 @@ sub doReportPlayback(request as object, path as string)
     if request.isPaused <> invalid then body.IsPaused = request.isPaused
     if request.playMethod <> invalid then body.PlayMethod = request.playMethod
     if request.playSessionId <> invalid and request.playSessionId <> "" then body.PlaySessionId = request.playSessionId
-    Http.postJson(Http.apiUrl(path), body)
-    m.top.response = { success: true, action: request.action }
+    ' postJson answers invalid only when the server did not take the report.
+    sent = Http.postJson(Http.apiUrl(path), body)
+    m.top.response = { success: sent <> invalid, action: request.action }
 end sub
 
 ' The episodes that follow one (for the Up Next screen). With a seriesId this
@@ -2354,7 +2365,9 @@ function specialsCount(parentId as string, isPlayed as dynamic) as integer
 end function
 
 ' The first regular (non-special) episode of a series, optionally unwatched.
-function firstRegularEpisode(seriesId as string, unplayedOnly as boolean) as dynamic
+' `status` (optional AA) gets failed = true when the request itself failed,
+' which invalid alone cannot say apart from "no such episode".
+function firstRegularEpisode(seriesId as string, unplayedOnly as boolean, status = invalid as dynamic) as dynamic
     isPlayed = invalid
     if unplayedOnly then isPlayed = false
     skip = specialsCount(seriesId, isPlayed)
@@ -2365,8 +2378,12 @@ function firstRegularEpisode(seriesId as string, unplayedOnly as boolean) as dyn
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     result = Http.getJson(url)
-    if result = invalid or result.Items = invalid or result.Items.count() = 0 then return invalid
-    return result.Items[0]
+    if result = invalid or result.Items = invalid
+        if status <> invalid then status.failed = true
+        return invalid
+    end if
+    if result.Items.count() = 0 then return invalid
+    return Quality.slim(result.Items)[0]
 end function
 
 ' /Shows/NextUp for the whole Next Up row, or for one series ("" = all).
@@ -2405,37 +2422,51 @@ sub doGetShuffleShowEpisode(request as object)
         return
     end if
     items = []
+    status = { failed: false }
     if result.Items.count() > 0
-        episode = seriesNextEpisode(result.Items[0].Id)
+        episode = seriesNextEpisode(result.Items[0].Id, status)
         if episode <> invalid then items.push(episode)
     end if
-    m.top.response = { success: true, action: "getShuffleShowEpisode", items: items, context: ctx }
+    m.top.response = { success: items.count() > 0 or not status.failed, action: "getShuffleShowEpisode", items: items, context: ctx }
 end sub
 
 ' A list page's Play on a show: the episode its own Play button would start.
 sub doSeriesNextEpisode(request as object)
     items = []
-    episode = seriesNextEpisode(request.seriesId)
+    status = { failed: false }
+    episode = seriesNextEpisode(request.seriesId, status)
     if episode <> invalid then items.push(episode)
+    ' Failed: the show may well have episodes; the screen says it couldn't
+    ' load rather than "no episodes".
+    if episode = invalid and status.failed
+        m.top.response = { success: false, action: "seriesNextEpisode", items: [], seriesId: request.seriesId }
+        return
+    end if
     m.top.response = { success: true, action: "seriesNextEpisode", items: items, seriesId: request.seriesId }
 end sub
 
 ' The episode a series' Play button starts: the server's Next Up, else the
 ' first unwatched regular episode, else (all watched) the first regular one.
-' Specials never win while a regular episode is unwatched.
-function seriesNextEpisode(seriesId as string) as dynamic
+' Specials never win while a regular episode is unwatched. A failed request
+' sets status.failed (status: { failed }), so invalid can say "couldn't ask"
+' apart from "nothing to play".
+function seriesNextEpisode(seriesId as string, status as object) as dynamic
     nextUp = invalid
     result = Http.getJson(nextUpUrl(1, seriesId))
-    if result <> invalid and result.Items <> invalid and result.Items.count() > 0 then nextUp = result.Items[0]
+    if result = invalid or result.Items = invalid
+        status.failed = true
+    else if result.Items.count() > 0
+        nextUp = result.Items[0]
+    end if
     isSpecial = (nextUp <> invalid and nextUp.ParentIndexNumber <> invalid and nextUp.ParentIndexNumber = 0)
-    if nextUp <> invalid and not isSpecial then return nextUp
+    if nextUp <> invalid and not isSpecial then return Quality.slim([nextUp])[0]
 
-    unwatched = firstRegularEpisode(seriesId, true)
+    unwatched = firstRegularEpisode(seriesId, true, status)
     if unwatched <> invalid then return unwatched
     ' Every regular episode watched: an unwatched special Next Up offers is
     ' next, otherwise the show starts over.
-    if nextUp <> invalid then return nextUp
-    restart = firstRegularEpisode(seriesId, false)
+    if nextUp <> invalid then return Quality.slim([nextUp])[0]
+    restart = firstRegularEpisode(seriesId, false, status)
     if restart <> invalid then return restart
 
     ' A specials-only show (firstRegularEpisode skipped past all of them).
@@ -2444,8 +2475,12 @@ function seriesNextEpisode(seriesId as string) as dynamic
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     fallback = Http.getJson(url)
-    if fallback = invalid or fallback.Items = invalid or fallback.Items.count() = 0 then return invalid
-    return fallback.Items[0]
+    if fallback = invalid or fallback.Items = invalid
+        status.failed = true
+        return invalid
+    end if
+    if fallback.Items.count() = 0 then return invalid
+    return Quality.slim(fallback.Items)[0]
 end function
 
 ' ---------- SashimiTV channel management (admins) ----------
