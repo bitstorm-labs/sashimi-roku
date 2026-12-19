@@ -150,6 +150,19 @@ sub testLocalServer(t as object)
     eq(t, "public ip", StreamQuality_isLocalServer("http://8.8.8.8:8096"), false)
     eq(t, "tailscale", StreamQuality_isLocalServer("http://100.92.236.87:9096"), false)
     eq(t, "empty", StreamQuality_isLocalServer(""), false)
+    ' The host is the one the request reaches (the plain-http sign-in
+    ' warning relies on it): user info, query and fragment are not the host.
+    eq(t, "user info", StreamQuality_isLocalServer("http://u:p@jellyfin.example.com"), false)
+    eq(t, "user info lan", StreamQuality_isLocalServer("http://u:p@192.168.1.20:8096"), true)
+    eq(t, "at in password", StreamQuality_isLocalServer("http://u:p@x@jellyfin.example.com/"), false)
+    eq(t, "fragment .local", StreamQuality_isLocalServer("http://jellyfin.example.com#.local"), false)
+    eq(t, "query .local", StreamQuality_isLocalServer("http://jellyfin.example.com?x=.local"), false)
+    eq(t, "query single label", StreamQuality_isLocalServer("http://8.8.8.8?a"), false)
+    eq(t, "all-digit label is an address", StreamQuality_isLocalServer("http://134744072:8096"), false)
+    eq(t, "label with digits", StreamQuality_isLocalServer("http://nas2:8096"), true)
+    ' Normal addresses keep their answers with a path, port and query.
+    eq(t, "lan with path", StreamQuality_isLocalServer("http://192.168.1.20:8096/jellyfin?x=1"), true)
+    eq(t, "public with path", StreamQuality_isLocalServer("https://jellyfin.example.com/jf/"), false)
 end sub
 
 sub testProbe(t as object)

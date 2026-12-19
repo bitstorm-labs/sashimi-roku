@@ -1,5 +1,7 @@
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/Confirm.bs"
+import "pkg:/source/utils/PlainHttp.bs"
 
 sub init()
     m.formButtons = m.top.findNode("formButtons")
@@ -32,6 +34,12 @@ sub init()
     ' The address the server actually answered on (scheme added, http -> https
     ' resolved), kept so neither sign-in path has to probe for it twice.
     m.resolvedServerUrl = ""
+
+    ' The plain-http address a warning is open about, and the one the
+    ' viewer already agreed to sign in to (PlainHttp).
+    m.plainHttpUrl = invalid
+    m.plainHttpAccepted = ""
+    m.plainHttpAttempt = -1
 
     ' Which field is being edited
     m.editingField = ""
@@ -297,12 +305,7 @@ sub onConnectPressed()
     ' The address was already resolved when it was entered; re-probing it here
     ' would only repeat two round trips to reach the same answer.
     if m.resolvedServerUrl <> ""
-        enqueue({
-            action: "authenticate"
-            serverUrl: m.resolvedServerUrl
-            username: m.pendingUsername
-            password: m.pendingPassword
-        })
+        authenticateAt(m.resolvedServerUrl)
         return
     end if
 
@@ -564,12 +567,57 @@ sub onPublicInfo(response as object)
         return
     end if
 
+    authenticateAt(response.serverUrl)
+end sub
+
+' Send the password, after a warning when it would cross the internet
+' unencrypted (plain http to a host off the local network; PlainHttp). The
+' address shown is the one the password goes to; an accepted address is
+' not asked about again on this screen.
+sub authenticateAt(serverUrl as string)
+    if PlainHttp.needsWarning(serverUrl) and m.plainHttpAccepted <> serverUrl
+        m.plainHttpUrl = serverUrl
+        m.plainHttpAttempt = m.attempt
+        dialog = CreateObject("roSGNode", "StandardMessageDialog")
+        dialog.title = PlainHttp.title()
+        dialog.message = [PlainHttp.message(serverUrl)]
+        dialog.buttons = Confirm.buttons(PlainHttp.confirmLabel())
+        dialog.observeFieldScoped("buttonSelected", "onPlainHttpButton")
+        ' Back closes it without a button: that is a Cancel too.
+        dialog.observeFieldScoped("wasClosed", "onPlainHttpClosed")
+        m.top.getScene().dialog = dialog
+        return
+    end if
     enqueue({
         action: "authenticate"
-        serverUrl: response.serverUrl
+        serverUrl: serverUrl
         username: m.pendingUsername
         password: m.pendingPassword
     })
+end sub
+
+sub onPlainHttpButton()
+    dialog = m.top.getScene().dialog
+    if dialog = invalid then return
+    confirmed = Confirm.isConfirmed(dialog.buttonSelected)
+    url = m.plainHttpUrl
+    m.plainHttpUrl = invalid
+    dialog.close = true
+    ' A sign-in abandoned meanwhile (Back) is not resumed.
+    if url = invalid or not m.isLoading or m.plainHttpAttempt <> m.attempt then return
+    if confirmed
+        m.plainHttpAccepted = url
+        authenticateAt(url)
+    else
+        abandonSignIn()
+        showStatus("Not signed in. Use an https address to keep your password private.")
+    end if
+end sub
+
+sub onPlainHttpClosed()
+    if m.plainHttpUrl = invalid then return
+    m.plainHttpUrl = invalid
+    if m.isLoading and m.plainHttpAttempt = m.attempt then abandonSignIn()
 end sub
 
 ' The one place a session is persisted, whichever way it was obtained. Password

@@ -109,7 +109,7 @@ namespace PlexMap
             Overview: txt(md.summary)
             Genres: names(md.Genre, "tag")
             Studios: []
-            Chapters: []
+            Chapters: chapters(md.Chapter)
             PlexKey: txt(md.key)
             PlexTheme: txt(md.theme)
             PlexThumb: txt(md.thumb)
@@ -229,6 +229,17 @@ namespace PlexMap
             end if
         end for
         return { Items: out }
+    end function
+
+    ' Chapter[] (read with includeChapters=1) as Jellyfin's Chapters: { Name,
+    ' StartPositionTicks }, in the order Plex lists them (by start).
+    function chapters(entries as dynamic) as object
+        out = []
+        for each ch in list(entries)
+            if type(ch) <> "roAssociativeArray" or not isNum(ch.startTimeOffset) then continue for
+            out.Push({ Name: txt(ch.tag), StartPositionTicks: ticks(ch.startTimeOffset) })
+        end for
+        return out
     end function
 
     function people(md as object) as object
@@ -360,7 +371,10 @@ namespace PlexMap
         return sortKey(sortBy)
     end function
 
+    ' A section holds one kind, so a mixed "Movie,Series" asks for no type:
+    ' the section's own (type=1 on a TV section listed nothing).
     function plexTypeNumber(jellyfinTypes as string) as string
+        if jellyfinTypes.Instr("Movie") >= 0 and jellyfinTypes.Instr("Series") >= 0 then return ""
         if jellyfinTypes.Instr("Movie") >= 0 then return "1"
         if jellyfinTypes.Instr("Series") >= 0 then return "2"
         if jellyfinTypes.Instr("Episode") >= 0 then return "4"
@@ -387,6 +401,8 @@ namespace PlexMap
             "ratingkey": "ratingKey"
             "includemarkers": "includeMarkers"
             "includeextras": "includeExtras"
+            "includechapters": "includeChapters"
+            "includeondeck": "includeOnDeck"
             "inprogress": "inProgress"
             "firstcharacter": "firstCharacter"
             "x-plex-token": "X-Plex-Token"
@@ -435,7 +451,16 @@ namespace PlexMap
             else if r.isPlayed = false then
                 query.unwatched = "1"
             end if
-            if leaf and sortKeyOf(r) = "random" then query.sort = "random"
+            ' allLeaves ignores sort=random (it always answers in air order,
+            ' so Shuffle on a show played its first episode every time): the
+            ' pick is made here, as the Apple app does. pickRandom is how many
+            ' to pick; the task counts the list (a size-0 page, containerTotal)
+            ' and reads only the picked positions (randomIndexes).
+            if leaf and sortKeyOf(r) = "random"
+                query.Delete("X-Plex-Container-Start")
+                query.Delete("X-Plex-Container-Size")
+                return { path: path, query: query, pickRandom: size }
+            end if
             return { path: path, query: query }
         end if
 
@@ -484,6 +509,133 @@ namespace PlexMap
             out.Push(regular[i])
         end for
         return out
+    end function
+
+    ' Specials last without reading the whole show: Plex's allLeaves lists
+    ' Season 0 first, so with `specials` of `total` episodes the regular ones
+    ' are positions [specials, total) and the specials [0, specials). The
+    ' windows of allLeaves that make up the regular-first page
+    ' [start, start + size), as { start, size } in order.
+    function regularFirstWindows(specials as integer, total as integer, start as integer, size as integer) as object
+        out = []
+        if specials < 0 then specials = 0
+        if total < specials then total = specials
+        regular = total - specials
+        if start < 0 then start = 0
+        remain = size
+        if start < regular and remain > 0
+            n = regular - start
+            if n > remain then n = remain
+            out.Push({ start: specials + start, size: n })
+            remain = remain - n
+        end if
+        if remain > 0 and specials > 0
+            firstSpecial = start - regular
+            if firstSpecial < 0 then firstSpecial = 0
+            if firstSpecial < specials
+                n = specials - firstSpecial
+                if n > remain then n = remain
+                out.Push({ start: firstSpecial, size: n })
+            end if
+        end if
+        return out
+    end function
+
+    ' A show's episode counts from its seasons (getSeasons' items) under a
+    ' watched filter (isPlayed true / false / invalid = all): { specials,
+    ' total, seasons }. seasons 0: the parent was not a show.
+    function leafCounts(seasons as dynamic, isPlayed as dynamic) as object
+        out = { specials: 0, total: 0, seasons: 0 }
+        for each s in list(seasons)
+            if type(s) <> "roAssociativeArray" or s.Type <> "Season" then continue for
+            out.seasons = out.seasons + 1
+            all = 0
+            if isNum(s.ChildCount) then all = Int(s.ChildCount)
+            unplayed = 0
+            if type(s.UserData) = "roAssociativeArray" and isNum(s.UserData.UnplayedItemCount) then unplayed = Int(s.UserData.UnplayedItemCount)
+            n = all
+            if isPlayed = false then n = unplayed
+            if isPlayed = true then n = all - unplayed
+            if n < 0 then n = 0
+            out.total = out.total + n
+            if isNum(s.IndexNumber) and s.IndexNumber = 0 then out.specials = out.specials + n
+        end for
+        return out
+    end function
+
+    ' n distinct entries of a list in random order (a partial Fisher-Yates).
+    ' draws: numbers in [0, 1) to use in place of Rnd(0), for the tests.
+    function randomPick(entries as dynamic, n as integer, draws = invalid as dynamic) as object
+        pool = []
+        pool.Append(list(entries))
+        out = []
+        i = 0
+        while out.Count() < n and pool.Count() > 0
+            r = invalid
+            if type(draws) = "roArray" and i < draws.Count() then r = draws[i]
+            if not isNum(r) then r = Rnd(0)
+            at = Int(r * pool.Count())
+            if at < 0 then at = 0
+            if at >= pool.Count() then at = pool.Count() - 1
+            out.Push(pool[at])
+            pool.Delete(at)
+            i = i + 1
+        end while
+        return out
+    end function
+
+    ' The list's full length from a paged answer (totalSize; Plex sends it
+    ' when asked for a page, even of size 0), or -1 when it did not say.
+    function containerTotal(container as dynamic) as integer
+        c = aa(container)
+        if isNum(c.totalSize) then return Int(c.totalSize)
+        return -1
+    end function
+
+    ' n distinct positions in [0, total), in random order. draws as in
+    ' randomPick.
+    function randomIndexes(total as integer, n as integer, draws = invalid as dynamic) as object
+        positions = []
+        for i = 0 to total - 1
+            positions.Push(i)
+        end for
+        return randomPick(positions, n, draws)
+    end function
+
+    ' Continue Watching: what has a resume point, at most limit of it. Plex
+    ' keeps viewCount on a title being watched again, so it read as watched
+    ' and its card drew the tick; Jellyfin's resume row says Played false
+    ' while in progress, and so does this.
+    function resumeRow(found as dynamic, limit as integer) as object
+        out = []
+        for each it in list(found)
+            if out.Count() >= limit then exit for
+            if type(it) <> "roAssociativeArray" or type(it.UserData) <> "roAssociativeArray" then continue for
+            if not isNum(it.UserData.PlaybackPositionTicks) or it.UserData.PlaybackPositionTicks <= 0 then continue for
+            it.UserData.Played = false
+            out.Push(it)
+        end for
+        return out
+    end function
+
+    ' How many hub / On Deck entries to ask for to fill a row of limit after
+    ' the client drops the ones that do not belong (unstarted next episodes
+    ' in Continue Watching, started ones in Next Up).
+    function overfetch(limit as integer) as integer
+        n = limit * 3
+        if n < 30 then n = 30
+        if n > 150 then n = 150
+        if n < limit then n = limit
+        return n
+    end function
+
+    ' A show's On Deck episode from /library/metadata/{id}?includeOnDeck=1
+    ' (its OnDeck.Metadata), or invalid.
+    function showOnDeck(md as dynamic) as dynamic
+        for each e in list(aa(aa(md).OnDeck).Metadata)
+            if type(e) = "roAssociativeArray" then return item(e)
+        end for
+        return invalid
     end function
 
     ' ---- search, trailers, next episode ----

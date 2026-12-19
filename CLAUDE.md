@@ -155,6 +155,9 @@ and what OK does (`openAction`: never a switch on one press -- another
 Jellyfin server's copy opens pinned, another Plex server's asks first).
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
+`source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a
+password sent over plain http to a host off the local network (the host test
+is `StreamQuality.isLocalServer`); the dialog is Cancel-first like `Confirm.bs`.
 `SASHIMI_TEST_SUITE=<file> SASHIMI_TEST_MODULE=<brs>` runs one suite against a
 mutant build, to prove a test fails on the code it is meant to catch (a suite
 that loads several modules swaps only the one with the mutant's file name). Nothing that touches a SceneGraph node, the registry or the network

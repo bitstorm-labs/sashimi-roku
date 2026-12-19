@@ -116,6 +116,8 @@ sub testPreselect(t as object)
     eq(t, "owned", PlexTv_preselect(list[0]), true)
     eq(t, "shared online", PlexTv_preselect(list[1]), true)
     eq(t, "shared offline", PlexTv_preselect(list[2]), false)
+    ' The account's own server, offline: not ticked (Add could not reach it).
+    eq(t, "owned offline", PlexTv_preselect({ owned: true, online: false }), false)
 end sub
 
 sub testHeaders(t as object)

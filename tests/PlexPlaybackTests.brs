@@ -111,7 +111,9 @@ sub testDecisionQuery(t as object)
     eq(t, "protocol", q.protocol, "hls")
     eq(t, "directPlay on", q.directPlay, "1")
     eq(t, "directStream on", q.directStream, "1")
-    eq(t, "burn", q.subtitles, "burn")
+    ' No subtitle chosen: none. "burn" made Plex burn the part's stored
+    ' subtitle, so Subtitles Off could not take one away.
+    eq(t, "no subtitle", q.subtitles, "none")
     eq(t, "cap", q.maxVideoBitrate, "8000")
     eq(t, "resolution", q.videoResolution, "1920x1080")
     eq(t, "session", q.session, "sess-1")
@@ -138,6 +140,7 @@ sub testDecisionQuery(t as object)
     eq(t, "sub directPlay", q.directPlay, "0")
     eq(t, "sub directStream", q.directStream, "0")
     eq(t, "sub id", q.subtitleStreamID, "1004")
+    eq(t, "sub burned", q.subtitles, "burn")
     eq(t, "audio id", q.audioStreamID, "1003")
 
     ' Subtitles off (-1 from the player) is not a burn.
@@ -146,6 +149,7 @@ sub testDecisionQuery(t as object)
     q = PlexPlayback_decisionQuery(o)
     eq(t, "sub off directPlay", q.directPlay, "1")
     eq(t, "sub off id", q.subtitleStreamID, "0")
+    eq(t, "sub off not burned", q.subtitles, "none")
 
     ' Force Direct Play keeps direct play on even when a retry asked for HLS.
     o = opts()
@@ -202,7 +206,10 @@ sub testStreamTranscode(t as object)
     eq(t, "tc token last", Right(r.url, 19), "&X-Plex-Token=TOKEN")
     eq(t, "tc path", r.url.Instr("path=%2Flibrary%2Fmetadata%2F501") > 0, true)
     eq(t, "tc session", r.url.Instr("session=sess-1") > 0, true)
-    eq(t, "tc burn", r.url.Instr("subtitles=burn") > 0, true)
+    eq(t, "tc no subtitle", r.url.Instr("subtitles=none") > 0, true)
+    o = opts()
+    o.subtitleStreamId = 1005
+    eq(t, "tc burn", PlexPlayback_streamResult(transcodeDecision("transcode"), movie(), "https://h:32400", "TOKEN", o).url.Instr("subtitles=burn") > 0, true)
     eq(t, "tc format", r.streamFormat, "hls")
     eq(t, "tc method", r.playMethod, "Transcode")
     eq(t, "tc bitrate", r.bitrate, 4200000)

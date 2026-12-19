@@ -16,7 +16,7 @@ namespace PlexPlayback
     '   add-transcode-target: anything else becomes HLS in mpegts with h264
     '     video (hevc allowed, so an hevc source can be copied) and aac/ac3
     '     audio, the formats every Roku decodes in HLS.
-    ' Subtitles are not in the profile: they are always burned in
+    ' Subtitles are not in the profile: a chosen one is burned in
     ' (subtitles=burn in the query), as on Jellyfin, because Roku's own
     ' sidecar rendering is unreliable.
     function profileExtra() as string
@@ -29,7 +29,10 @@ namespace PlexPlayback
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, forceDirectPlay,
     ' subtitleStreamId?, audioStreamId?, offsetMs, clientId? }.
-    ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none.
+    ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
+    ' subtitles=none: with "burn" Plex burned the part's stored subtitle
+    ' (the one this Roku had just picked, or another client's) whatever the
+    ' query said, so Off left it on screen.
     function decisionQuery(o as object) as object
         burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
         ' A forced transcode (a direct-play failure retry, a step-down, the
@@ -52,7 +55,7 @@ namespace PlexPlayback
             protocol: "hls"
             directPlay: directPlay
             directStream: directStream
-            subtitles: "burn"
+            subtitles: "none"
             videoResolution: PlexMap.txt(intOf(o.maxWidth)) + "x" + PlexMap.txt(intOf(o.maxHeight))
             session: PlexMap.txt(o.sessionId)
             "X-Plex-Session-Identifier": PlexMap.txt(o.sessionId)
@@ -75,6 +78,7 @@ namespace PlexPlayback
         ' start.m3u8 is fetched by the Video node, which sends no X-Plex-*
         ' headers: the client id in the query ties it to this decision.
         if PlexMap.txt(o.clientId) <> "" then q["X-Plex-Client-Identifier"] = o.clientId
+        if burn then q.subtitles = "burn"
         return q
     end function
 

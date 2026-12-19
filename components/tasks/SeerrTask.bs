@@ -18,6 +18,10 @@ import "pkg:/source/utils/WatchlistApi.bs"
 ' longer pending); only then does the account go to "expired".
 
 const TIMEOUT_MS = 20000
+' Sign-out's courtesy logout: the session is dropped here whatever Seerr
+' says, so an unreachable server must not hold Sign Out of Plex (which waits
+' for this answer) for the full 20 s.
+const SIGN_OUT_TIMEOUT_MS = 3000
 const PARALLEL = 6
 
 sub init()
@@ -145,7 +149,7 @@ function apiUrl(path as string, query = "" as string) as string
 end function
 
 ' One call: { code, data, headers }. code 0 = timed out, -1 = never started.
-function send(method as string, url as string, body = invalid as dynamic, withCookie = true as boolean, headers = invalid as dynamic) as object
+function send(method as string, url as string, body = invalid as dynamic, withCookie = true as boolean, headers = invalid as dynamic, timeoutMs = TIMEOUT_MS as integer) as object
     result = { code: -1, data: invalid, headers: [] }
     x = newTransfer(url)
     port = CreateObject("roMessagePort")
@@ -170,7 +174,7 @@ function send(method as string, url as string, body = invalid as dynamic, withCo
         started = x.AsyncPostFromString(payload)
     end if
     if not started then return result
-    msg = wait(TIMEOUT_MS, port)
+    msg = wait(timeoutMs, port)
     if msg = invalid or type(msg) <> "roUrlEvent"
         x.AsyncCancel()
         result.code = 0
@@ -511,9 +515,12 @@ end function
 
 ' Best effort with the server; the local sign-out happens whatever it says.
 function doSignOut() as object
-    send("POST", apiUrl("auth/logout"), {})
+    ' Forgotten here first: the logout only ends the session on the server.
+    cookie = SeerrStore.cookie()
+    url = apiUrl("auth/logout")
     SeerrStore.forget()
     SeerrStore.publishSignedOut()
+    if cookie <> "" then send("POST", url, {}, false, { "Cookie": cookie }, SIGN_OUT_TIMEOUT_MS)
     return { success: true }
 end function
 

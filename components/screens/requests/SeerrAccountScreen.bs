@@ -243,6 +243,11 @@ end sub
 sub stopPlex()
     m.pin = invalid
     m.pollTimer.control = "stop"
+    ' A stored-sign-in check given up on (Back, Cancel): its late answer is
+    ' no longer this screen's, and the spinner it held goes with it.
+    if m.reusing = true then m.busy = false
+    m.reusing = false
+    m.checking = false
 end sub
 
 sub onPoll()

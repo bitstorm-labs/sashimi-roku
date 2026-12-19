@@ -268,11 +268,13 @@ namespace PlexApi
     ' ---- home rows ----
 
     ' Items with something left to resume. The continueWatching hub also
-    ' lists unstarted next episodes, which belong to Next Up.
+    ' lists unstarted next episodes, which belong to Next Up, so more are
+    ' asked for than the row shows.
     function plexDoGetResumeItems(request as object) as object
         limit = opt(request, "limit", DEFAULT_ROW)
+        size = PlexMap.overfetch(limit)
         found = []
-        c = PlexHttp.getJson("/hubs/continueWatching", sizeQuery(limit))
+        c = PlexHttp.getJson("/hubs/continueWatching", sizeQuery(size))
         if c <> invalid
             for each hub in PlexMap.list(c.Hub)
                 if type(hub) = "roAssociativeArray" then found.Append(PlexMap.items(hub).Items)
@@ -280,14 +282,10 @@ namespace PlexApi
             if found.Count() = 0 then found.Append(PlexMap.items(c).Items)
         end if
         if found.Count() = 0
-            d = PlexHttp.getJson("/library/onDeck", sizeQuery(limit))
+            d = PlexHttp.getJson("/library/onDeck", sizeQuery(size))
             if d <> invalid then found = PlexMap.items(d).Items
         end if
-        out = []
-        for each it in found
-            if it.UserData.PlaybackPositionTicks > 0 and out.Count() < limit then out.Push(it)
-        end for
-        return { success: true, action: "getResumeItems", items: out }
+        return { success: true, action: "getResumeItems", items: PlexMap.resumeRow(found, limit) }
     end function
 
     ' On Deck episodes not yet started; for one series when seriesId is given.
@@ -304,7 +302,8 @@ namespace PlexApi
             if ep <> invalid then out.Push(ep)
             return { success: true, action: "getNextUp", items: out, context: request.context }
         end if
-        c = PlexHttp.getJson("/library/onDeck", sizeQuery(limit))
+        ' On Deck also lists started episodes (Continue Watching's).
+        c = PlexHttp.getJson("/library/onDeck", sizeQuery(PlexMap.overfetch(limit)))
         if c <> invalid
             for each it in PlexMap.items(c).Items
                 if it.Type <> "Episode" or it.UserData.PlaybackPositionTicks > 0 then continue for
@@ -367,27 +366,82 @@ namespace PlexApi
         ctx = opt(request, "context", "")
         q = PlexMap.itemsQuery(request)
         startIndex = opt(request, "startIndex", 0)
+        size = opt(request, "limit", 50)
+        failed = { success: false, action: "getItems", error: "Could not load items.", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         if q.path = ""
             return { success: true, action: "getItems", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
         end if
-        specials = (request.regularFirst = true and Right(q.path, 9) = "allLeaves")
-        if specials
-            ' Plex lists Season 0 first; fetch the whole show and page it
-            ' after moving the specials last.
-            q.query.Delete("X-Plex-Container-Start")
-            q.query.Delete("X-Plex-Container-Size")
+        if q.pickRandom <> invalid
+            picked = randomItems(q, q.pickRandom)
+            if picked = invalid then return failed
+            return { success: true, action: "getItems", items: picked.items, totalRecordCount: picked.total, startIndex: 0, context: ctx }
+        end if
+        if request.regularFirst = true and Right(q.path, 9) = "allLeaves"
+            page = regularFirstPage(PlexMap.txt(request.parentId), q, request.isPlayed, startIndex, size)
+            if page = invalid then return failed
+            if page.seasons > 0
+                return { success: true, action: "getItems", items: page.items, totalRecordCount: page.total, startIndex: startIndex, context: ctx }
+            end if
+            ' Not a show (a season): no specials to move, an ordinary page.
         end if
         c = PlexHttp.getJson(q.path, q.query)
-        if c <> invalid and specials
-            all = PlexMap.items(c)
-            size = opt(request, "limit", 50)
-            return { success: true, action: "getItems", items: PlexMap.regularFirst(all.Items, startIndex, size), totalRecordCount: all.TotalRecordCount, startIndex: startIndex, context: ctx }
-        end if
-        if c = invalid
-            return { success: false, action: "getItems", error: "Could not load items.", items: [], totalRecordCount: 0, startIndex: startIndex, context: ctx }
-        end if
+        if c = invalid then return failed
         mapped = PlexMap.items(c)
         return { success: true, action: "getItems", items: mapped.Items, totalRecordCount: mapped.TotalRecordCount, startIndex: startIndex, context: ctx }
+    end function
+
+    ' n random entries of an unsortable list (a show's allLeaves): its length
+    ' from a size-0 page, then one single-item page per pick, so a long show
+    ' costs n + 1 small answers instead of every episode's metadata. A server
+    ' that leaves totalSize out gets the whole list read and picked from.
+    ' { items, total }, or invalid when Plex did not answer.
+    function randomItems(q as object, n as integer) as dynamic
+        query = {}
+        query.Append(q.query)
+        query["X-Plex-Container-Start"] = "0"
+        query["X-Plex-Container-Size"] = "0"
+        c = PlexHttp.getJson(q.path, query)
+        if c = invalid then return invalid
+        total = PlexMap.containerTotal(c)
+        if total < 0
+            all = itemsAt(q.path, q.query)
+            if all = invalid then return invalid
+            return { items: PlexMap.randomPick(all, n), total: all.Count() }
+        end if
+        out = []
+        for each at in PlexMap.randomIndexes(total, n)
+            query["X-Plex-Container-Start"] = at.ToStr()
+            query["X-Plex-Container-Size"] = "1"
+            got = itemsAt(q.path, query)
+            if got = invalid then return invalid
+            out.Append(got)
+        end for
+        return { items: out, total: total }
+    end function
+
+    ' A show's episodes with the specials last (the Jellyfin handler's
+    ' regularFirst), read a page at a time: the seasons' counts say where
+    ' Plex's Season-0-first allLeaves holds the regular episodes
+    ' (PlexMap.regularFirstWindows). Reading the whole show for one episode
+    ' was a multi-megabyte answer on a long-running series.
+    ' { items, total, seasons }, or invalid when Plex did not answer.
+    ' seasons 0: parentId is not a show; the caller pages as usual.
+    function regularFirstPage(parentId as string, q as object, isPlayed as dynamic, start as integer, size as integer) as dynamic
+        seasons = itemsAt("/library/metadata/" + parentId + "/children", invalid)
+        if seasons = invalid then return invalid
+        counts = PlexMap.leafCounts(seasons, isPlayed)
+        out = { items: [], total: counts.total, seasons: counts.seasons }
+        if counts.seasons = 0 then return out
+        for each w in PlexMap.regularFirstWindows(counts.specials, counts.total, start, size)
+            query = {}
+            query.Append(q.query)
+            query["X-Plex-Container-Start"] = w.start.ToStr()
+            query["X-Plex-Container-Size"] = w.size.ToStr()
+            got = itemsAt(q.path, query)
+            if got = invalid then return invalid
+            out.items.Append(got)
+        end for
+        return out
     end function
 
     function plexDoGetItemsByIds(request as object) as object
@@ -456,7 +510,7 @@ namespace PlexApi
     ' the detail screen's Trailer button and the hero trailer look at.
     function plexDoGetItem(request as object) as object
         ctx = opt(request, "context", "")
-        md = metadataOf(PlexMap.txt(request.itemId), { includeMarkers: "1", includeExtras: "1" })
+        md = metadataOf(PlexMap.txt(request.itemId), { includeMarkers: "1", includeExtras: "1", includeChapters: "1" })
         if md = invalid then return { success: false, action: "getItem", error: "Could not load item.", context: ctx }
         it = PlexMap.item(md)
         it.LocalTrailerCount = PlexMap.trailers(md.Extras).Items.Count()
@@ -539,19 +593,22 @@ namespace PlexApi
         return { success: true, action: "getSiblingEpisodes", items: out }
     end function
 
-    ' The episode a series' Play button starts, or invalid.
+    ' The episode a series' Play button starts, or invalid. The show's own
+    ' On Deck (includeOnDeck), then its first unwatched and first episodes,
+    ' specials last, one page each.
     function seriesNext(seriesId as string) as dynamic
-        deck = invalid
-        for each it in itemsAt("/library/onDeck", sizeQuery(50)) ?? []
-            if it.SeriesId = seriesId then
-                deck = it
-                exit for
-            end if
-        end for
+        deck = PlexMap.showOnDeck(metadataOf(seriesId, { includeOnDeck: "1" }))
         base = "/library/metadata/" + seriesId + "/allLeaves"
-        unwatched = itemsAt(base, { unwatched: "1" }) ?? []
+        unwatched = []
+        if deck = invalid or PlexMap.isSpecial(deck)
+            page = regularFirstPage(seriesId, { path: base, query: { unwatched: "1" } }, false, 0, 1)
+            if page <> invalid then unwatched = page.items
+        end if
         all = []
-        if deck = invalid and unwatched.Count() = 0 then all = itemsAt(base, invalid) ?? []
+        if deck = invalid and unwatched.Count() = 0
+            page = regularFirstPage(seriesId, { path: base, query: {} }, invalid, 0, 1)
+            if page <> invalid then all = page.items
+        end if
         return PlexMap.nextEpisode(deck, unwatched, all)
     end function
 
