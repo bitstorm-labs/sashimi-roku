@@ -486,9 +486,17 @@ namespace AdminDash
         return v = true
     end function
 
-    ' The server is the real guard: either of these closes the screen.
+    ' The server is the real guard: a 403 says this account is not an
+    ' administrator, which closes the screen and hides its entry.
     function isDenied(statusCode as dynamic) as boolean
-        return statusCode = 401 or statusCode = 403
+        return statusCode = 403
+    end function
+
+    ' A 401 is an expired or revoked token, not a demotion: the viewer is sent
+    ' to sign in again and keeps the Dashboard entry. Treated as a denial it
+    ' cleared isAdministrator and closed the screen without a word.
+    function isExpired(statusCode as dynamic) as boolean
+        return statusCode = 401
     end function
 
     ' ---------- Redaction ----------
