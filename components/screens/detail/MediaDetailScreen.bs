@@ -447,6 +447,13 @@ sub onItemLoaded(response as object)
     end if
     hideLoadError()
 
+    ' Another title reloaded in place (showInPlace): the last one's Request
+    ' Missing Seasons target must not carry over to a series whose own check
+    ' fails or finds nothing.
+    if m.item = invalid or response.item = invalid or m.item.Id <> response.item.Id
+        m.missingTarget = invalid
+        m.missingCheckedFor = ""
+    end if
     m.item = response.item
     item = m.item
     m.itemType = ""
