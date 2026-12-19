@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- A library row for the Info List and List view modes (#140), Apple's
+<!-- A library row for the Info List, List and Big List view modes (#140), Apple's
      LibraryItemRow at its tvOS scale. Info List (176 high): a 96x144 cover,
      the title, "2016 · 1h 56m · 7.9" and two lines of plot. List (72 high):
-     the title, its year on the right and a watched check. The content's
+     the title, its year on the right and a watched check. Big List (261
+     high): Info List with a 150x225 cover, bigger type and four lines of
+     plot. The content's
      rowMode says which; the size comes from LibraryView.layout. -->
 <component name="LibraryRowItem" extends="Group">
     <interface>

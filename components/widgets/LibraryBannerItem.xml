@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- A library's Banner view mode (#140): one wide banner per row. The art
+     is LibraryView.imageChoice's: Jellyfin's Banner (which carries the
+     title), else the backdrop or thumb (Plex: its art) with the title
+     written over a dimmed picture, else a title card. Fields are read off
+     the ContentNode LibraryScreen builds (HDPosterUrl, titleOver,
+     shortDescriptionLine1, played). -->
+<component name="LibraryBannerItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onItemContentChanged" />
+        <field id="focusPercent" type="float" onChange="onFocusChanged" />
+        <field id="gridHasFocus" type="boolean" value="true" onChange="onFocusChanged" />
+    </interface>
+    <children>
+        <!-- Inset from the 1590x284 cell; the focus scale is kept small
+             (1.015) so the 1560-wide card stays inside the cell, which the
+             grid clips. -->
+        <Group id="cardContent" translation="[15, 12]">
+            <MaskGroup id="cardMask" maskUri="pkg:/images/hero_mask_r24.png"
+                       maskSize="[1560, 260]" scaleRotateCenter="[780, 130]">
+                <!-- Below opacity 1: a fully opaque Rectangle in a MaskGroup
+                     draws unmasked on low-end Rokus. -->
+                <Rectangle id="cardBg" width="1560" height="260" color="#1F1F24" opacity="0.99" />
+                <Poster id="image" width="1560" height="260" loadWidth="1560" loadHeight="260"
+                        loadDisplayMode="scaleToZoom" />
+                <Rectangle id="titleScrim" width="1560" height="260" color="#000000" opacity="0.45" visible="false" />
+                <Label id="titleLabel" text="" color="#FFFFFF" width="1300" height="260"
+                       translation="[48, 0]" vertAlign="center" maxLines="2" wrap="true" visible="false">
+                    <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="44" />
+                </Label>
+                <Rectangle id="dimOverlay" width="1560" height="260" color="#000000" opacity="0.3" />
+            </MaskGroup>
+            <Poster id="focusRing" uri="pkg:/images/focus_ring_r16.9.png" width="1560" height="260"
+                    scaleRotateCenter="[780, 130]" opacity="0.0" />
+            <Poster id="watchedBadge" uri="pkg:/images/watched_circle.png" width="36" height="36"
+                    translation="[1508, 16]" visible="false" />
+        </Group>
+    </children>
+</component>

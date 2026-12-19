@@ -2,7 +2,8 @@
 ' against the transpiled module. The modes, their keys and the Info List line
 ' are the Apple client's (LibraryViewModeTests): Poster until a library is
 ' given another, an unknown stored key falls back to Poster, only the list
-' modes are rows, and the line leaves out what the item does not have.
+' modes are rows, and the line leaves out what the item does not have. Big
+' List and Banner are the issue's two further modes, after Apple's four.
 
 sub main()
     t = { passed: 0, failed: 0 }
@@ -49,7 +50,13 @@ function joined(a as object) as string
 end function
 
 sub testModes(t as object)
-    eq(t, "Apple's four modes in Apple's order", joined(LibraryView_all()), "poster,thumbnails,infoList,list")
+    eq(t, "Apple's four modes in Apple's order, then Big List and Banner", joined(LibraryView_all()), "poster,thumbnails,infoList,list,bigList,banner")
+    eq(t, "Big List label", LibraryView_label("bigList"), "Big List")
+    eq(t, "Banner label", LibraryView_label("banner"), "Banner")
+    eq(t, "a stored Big List reads back", LibraryView_fromKey("bigList"), "bigList")
+    eq(t, "a stored Banner reads back", LibraryView_fromKey("banner"), "banner")
+    eq(t, "Big List is rows", LibraryView_isList("bigList"), true)
+    eq(t, "Banner is art, not text rows", LibraryView_isList("banner"), false)
     eq(t, "Poster label", LibraryView_label("poster"), "Poster")
     eq(t, "Thumbnails label", LibraryView_label("thumbnails"), "Thumbnails")
     eq(t, "Info List label", LibraryView_label("infoList"), "Info List")
@@ -57,7 +64,7 @@ sub testModes(t as object)
 
     eq(t, "nothing stored is Poster", LibraryView_fromKey(""), "poster")
     eq(t, "invalid is Poster", LibraryView_fromKey(invalid), "poster")
-    eq(t, "an unknown stored mode falls back to Poster", LibraryView_fromKey("banner"), "poster")
+    eq(t, "an unknown stored mode falls back to Poster", LibraryView_fromKey("wall"), "poster")
     eq(t, "a non-string is Poster", LibraryView_fromKey(3), "poster")
     eq(t, "a stored mode reads back", LibraryView_fromKey("infoList"), "infoList")
     eq(t, "keys are case-sensitive like Apple's rawValues", LibraryView_fromKey("InfoList"), "poster")
@@ -114,16 +121,33 @@ sub testLayout(t as object)
     eq(t, "list: denser than info list", l.itemSize[1] < il.itemSize[1], true)
     eq(t, "list: more rows on screen", l.numRows > il.numRows, true)
 
+    bl = LibraryView_layout("bigList", false)
+    eq(t, "big list: row component", bl.component, "LibraryRowItem")
+    eq(t, "big list: one column", bl.numColumns, 1)
+    eq(t, "big list: 1590 wide", rowWidth(bl), 1590)
+    eq(t, "big list: taller rows than info list", bl.itemSize[1] > il.itemSize[1], true)
+    eq(t, "big list: a bigger cover than info list", bl.imageWidth > il.imageWidth, true)
+    eq(t, "big list: a 2:3 cover", bl.imageWidth * 3, bl.imageHeight * 2)
+    eq(t, "big list: the cover fits the row", bl.imageHeight < bl.itemSize[1], true)
+
+    bn = LibraryView_layout("banner", false)
+    eq(t, "banner: banner component", bn.component, "LibraryBannerItem")
+    eq(t, "banner: one per row", bn.numColumns, 1)
+    eq(t, "banner: 1590 wide", rowWidth(bn), 1590)
+    eq(t, "banner: card plus 15px insets fills the cell", bn.imageWidth + 30, bn.itemSize[0])
+    eq(t, "banner: banner-shaped (5:1 to 6.5:1)", bn.imageWidth >= bn.imageHeight * 5 and bn.imageWidth <= bn.imageHeight * 6.5, true)
+    eq(t, "banner: art asked for at the card's width", bn.imageWidth, 1560)
+
     ' The new modes' rows end above the bottom of a 1080 screen from y 120.
     ' (Poster keeps the grid it always had, whose third row runs off the
     ' bottom edge as a hint that there is more.)
-    for each mode in ["thumbnails", "infoList", "list"]
+    for each mode in ["thumbnails", "infoList", "list", "bigList", "banner"]
         g = LibraryView_layout(mode, false)
         h = g.numRows * g.itemSize[1] + (g.numRows - 1) * g.itemSpacing[1]
         eq(t, mode + ": fits under the header", 120 + h <= 1040, true)
     end for
 
-    eq(t, "an unknown mode lays out as Poster", LibraryView_layout("banner", false).component, "GridItem")
+    eq(t, "an unknown mode lays out as Poster", LibraryView_layout("wall", false).component, "GridItem")
 end sub
 
 sub testImageChoice(t as object)
@@ -146,6 +170,28 @@ sub testImageChoice(t as object)
     eq(t, "list draws no art", LibraryView_imageChoice(full, "list").imageType, "")
     eq(t, "poster with no art", LibraryView_imageChoice(bare, "poster").imageType, "")
     eq(t, "not an item", LibraryView_imageChoice(invalid, "poster").imageType, "")
+    eq(t, "big list cover is Primary", LibraryView_imageChoice(full, "bigList").imageType, "Primary")
+    eq(t, "poster art carries no title over it", LibraryView_imageChoice(full, "poster").titleOver, false)
+
+    banner = ParseJson("{""Id"":""s"",""ImageTags"":{""Primary"":""p1"",""Thumb"":""t1"",""Banner"":""n1""},""BackdropImageTags"":[""b1""]}")
+    c = LibraryView_imageChoice(banner, "banner")
+    eq(t, "banner mode takes the Banner", c.imageType, "Banner")
+    eq(t, "with its tag", c.tag, "n1")
+    eq(t, "a banner has its title in it", c.titleOver, false)
+    c = LibraryView_imageChoice(full, "banner")
+    eq(t, "no banner: the backdrop", c.imageType, "Backdrop")
+    eq(t, "no banner: the title goes over it", c.titleOver, true)
+    thumbOnly = ParseJson("{""Id"":""m"",""ImageTags"":{""Primary"":""p1"",""Thumb"":""t1""}}")
+    c = LibraryView_imageChoice(thumbOnly, "banner")
+    eq(t, "no banner or backdrop: the thumb", c.imageType, "Thumb")
+    eq(t, "the title over the thumb", c.titleOver, true)
+    c = LibraryView_imageChoice(posterOnly, "banner")
+    eq(t, "only a poster: a title card, never a cropped poster", c.imageType, "")
+    eq(t, "the title card shows the title", c.titleOver, true)
+    plex = ParseJson("{""Id"":""1"",""PlexThumb"":""/t"",""PlexArt"":""/a"",""ImageTags"":{""Primary"":""9"",""Banner"":""9"",""Backdrop"":""9""},""BackdropImageTags"":[""9""]}")
+    c = LibraryView_imageChoice(plex, "banner")
+    eq(t, "Plex: its art, not a banner", c.imageType, "Backdrop")
+    eq(t, "Plex: the title over the art", c.titleOver, true)
 end sub
 
 sub testInfoLine(t as object)
@@ -180,17 +226,23 @@ end sub
 sub testMenu(t as object)
     eq(t, "root button names the current mode", LibraryView_menuButton("infoList"), "View: Info List")
     eq(t, "root button with nothing stored", LibraryView_menuButton(""), "View: Poster")
+    eq(t, "root button for Banner", LibraryView_menuButton("banner"), "View: Banner")
 
     b = LibraryView_menuButtons("thumbnails")
-    eq(t, "four modes and Cancel", b.count(), 5)
-    eq(t, "Cancel last", b[4], "Cancel")
+    eq(t, "six modes and Cancel", b.count(), 7)
+    eq(t, "Apple's four first", b[3], "List")
+    eq(t, "then Big List", b[4], "Big List")
+    eq(t, "then Banner", b[5], "Banner")
+    eq(t, "Cancel last", b[6], "Cancel")
     eq(t, "the current mode is ticked", b[1], "Thumbnails  " + Chr(10003))
     eq(t, "the others are not", b[0], "Poster")
 
     eq(t, "button 0 picks Poster", LibraryView_pick(0), "poster")
     eq(t, "button 2 picks Info List", LibraryView_pick(2), "infoList")
     eq(t, "button 3 picks List", LibraryView_pick(3), "list")
-    eq(t, "Cancel picks nothing", LibraryView_pick(4), "")
+    eq(t, "button 4 picks Big List", LibraryView_pick(4), "bigList")
+    eq(t, "button 5 picks Banner", LibraryView_pick(5), "banner")
+    eq(t, "Cancel picks nothing", LibraryView_pick(6), "")
     eq(t, "no button picks nothing", LibraryView_pick(-1), "")
     eq(t, "invalid picks nothing", LibraryView_pick(invalid), "")
 end sub

@@ -326,6 +326,9 @@ sub onItemsLoaded(response as object)
             posterUrl: artUrl(item, "poster")
             wideUrl: artUrl(item, "thumbnails")
             coverUrl: artUrl(item, "infoList")
+            bigCoverUrl: artUrl(item, "bigList")
+            bannerUrl: artUrl(item, "banner")
+            titleOver: LibraryView.imageChoice(item, "banner").titleOver
             rowMode: m.viewMode
             infoLine: LibraryView.infoLine(item)
             played: LibraryView.played(item)
@@ -412,12 +415,15 @@ function artUrl(item as object, mode as string) as string
     if choice.imageType = "Thumb" then return ImageUrl.thumb(itemId, w, ImageUrl.tagOf(item, "Thumb"))
     if choice.imageType = "Backdrop" then return ImageUrl.backdrop(itemId, w, ImageUrl.backdropTag(item))
     if choice.imageType = "Primary" then return ImageUrl.primary(itemId, w, ImageUrl.primaryTag(item))
+    if choice.imageType = "Banner" then return ImageUrl.banner(itemId, w, ImageUrl.tagOf(item, "Banner"))
     return ""
 end function
 
 function modeUrl(child as object) as string
     if m.viewMode = "thumbnails" then return child.wideUrl
     if m.viewMode = "infoList" then return child.coverUrl
+    if m.viewMode = "bigList" then return child.bigCoverUrl
+    if m.viewMode = "banner" then return child.bannerUrl
     if m.viewMode = "list" then return ""
     return child.posterUrl
 end function

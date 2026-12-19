@@ -2,12 +2,24 @@ import "pkg:/source/utils/LibraryView.bs"
 import "pkg:/source/utils/Theme.bs"
 
 const PAD = 24
-const COVER_W = 96
 const BADGE = 29
+
+' Type and placement per row mode. Info List is Apple's LibraryItemRow at its
+' tvOS scale; Big List is the same row for the couch (#140). The cover's size
+' is LibraryView.layout's imageWidth/imageHeight, the art's request size.
+function rowStyle(mode as string) as object
+    if mode = "bigList"
+        return { titleSize: 36, detailSize: 26, coverY: 18, titleY: 22, metaY: 74, plotY: 116, plotLines: 4 }
+    else if mode = "infoList"
+        return { titleSize: 28, detailSize: 22, coverY: 16, titleY: 16, metaY: 56, plotY: 90, plotLines: 2 }
+    end if
+    return { titleSize: 26, detailSize: 22 }
+end function
 
 sub init()
     m.rowBg = m.top.findNode("rowBg")
     m.coverMask = m.top.findNode("coverMask")
+    m.coverBg = m.top.findNode("coverBg")
     m.cover = m.top.findNode("cover")
     m.titleLabel = m.top.findNode("titleLabel")
     m.metaLabel = m.top.findNode("metaLabel")
@@ -18,8 +30,8 @@ sub init()
     m.initialized = true
 end sub
 
-' The grid recycles cells, and the same component draws both modes: every
-' node's text, visibility and place is set on every item.
+' The grid recycles cells, and the same component draws three modes: every
+' node's text, size, visibility and place is set on every item.
 sub onItemContentChanged()
     if m.initialized = invalid then return
     content = m.top.itemContent
@@ -27,10 +39,15 @@ sub onItemContentChanged()
 
     rowMode = ""
     if content.doesExist("rowMode") then rowMode = content.rowMode
-    info = (LibraryView.fromKey(rowMode) = "infoList")
-    if info then size = LibraryView.layout("infoList", false).itemSize else size = LibraryView.layout("list", false).itemSize
-    m.w = size[0]
-    m.h = size[1]
+    mode = LibraryView.fromKey(rowMode)
+    if mode <> "infoList" and mode <> "bigList" then mode = "list"
+    info = (mode <> "list")
+    g = LibraryView.layout(mode, false)
+    st = rowStyle(mode)
+    m.w = g.itemSize[0]
+    m.h = g.itemSize[1]
+    m.titleLabel.font.size = st.titleSize
+    m.yearLabel.font.size = st.detailSize
     m.rowBg.width = m.w
     m.rowBg.height = m.h
     played = content.doesExist("played") and content.played = true
@@ -49,12 +66,23 @@ sub onItemContentChanged()
 
     if info
         m.coverMask.visible = true
+        m.coverMask.maskSize = [g.imageWidth, g.imageHeight]
+        m.coverMask.translation = [PAD, st.coverY]
+        m.coverBg.width = g.imageWidth
+        m.coverBg.height = g.imageHeight
+        m.cover.width = g.imageWidth
+        m.cover.height = g.imageHeight
+        m.cover.loadWidth = g.imageWidth
+        m.cover.loadHeight = g.imageHeight
         uri = ""
         if content.HDPosterUrl <> invalid then uri = content.HDPosterUrl
         m.cover.uri = uri
-        textX = PAD + COVER_W + 24
+        textX = PAD + g.imageWidth + 24
         textW = edgeX - textX
-        m.titleLabel.translation = [textX, 16]
+        m.metaLabel.font.size = st.detailSize
+        m.overviewLabel.font.size = st.detailSize
+        m.overviewLabel.maxLines = st.plotLines
+        m.titleLabel.translation = [textX, st.titleY]
         m.titleLabel.width = textW
         m.titleLabel.height = 0
         m.titleLabel.vertAlign = "top"
@@ -63,7 +91,7 @@ sub onItemContentChanged()
         if content.doesExist("infoLine") and content.infoLine <> invalid then meta = content.infoLine
         m.metaLabel.text = meta
         m.metaLabel.visible = (meta <> "")
-        m.metaLabel.translation = [textX, 56]
+        m.metaLabel.translation = [textX, st.metaY]
         m.metaLabel.width = textW
 
         overview = ""
@@ -71,7 +99,7 @@ sub onItemContentChanged()
         m.overviewLabel.text = overview
         m.overviewLabel.visible = (overview <> "")
         ' The plot moves up into the meta line's place when there is none.
-        if meta <> "" then m.overviewLabel.translation = [textX, 90] else m.overviewLabel.translation = [textX, 56]
+        if meta <> "" then m.overviewLabel.translation = [textX, st.plotY] else m.overviewLabel.translation = [textX, st.metaY]
         m.overviewLabel.width = textW
         m.yearLabel.visible = false
         m.yearLabel.text = ""

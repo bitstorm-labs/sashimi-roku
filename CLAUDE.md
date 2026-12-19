@@ -163,11 +163,13 @@ texts out of the staged package); `source/utils/ServerSwitch.bs` is Switch
 Server's "More Plex servers" (the account's unsaved servers, their labels,
 the dialog's rows, when plex.tv is asked and whose answer is kept).
 `source/utils/LibraryView.bs` is a library's view mode (#140, Apple's
-LibraryViewMode: Poster, Thumbnails, Info List, List), remembered per user per
+LibraryViewMode: Poster, Thumbnails, Info List, List, then the issue's Big
+List and Banner), remembered per user per
 library on the device and not synced: the grid geometry and item component
 per mode, the art each mode asks for and at what width, the Info List line,
 and the `*` menu's View dialog. LibraryScreen swaps its MarkupGrid node when a
-mode needs another item component (`LibraryThumbItem`, `LibraryRowItem`).
+mode needs another item component (`LibraryThumbItem`, `LibraryRowItem`,
+`LibraryBannerItem`).
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a
