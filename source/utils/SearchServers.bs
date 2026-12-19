@@ -1,11 +1,18 @@
 import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/Filmography.bs"
 
 ' Search across every added server (Jellyfin and Plex). Which servers a
-' search asks, the request each one gets, and the per-server groups the
-' screen draws: the active server's group first, then the others in saved
-' order; a server that did not answer, failed, or found nothing has no
-' group. Pure over saved-server entries (Servers.getAll()) so
-' tests/SearchServersTests.brs can run it off-device.
+' search asks, the request each one gets, and the cards the screen draws,
+' Apple's way (ServerMediaResultGrouping + SearchResultGrouping): the same
+' title on several servers is one card with an "N servers" badge; "same
+' title" is type | year | folded name (Filmography.titleKey, Apple's
+' titleKey); cards keep the order titles first appear in the servers'
+' results taken in saved-server order, Movies first, then TV Shows, then
+' anything else. A card's sources put the active server first, then the
+' rest by name; the first source is the one it opens on. Apple asks only
+' Jellyfin servers; this asks Plex servers too. A server that does not
+' answer or fails just contributes nothing. Pure over saved-server entries
+' (Servers.getAll()) so tests/SearchServersTests.brs can run it off-device.
 namespace SearchServers
 
     ' Another server gets this long to answer before its group is left out.
@@ -26,12 +33,19 @@ namespace SearchServers
                 if type(s) = "roAssociativeArray" and s.id = activeId then active = s
             end for
         end if
-        out = [{ id: activeId, kind: ServerKind.kindOf(active), label: label(active), active: true, server: invalid }]
+        ' pos: the saved order, which decides card order (the active server
+        ' keeps its own place there; -1 when it is not in the list).
+        out = [{ id: activeId, kind: ServerKind.kindOf(active), label: label(active), active: true, server: invalid, pos: -1 }]
         if type(list) <> "roArray" then return out
-        for each s in list
-            if type(s) = "roAssociativeArray" and ServerKind.text(s.id) <> "" and s.id <> activeId
-                srv = requestServer(s)
-                if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), active: false, server: srv })
+        for i = 0 to list.Count() - 1
+            s = list[i]
+            if type(s) = "roAssociativeArray" and ServerKind.text(s.id) <> ""
+                if s.id = activeId
+                    out[0].pos = i
+                else
+                    srv = requestServer(s)
+                    if srv <> invalid then out.Push({ id: s.id, kind: srv.kind, label: label(s), active: false, server: srv, pos: i })
+                end if
             end if
         end for
         return out
@@ -79,16 +93,84 @@ namespace SearchServers
     end function
 
     ' answers: { <serverId>: { success, items } } for the query on screen.
-    ' Returns [{ id, label, active, items }] in target order.
-    function groups(targetList as object, answers as object) as object
-        out = []
+    ' Returns the cards: [{ key, type, sources: [{ serverId, active, label,
+    ' item }] }], in Apple's order (see the top of this file). One source per
+    ' server: two library copies on one server keep the better one
+    ' (Filmography.isBetter, Apple's isBetter).
+    function cards(targetList as object, answers as object) as object
+        ordered = []
         for each tg in targetList
+            ordered.Push(tg)
+        end for
+        ordered.SortBy("pos")
+        keyOrder = []
+        byKey = {}
+        byKey.SetModeCaseSensitive()
+        for each tg in ordered
             a = answers[tg.id]
-            if type(a) = "roAssociativeArray" and a.success = true and type(a.items) = "roArray" and a.items.Count() > 0
-                out.Push({ id: tg.id, label: tg.label, active: tg.active, items: a.items })
+            if type(a) = "roAssociativeArray" and a.success = true and type(a.items) = "roArray"
+                for each item in a.items
+                    if type(item) = "roAssociativeArray" and item.Name <> invalid
+                        k = Filmography.titleKey(item)
+                        c = byKey[k]
+                        if c = invalid
+                            c = { key: k, type: ServerKind.text(item.Type), best: {}, servers: [] }
+                            byKey[k] = c
+                            keyOrder.Push(k)
+                        end if
+                        current = c.best[tg.id]
+                        if current = invalid
+                            c.servers.Push(tg)
+                            c.best[tg.id] = item
+                        else if Filmography.isBetter(item, current)
+                            c.best[tg.id] = item
+                        end if
+                    end if
+                end for
             end if
         end for
+
+        movies = []
+        shows = []
+        others = []
+        for each k in keyOrder
+            c = byKey[k]
+            card = { key: k, type: c.type, sources: sources(c) }
+            if c.type = "Movie"
+                movies.Push(card)
+            else if c.type = "Series"
+                shows.Push(card)
+            else
+                others.Push(card)
+            end if
+        end for
+        out = []
+        out.Append(movies)
+        out.Append(shows)
+        out.Append(others)
         return out
+    end function
+
+    ' The active server first, then by server name, case ignored (Apple's
+    ' source order). Insertion sort: a card has a handful of sources.
+    function sources(c as object) as object
+        list = []
+        for each tg in c.servers
+            src = { serverId: tg.id, active: tg.active, label: tg.label, item: c.best[tg.id] }
+            i = list.Count()
+            list.Push(src)
+            while i > 0 and sourceBefore(src, list[i - 1])
+                list[i] = list[i - 1]
+                list[i - 1] = src
+                i = i - 1
+            end while
+        end for
+        return list
+    end function
+
+    function sourceBefore(a as object, b as object) as boolean
+        if a.active <> b.active then return a.active
+        return LCase(a.label) < LCase(b.label)
     end function
 
     function answeredCount(targetList as object, answers as object) as integer
@@ -109,39 +191,24 @@ namespace SearchServers
         return true
     end function
 
-    ' Every library item shown, for Seerr's "Not in your library" merge.
-    function allItems(groupList as object) as object
+    ' Every library item found, every server's copy, for Seerr's "Not in
+    ' your library" merge.
+    function allItems(cardList as object) as object
         out = []
-        for each g in groupList
-            out.Append(g.items)
+        for each c in cardList
+            for each src in c.sources
+                out.Push(src.item)
+            end for
         end for
         return out
     end function
 
-    function totalCount(groupList as object) as integer
-        n = 0
-        for each g in groupList
-            n = n + g.items.Count()
-        end for
-        return n
-    end function
-
-    ' `12 results for "dune"`, and with more than one server's group
-    ' `12 results for "dune" · 8 on Server A · 4 on Server B`.
-    function statusLine(groupList as object, query as string) as string
-        line = totalCount(groupList).ToStr() + " results for " + Chr(34) + query + Chr(34)
-        if groupList.Count() < 2 then return line
-        for each g in groupList
-            line = line + " " + Chr(183) + " " + g.items.Count().ToStr() + " on " + g.label
-        end for
-        return line
-    end function
-
-    ' What a card from a group says about its server: nothing while only one
-    ' server's group shows, the server's name once there are several.
-    function cardPills(groupList as object, g as object) as object
-        if groupList.Count() < 2 then return []
-        return [g.label]
+    ' Apple's availability badge: "N servers" on a title more than one
+    ' server has, nothing otherwise.
+    function cardPills(card as object) as object
+        n = card.sources.Count()
+        if n < 2 then return []
+        return [n.ToStr() + " servers"]
     end function
 
 end namespace

@@ -11,11 +11,11 @@ import "pkg:/source/utils/SearchServers.bs"
 ' Recent Searches (max 10, newest first).
 '
 ' With more than one server added, a query goes to every one of them,
-' Jellyfin and Plex (SearchServers): the active server's results first, then
-' each other server's, a group per server, its name on the cards. A server
-' that doesn't answer, fails or finds nothing just has no group. Picking a
-' title from another server switches to it (MainScene's switch path) and
-' opens the title there.
+' Jellyfin and Plex, and the results are drawn Apple's way (SearchServers):
+' a title several servers have is one card with an "N servers" badge. A
+' server that doesn't answer or fails just adds nothing. A card opens on the
+' active server when it has the title, else on its first other server,
+' switching to that server first (MainScene's switch path).
 
 sub init()
     m.keyboard = m.top.findNode("keyboard")
@@ -217,15 +217,15 @@ sub onServerAnswer(serverId as string, response as object)
     items = []
     if response.success = true and response.items <> invalid then items = response.items
     m.answers[serverId] = { success: response.success = true, items: items }
-    groups = SearchServers.groups(m.targets, m.answers)
-    m.libraryItems = SearchServers.allItems(groups)
+    cardList = SearchServers.cards(m.targets, m.answers)
+    m.libraryItems = SearchServers.allItems(cardList)
     allIn = SearchServers.answeredCount(m.targets, m.answers) >= m.targets.count()
     ' Seerr's half waits for every library's, so nothing shows in both.
     if allIn and not m.seerrAsked and Seerr.isActive(m.global.seerrState)
         m.seerrAsked = true
         m.seerrTask.request = { action: "search", query: m.currentQuery, library: m.libraryItems }
     end if
-    if groups.count() > 0
+    if cardList.count() > 0
         renderResults()
         return
     end if
@@ -257,15 +257,14 @@ sub onSeerrResponse()
     if m.seerrItems.count() > 0 or m.libraryItems.count() > 0 then renderResults()
 end sub
 
-' The library's results, a group per server (the active one first), then
-' Seerr's for titles no library has, each with its status pill. One grid:
-' MarkupGrid draws section nodes as blank cards on device, so the heading
-' line names the groups and each card from a group carries its server's
-' name once there is more than one.
+' The library's cards (movies, then shows), then Seerr's for titles no
+' library has, each with its status pill. One grid: MarkupGrid draws section
+' nodes as blank cards on device, so the heading line says where the second
+' group starts instead of a divider.
 sub renderResults()
-    groups = SearchServers.groups(m.targets, m.answers)
-    total = SearchServers.totalCount(groups)
-    m.statusLabel.text = SearchServers.statusLine(groups, m.currentQuery)
+    cardList = SearchServers.cards(m.targets, m.answers)
+    total = cardList.count()
+    m.statusLabel.text = str(total).Trim() + " results for " + chr(34) + m.currentQuery + chr(34)
     ' A server answering late rebuilds the grid; keep the viewer's place.
     refocus = -1
     if m.resultsGrid.isInFocusChain() then refocus = m.resultsGrid.itemFocused
@@ -273,47 +272,49 @@ sub renderResults()
     m.gridContent = CreateObject("roSGNode", "ContentNode")
     target = m.gridContent
 
-    for each g in groups
-        tg = m.targetById[g.id]
-        pills = SearchServers.cardPills(groups, g)
-        for each item in g.items
-            child = target.createChild("ContentNode")
+    for each card in cardList
+        ' The card shows, and opens, its first source: the active server's
+        ' copy when it has one.
+        src = card.sources[0]
+        tg = m.targetById[src.serverId]
+        pills = SearchServers.cardPills(card)
+        item = src.item
+        child = target.createChild("ContentNode")
 
-            ' YouTube channels render as circles with cleaned names (tvOS parity)
-            isYT = YT.isItem(item)
+        ' YouTube channels render as circles with cleaned names (tvOS parity)
+        isYT = YT.isItem(item)
 
-            title = ""
-            if item.Name <> invalid then title = item.Name
-            if isYT then title = YT.cleanTitle(title)
-            child.shortDescriptionLine1 = title
+        title = ""
+        if item.Name <> invalid then title = item.Name
+        if isYT then title = YT.cleanTitle(title)
+        child.shortDescriptionLine1 = title
 
-            subtitle = ""
-            if not isYT
-                if item.ProductionYear <> invalid
-                    subtitle = str(item.ProductionYear).Trim()
-                end if
-                if item.Type <> invalid
-                    if subtitle <> "" then subtitle += " - "
-                    subtitle += item.Type
-                end if
+        subtitle = ""
+        if not isYT
+            if item.ProductionYear <> invalid
+                subtitle = str(item.ProductionYear).Trim()
             end if
-            child.shortDescriptionLine2 = subtitle
-
-            itemId = ""
-            if item.Id <> invalid then itemId = item.Id
-            if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
-                width = 210
-                if isYT then width = 400
-                child.HDPosterUrl = posterUrl(tg, itemId, width, ImageUrl.primaryTag(item))
+            if item.Type <> invalid
+                if subtitle <> "" then subtitle += " - "
+                subtitle += item.Type
             end if
+        end if
+        child.shortDescriptionLine2 = subtitle
 
-            child.addFields({ itemJson: "", isCircular: false })
-            child.isCircular = isYT
-            if isYT then item._forceYouTube = true
-            child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item), sourcePills: pills })
-            child.itemJson = FormatJSON(item)
-            m.flat.push({ item: item, serverId: g.id, active: g.active })
-        end for
+        itemId = ""
+        if item.Id <> invalid then itemId = item.Id
+        if itemId <> "" and item.ImageTags <> invalid and item.ImageTags.Primary <> invalid
+            width = 210
+            if isYT then width = 400
+            child.HDPosterUrl = posterUrl(tg, itemId, width, ImageUrl.primaryTag(item))
+        end if
+
+        child.addFields({ itemJson: "", isCircular: false })
+        child.isCircular = isYT
+        if isYT then item._forceYouTube = true
+        child.addFields({ quality: Quality.badge(item), communityRating: Quality.rating(item), sourcePills: pills })
+        child.itemJson = FormatJSON(item)
+        m.flat.push({ item: item, serverId: src.serverId, active: src.active })
     end for
 
     if m.seerrItems.count() > 0
