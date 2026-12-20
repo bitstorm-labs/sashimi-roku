@@ -476,16 +476,6 @@ namespace AdminDash
 
     ' ---------- Admin gate ----------
 
-    ' Only a real boolean true opens the screen.
-    function isAdministrator(user as dynamic) as boolean
-        if type(user) <> "roAssociativeArray" then return false
-        p = user.Policy
-        if type(p) <> "roAssociativeArray" then return false
-        v = p.IsAdministrator
-        if type(v) <> "Boolean" and type(v) <> "roBoolean" then return false
-        return v = true
-    end function
-
     ' The server is the real guard: a 403 says this account is not an
     ' administrator, which closes the screen and hides its entry.
     function isDenied(statusCode as dynamic) as boolean

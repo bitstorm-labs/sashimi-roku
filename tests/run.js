@@ -66,6 +66,7 @@ const suites = {
     'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs'],
     'RedactTests.brs': ['out/source/utils/Redact.brs'],
     'GuideWindowTests.brs': ['out/source/utils/GuideWindow.brs'],
+    'ServersTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Servers.brs'],
     'HttpTests.brs': ['out/source/utils/Redact.brs', 'out/source/utils/Http.brs']
 };
 

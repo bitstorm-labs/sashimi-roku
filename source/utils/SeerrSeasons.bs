@@ -103,15 +103,6 @@ namespace SeerrSeasons
         return Seerr.sortedUnique(nums, true)
     end function
 
-    function allMissingSelected(p as object) as boolean
-        miss = missing(p)
-        if miss.count() = 0 then return false
-        for each n in miss
-            if not isSelected(p, n) then return false
-        end for
-        return true
-    end function
-
     function buttonTitle(p as object) as string
         c = requestSeasons(p).count()
         if c = 1 then return tr("Request 1 season")
@@ -136,17 +127,6 @@ namespace SeerrSeasons
             sel.Append(p.selected)
             key = Seerr.numStr(n)
             if sel.DoesExist(key) then sel.Delete(key) else sel[key] = true
-        end if
-        return { seasons: p.seasons, selected: sel, partial: p.partial }
-    end function
-
-    function setAllMissing(p as object, turnOn as boolean) as object
-        sel = {}
-        if turnOn
-            sel.Append(p.selected)
-            for each k in missing(p)
-                sel[Seerr.numStr(k)] = true
-            end for
         end if
         return { seasons: p.seasons, selected: sel, partial: p.partial }
     end function

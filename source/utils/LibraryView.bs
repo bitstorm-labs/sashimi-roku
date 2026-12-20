@@ -40,13 +40,6 @@ namespace LibraryView
         return "poster"
     end function
 
-    ' Info List, List and Big List lay items out as text rows (LibraryRowItem);
-    ' Poster, Thumbnails and Banner are art (one banner per row is still art).
-    function isList(mode as dynamic) as boolean
-        m2 = LibraryView.fromKey(mode)
-        return m2 = "infoList" or m2 = "list" or m2 = "bigList"
-    end function
-
     ' ---- Persistence (registry section LibraryView.section()) ----
 
     function section() as string
@@ -175,13 +168,6 @@ namespace LibraryView
         minutes = totalMinutes - hours * 60
         if hours > 0 then return I18n.fmt(tr("%1h %2m"), [hours, minutes])
         return tr("%1m").Replace("%1", minutes.toStr())
-    end function
-
-    function year(item as dynamic) as string
-        if type(item) <> "roAssociativeArray" then return ""
-        y = LibraryView.whole(item.ProductionYear)
-        if y <= 0 then return ""
-        return y.toStr()
     end function
 
     function played(item as dynamic) as boolean

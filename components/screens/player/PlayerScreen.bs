@@ -96,7 +96,6 @@ sub init()
     m.stationPausedAt = -1
     m.behindLiveSecs = 0
     m.okHeld = false
-    m.channelMenu = false
     m.okHoldTimer = m.top.findNode("okHoldTimer")
     m.upNextCard = m.top.findNode("upNextCard")
     m.upNextUntil = 0
@@ -1948,14 +1947,10 @@ end sub
 
 sub updateScrubber()
     if m.seeking
-        previewScrubber(m.seekTarget)
+        drawScrubber(m.seekTarget)
         return
     end if
     drawScrubber(m.video.position)
-end sub
-
-sub previewScrubber(target as dynamic)
-    drawScrubber(target)
 end sub
 
 sub drawScrubber(position as dynamic)
@@ -2184,7 +2179,7 @@ sub seekBy(dir as integer)
     m.seekTarget = m.seekTarget + dir * m.seekStep
     if m.seekTarget < 0 then m.seekTarget = 0
     if m.durationSecs > 0 and m.seekTarget > m.durationSecs - 2 then m.seekTarget = m.durationSecs - 2
-    previewScrubber(m.seekTarget)
+    drawScrubber(m.seekTarget)
     m.seekTimer.control = "stop"
     m.seekTimer.control = "start"
 end sub
@@ -2963,7 +2958,6 @@ end function
 sub onOkHold()
     m.okHeld = true
     hideStationBanner()
-    m.channelMenu = true
     openMenu("channelOptions")
 end sub
 
@@ -3080,7 +3074,6 @@ end sub
 function leaveChannelMenu() as boolean
     if not isChannelMode() then return false
     m.zone = "scrub"
-    m.channelMenu = false
     hideStationBanner()
     return true
 end function

@@ -92,7 +92,6 @@ sub testDefaults(t as object)
     end for
     eq(t, "never specials", specials, false)
     eq(t, "button", SeerrSeasons_buttonTitle(p), "Request 2 seasons")
-    eq(t, "all missing selected", SeerrSeasons_allMissingSelected(p), true)
 end sub
 
 sub testServerRun(t as object)
@@ -107,13 +106,10 @@ sub testToggle(t as object)
     p = SeerrSeasons_plan(loveIsBlind(), nowSecs())
     p = SeerrSeasons_toggle(p, 11)
     eq(t, "unticked", joined(SeerrSeasons_requestSeasons(p)), "10")
-    eq(t, "not all", SeerrSeasons_allMissingSelected(p), false)
     eq(t, "one season", SeerrSeasons_buttonTitle(p), "Request 1 season")
     p = SeerrSeasons_toggle(p, 5)
     eq(t, "a season on the server can't be ticked", joined(SeerrSeasons_requestSeasons(p)), "10")
-    p = SeerrSeasons_setAllMissing(p, true)
-    eq(t, "all missing", joined(SeerrSeasons_requestSeasons(p)), "10,11")
-    p = SeerrSeasons_setAllMissing(p, false)
+    p = SeerrSeasons_toggle(p, 10)
     eq(t, "none", SeerrSeasons_requestSeasons(p).count(), 0)
     eq(t, "nothing to send", Seerr_showRequestBody(1, SeerrSeasons_requestSeasons(p)) = invalid, true)
 end sub

@@ -61,16 +61,6 @@ namespace ListsModel
         return cards(items).count()
     end function
 
-    ' The playlist dto is taken only to make the point: its ItemIds are not
-    ' the viewer's titles.
-    function listCount(playlist as dynamic, items as dynamic) as integer
-        return visibleCount(items)
-    end function
-
-    function newCountFor(items as dynamic, seen as object) as integer
-        return SharedLists.newCount(displayIds(cards(items)), seen)
-    end function
-
     ' A show goes on a list as its first episode (adding the series id would
     ' add every episode): the lowest season >= 1, then the lowest episode.
     ' Specials (season 0) and episodes without numbers never anchor.
@@ -177,10 +167,6 @@ namespace ListsModel
     ' timeout or a server error says nothing about the list, so it stays.
     function isGone(code as integer) as boolean
         return code = 404
-    end function
-
-    function afterLoad(subs as object, missing as object) as object
-        return SharedLists.prune(subs, missing)
     end function
 
     ' ---------- Public / Private ----------
