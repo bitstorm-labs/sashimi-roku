@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/I18n.bs"
@@ -67,7 +68,6 @@ sub init()
     m.focus = -1
     m.col = 0
     m.scroll = 0
-    m.fonts = {}
     m.monograms = {}
 
     m.reqQueue = []
@@ -508,7 +508,7 @@ sub addRow(key as string, o as object)
         icon = group.createChild("Label")
         icon.text = o.icon
         icon.color = "#FFFFFF"
-        icon.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 40)
+        icon.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 40)
         icon.width = 56
         icon.height = h
         icon.horizAlign = "center"
@@ -533,7 +533,7 @@ sub addRow(key as string, o as object)
     title = group.createChild("Label")
     title.text = ChannelManagement.valueOr(o.title, "")
     title.color = titleColor
-    title.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 28)
+    title.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 28)
     title.width = ROW_W - textX - trailW - 40
     title.maxLines = 1
     title.ellipsizeOnBoundary = true
@@ -542,7 +542,7 @@ sub addRow(key as string, o as object)
         detail = group.createChild("Label")
         detail.text = o.detail
         detail.color = "#BFBFBF"
-        detail.font = fontOf("pkg:/fonts/Inter-Regular.ttf", 20)
+        detail.font = Ui.font("pkg:/fonts/Inter-Regular.ttf", 20)
         detail.width = ROW_W - textX - trailW - 40
         detail.maxLines = 1
         detail.ellipsizeOnBoundary = true
@@ -564,23 +564,23 @@ sub addRow(key as string, o as object)
         if trailing = "check"
             mark.text = Chr(10003)
             mark.color = Theme.accent(m.global.serverKind)
-            mark.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 34)
+            mark.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 34)
         else if trailing = "via"
             ' Checked through a rule: shown, dimmed, with its reason -- and
             ' not toggled from here (rules live in the dashboard).
             mark.text = ChannelManagement.valueOr(o.via, "") + "  " + Chr(10003)
             mark.color = "#8C8C8C"
-            mark.font = fontOf("pkg:/fonts/Inter-Regular.ttf", 22)
+            mark.font = Ui.font("pkg:/fonts/Inter-Regular.ttf", 22)
             mark.maxLines = 1
             mark.ellipsizeOnBoundary = true
         else if trailing = "chevron"
             mark.text = Chr(8250)
             mark.color = "#BFBFBF"
-            mark.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 40)
+            mark.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 40)
         else if trailing = "remove"
             mark.text = Chr(215)
             mark.color = "#BFBFBF"
-            mark.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 36)
+            mark.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 36)
         end if
     end if
 
@@ -602,7 +602,7 @@ sub addLogo(parent as object, key as string, name as string, size as integer, at
     letters = holder.createChild("Label")
     letters.text = ChannelManagement.initials(name)
     letters.color = "#FFFFFF"
-    letters.font = fontOf("pkg:/fonts/Inter-Bold.ttf", Int(size * 0.34))
+    letters.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", Int(size * 0.34))
     letters.width = size
     letters.height = size
     letters.horizAlign = "center"
@@ -661,7 +661,7 @@ sub addLogoTiles(selected as string, actionType as string)
                 none = cell.createChild("Label")
                 none.text = Chr(8856)
                 none.color = "#BFBFBF"
-                none.font = fontOf("pkg:/fonts/Inter-Regular.ttf", 56)
+                none.font = Ui.font("pkg:/fonts/Inter-Regular.ttf", 56)
                 none.width = TILE_SIZE
                 none.height = 104
                 none.horizAlign = "center"
@@ -671,7 +671,7 @@ sub addLogoTiles(selected as string, actionType as string)
             end if
             label = cell.createChild("Label")
             label.text = tile.label
-            label.font = fontOf("pkg:/fonts/Inter-Medium.ttf", 18)
+            label.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 18)
             label.width = TILE_SIZE - 12
             label.maxLines = 1
             label.ellipsizeOnBoundary = true
@@ -690,7 +690,7 @@ sub addLogoTiles(selected as string, actionType as string)
             check = cell.createChild("Label")
             check.text = Chr(10003)
             check.color = Theme.accent(m.global.serverKind)
-            check.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 28)
+            check.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 28)
             check.width = 36
             check.horizAlign = "center"
             check.translation = [TILE_SIZE - 40, 6]
@@ -714,7 +714,7 @@ sub addButtons(key as string, buttons as object)
         cell.translation = [x, 0]
         bg = cell.createChild("Poster")
         label = cell.createChild("Label")
-        label.font = fontOf("pkg:/fonts/Inter-Medium.ttf", 26)
+        label.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 26)
         label.text = b.label
         ' Sized from the drawn label; past the cap it ellipsizes.
         w = Measure.fit(label, 60, 0, 560)
@@ -738,7 +738,7 @@ sub addSection(text as string)
     label = m.content.createChild("Label")
     label.text = UCase(text)
     label.color = "#8C8C8C"
-    label.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 20)
+    label.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 20)
     label.translation = [4, m.y]
     m.y += 40
 end sub
@@ -748,13 +748,13 @@ sub addDaypartHeading(daypart as object)
     name = m.content.createChild("Label")
     name.text = ChannelManagement.valueOr(daypart.Name, "")
     name.color = "#FFFFFF"
-    name.font = fontOf("pkg:/fonts/Inter-Bold.ttf", 26)
+    name.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 26)
     name.translation = [4, m.y]
     rect = name.boundingRect()
     when = m.content.createChild("Label")
     when.text = ChannelManagement.scheduleLine(daypart)
     when.color = "#8C8C8C"
-    when.font = fontOf("pkg:/fonts/Inter-Regular.ttf", 20)
+    when.font = Ui.font("pkg:/fonts/Inter-Regular.ttf", 20)
     whenX = 4 + 16
     if rect <> invalid then whenX += rect.width
     when.translation = [whenX, m.y + 5]
@@ -765,7 +765,7 @@ sub addNote(text as string, color as string)
     label = m.content.createChild("Label")
     label.text = text
     label.color = color
-    label.font = fontOf("pkg:/fonts/Inter-Medium.ttf", 22)
+    label.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 22)
     label.width = ROW_W
     label.wrap = true
     label.maxLines = 3
@@ -775,16 +775,6 @@ sub addNote(text as string, color as string)
     if rect <> invalid and rect.height > h then h = rect.height
     m.y += h + 10
 end sub
-
-function fontOf(uri as string, size as integer) as object
-    cacheKey = uri + "#" + size.toStr()
-    if m.fonts.DoesExist(cacheKey) then return m.fonts[cacheKey]
-    f = CreateObject("roSGNode", "Font")
-    f.uri = uri
-    f.size = size
-    m.fonts[cacheKey] = f
-    return f
-end function
 
 ' ---------- Focus ----------
 

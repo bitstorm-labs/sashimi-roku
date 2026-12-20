@@ -392,8 +392,6 @@ function probeFailureMessage(code as integer) as string
     return tr("That address answered, but not as a Jellyfin server.")
 end function
 
-' Anything the user cannot act on and must never see the internals of. Callers
-' log the specifics behind #if DEBUG.
 ' The user the current request acts as: the named server's user when the
 ' request carries one (see processRequest), else the active session's.
 function requestUserId() as string
@@ -401,6 +399,8 @@ function requestUserId() as string
     return m.global.userId
 end function
 
+' Anything the user cannot act on and must never see the internals of. Callers
+' log the specifics behind #if DEBUG.
 function genericFailureMessage() as string
     return tr("Something went wrong. Try again.")
 end function
@@ -2179,7 +2179,7 @@ end sub
 ' The episodes that follow one (for the Up Next screen). With a seriesId this
 ' walks the whole series from startItemId on, so the season finale rolls over
 ' into the next season; without one it falls back to the season's siblings.
-' UpNext.queueAfter orders and filters either answer.
+' NextEpisode.queueAfter orders and filters either answer.
 sub doGetSiblingEpisodes(request as object)
     ' Chapters: auto-play-next hands these straight to the player, which has no
     ' second fetch to fall back on — without them the next episode inherits the
@@ -2420,7 +2420,6 @@ function firstRegularEpisode(seriesId as string, unplayedOnly as boolean, status
     return Quality.slim(result.Items)[0]
 end function
 
-' /Shows/NextUp for the whole Next Up row, or for one series ("" = all).
 ' Most recently finished episodes, newest first, for ContinueWatching dates.
 function recentlyPlayedEpisodesUrl(limit as integer) as string
     url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
@@ -2430,6 +2429,7 @@ function recentlyPlayedEpisodesUrl(limit as integer) as string
     return url
 end function
 
+' /Shows/NextUp for the whole Next Up row, or for one series ("" = all).
 function nextUpUrl(limit as integer, seriesId as string) as string
     url = Http.apiUrl("/Shows/NextUp")
     url += "?UserId=" + requestUserId()

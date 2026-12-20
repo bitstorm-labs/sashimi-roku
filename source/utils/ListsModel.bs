@@ -1,6 +1,7 @@
 import "pkg:/source/utils/SharedLists.bs"
 import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/UrlEncode.bs"
 
 ' Shared lists, between the server and the screens: what the API task and the
 ' Lists / list / Home screens make of Jellyfin's answers. SharedLists.bs holds
@@ -142,7 +143,7 @@ namespace ListsModel
     end function
 
     function prefsPath(userId as string) as string
-        return "/DisplayPreferences/" + SharedLists.PREFS_ID + "?userId=" + userId + "&client=" + SharedLists.PREFS_CLIENT
+        return "/DisplayPreferences/" + SharedLists.PREFS_ID + "?userId=" + UrlEncode.component(userId) + "&client=" + SharedLists.PREFS_CLIENT
     end function
 
     function subsFromPrefs(dto as dynamic) as object

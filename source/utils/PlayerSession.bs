@@ -217,9 +217,9 @@ namespace PlayerSession
     ' ends on the Up Next screen whatever Auto-Play says), or "done". Only
     ' the last two mark the item played.
     function afterEnd(isChannel as boolean, offersNext as boolean) as object
-        if isChannel then return { next: "rollChannel", markPlayed: false }
-        if offersNext then return { next: "upNext", markPlayed: true }
-        return { next: "done", markPlayed: true }
+        if isChannel then return { route: "rollChannel", markPlayed: false }
+        if offersNext then return { route: "upNext", markPlayed: true }
+        return { route: "done", markPlayed: true }
     end function
 
     function isNumber(v as dynamic) as boolean

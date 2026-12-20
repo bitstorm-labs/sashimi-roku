@@ -7,7 +7,7 @@ import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
 
-'' The Watchlist page ("Spotlight": ListSpotlight on top, the posters in one
+' The Watchlist page ("Spotlight": ListSpotlight on top, the posters in one
 ' row along the bottom, the buttons between). One "watchlist" request draws
 ' it at once with every missing title saying "Not on server"; only then, and
 ' only with a Seerr session, does a status check upgrade some to

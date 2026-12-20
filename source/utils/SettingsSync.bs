@@ -14,6 +14,7 @@
 ' `visible`) and, since phase 2, `sideMenu` (the whole combined order with
 ' each destination's `rail`), RailItems' model.
 import "pkg:/source/utils/RailItems.bs"
+import "pkg:/source/utils/UrlEncode.bs"
 
 namespace SettingsSync
 
@@ -419,7 +420,7 @@ namespace SettingsSync
     end function
 
     function prefsPath(userId as string) as string
-        return "/DisplayPreferences/" + PREFS_ID + "?userId=" + userId + "&client=" + PREFS_CLIENT
+        return "/DisplayPreferences/" + PREFS_ID + "?userId=" + UrlEncode.component(userId) + "&client=" + PREFS_CLIENT
     end function
 
     function customPrefsOf(dto as dynamic) as dynamic

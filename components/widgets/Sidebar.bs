@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Registry.bs"
@@ -50,19 +51,19 @@ sub init()
     m.firstVisible = 0
     m.expanded = false
 
-    m.wordmark.font = font("pkg:/fonts/Inter-Bold.ttf", 40)
+    m.wordmark.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 40)
     m.wordmark.color = "#FFFFFF"
 
-    m.avatarLabel.font = font("pkg:/fonts/Inter-Bold.ttf", 26)
+    m.avatarLabel.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 26)
     m.avatarLabel.color = "#FFFFFF"
     m.avatarLabel.horizAlign = "center"
     m.avatarLabel.vertAlign = "center"
 
-    m.accountLabel.font = font("pkg:/fonts/Inter-Bold.ttf", 26)
+    m.accountLabel.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 26)
     m.accountLabel.color = "#FFFFFF"
-    m.accountSub.font = font("pkg:/fonts/Inter-Medium.ttf", 20)
+    m.accountSub.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 20)
     m.accountSub.color = "#8C8C8C"
-    m.versionLabel.font = font("pkg:/fonts/Inter-Medium.ttf", 18)
+    m.versionLabel.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 18)
     m.versionLabel.color = "#6A6A72"
     m.versionLabel.vertAlign = "center"
     m.versionLabel.text = "v" + CreateObject("roAppInfo").GetVersion()
@@ -90,13 +91,6 @@ sub init()
     buildRows()
     layout()
 end sub
-
-function font(uri as string, size as integer) as object
-    f = CreateObject("roSGNode", "Font")
-    f.uri = uri
-    f.size = size
-    return f
-end function
 
 sub reloadSession()
     ' A switch between kinds changes which destinations exist (no SashimiTV,
@@ -271,7 +265,7 @@ sub buildRows()
     end while
     m.rows = []
 
-    lf = font("pkg:/fonts/Inter-Medium.ttf", 30)
+    lf = Ui.font("pkg:/fonts/Inter-Medium.ttf", 30)
 
     for i = 0 to m.items.count() - 1
         it = m.items[i]

@@ -120,7 +120,7 @@ sub applySourcePills(content as object)
     end for
 end sub
 
-'' Shared lists' cards: NEW wins over the watched check. Only list cards carry
+' Shared lists' cards: NEW wins over the watched check. Only list cards carry
 ' these fields; every other cell is reset so a recycled one never keeps them.
 sub applyListMarks(content as object)
     isNew = (not m.isCircular and content.doesExist("isNew") and content.isNew = true)

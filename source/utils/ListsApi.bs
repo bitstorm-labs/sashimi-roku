@@ -1,3 +1,4 @@
+import "pkg:/source/utils/UrlEncode.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/SharedLists.bs"
 import "pkg:/source/utils/ListsModel.bs"
@@ -102,11 +103,11 @@ namespace ListsApi
     function ownerOf(listId as string, plugin as dynamic, playlist as dynamic, who as object, me as string) as object
         selfCheck = invalid
         if ListsModel.needsSelfCheck(plugin, playlist)
-            r = Http.send("GET", "/Playlists/" + listId + "/Users/" + me)
+            r = Http.send("GET", "/Playlists/" + UrlEncode.component(listId) + "/Users/" + UrlEncode.component(me))
             selfCheck = ListsModel.isOwnerCheck(r.code, r.data)
         end if
         o = ListsModel.resolveOwner(plugin, playlist, who, me, selfCheck)
-        if o.restoreShare then Http.send("POST", "/Playlists/" + listId + "/Users/" + me, { CanEdit: true })
+        if o.restoreShare then Http.send("POST", "/Playlists/" + UrlEncode.component(listId) + "/Users/" + UrlEncode.component(me), { CanEdit: true })
         return o
     end function
 
@@ -124,7 +125,7 @@ namespace ListsApi
     ' page drew a failed load as an empty page ("Nobody else has shared a
     ' list yet.") instead of saying so (seen on device).
     function allLists(me as string) as dynamic
-        r = Http.send("GET", "/Items?Recursive=true&IncludeItemTypes=Playlist&SortBy=SortName&userId=" + me)
+        r = Http.send("GET", "/Items?Recursive=true&IncludeItemTypes=Playlist&SortBy=SortName&userId=" + UrlEncode.component(me))
         out = []
         if not r.ok or type(r.data) <> "roAssociativeArray" or type(r.data.Items) <> "roArray" then return invalid
         for each p in r.data.Items
@@ -142,7 +143,7 @@ namespace ListsApi
     ' Lists page, Add to List) -- no streams, paths, Spotlight text or user
     ' data, which made each list's answer many times larger.
     function entries(listId as string, me as string, light = false as boolean) as object
-        path = "/Playlists/" + listId + "/Items?userId=" + me
+        path = "/Playlists/" + UrlEncode.component(listId) + "/Items?userId=" + UrlEncode.component(me)
         if light
             path += "&EnableImageTypes=Primary&EnableUserData=false"
         else
@@ -231,7 +232,7 @@ namespace ListsApi
         items = {}
         ids = Watchlist.coverItemIds(cover)
         if ids <> ""
-            r = Http.send("GET", "/Items?Ids=" + ids + "&userId=" + me + "&EnableImageTypes=Primary")
+            r = Http.send("GET", "/Items?Ids=" + ids + "&userId=" + UrlEncode.component(me) + "&EnableImageTypes=Primary")
             if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray"
                 for each it in r.data.Items
                     if SharedLists.isStr(it.Id) then items[it.Id] = it
@@ -259,7 +260,7 @@ namespace ListsApi
             out.canAdd = (c.code >= 200 and c.code < 300)
         end if
         for each ids in Watchlist.itemIdBatches(v.entries, 100)
-            r = Http.send("GET", "/Items?Ids=" + ids + "&userId=" + me + "&Fields=PrimaryImageAspectRatio,ProviderIds," + ListLayout.SPOTLIGHT_FIELDS() + "&EnableUserData=true&EnableImageTypes=Primary,Backdrop")
+            r = Http.send("GET", "/Items?Ids=" + ids + "&userId=" + UrlEncode.component(me) + "&Fields=PrimaryImageAspectRatio,ProviderIds," + ListLayout.SPOTLIGHT_FIELDS() + "&EnableUserData=true&EnableImageTypes=Primary,Backdrop")
             if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray"
                 for each it in r.data.Items
                     if SharedLists.isStr(it.Id) then out.items[it.Id] = it
@@ -285,7 +286,7 @@ namespace ListsApi
             if s.id = listId then seen = s.seen
         end for
         name = ""
-        r = Http.send("GET", "/Items?Ids=" + listId + "&userId=" + me)
+        r = Http.send("GET", "/Items?Ids=" + listId + "&userId=" + UrlEncode.component(me))
         if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray" and r.data.Items.count() > 0 then name = textOf(r.data.Items[0].Name)
         resp = {
             success: true,
@@ -323,7 +324,7 @@ namespace ListsApi
                 batch.push(ids[i])
                 i = i + 1
             end while
-            r = Http.send("GET", "/Items?Ids=" + batch.Join(",") + "&userId=" + me + "&Fields=" + ListLayout.SPOTLIGHT_FIELDS())
+            r = Http.send("GET", "/Items?Ids=" + batch.Join(",") + "&userId=" + UrlEncode.component(me) + "&Fields=" + ListLayout.SPOTLIGHT_FIELDS())
             if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray"
                 for each it in r.data.Items
                     if SharedLists.isStr(it.Id) then out[it.Id] = it
@@ -349,7 +350,7 @@ namespace ListsApi
         owners = pluginOwners(subIds)
         ' Every list's name in one request, not one per list.
         listNames = {}
-        r = Http.send("GET", "/Items?Ids=" + subIds.Join(",") + "&userId=" + me)
+        r = Http.send("GET", "/Items?Ids=" + subIds.Join(",") + "&userId=" + UrlEncode.component(me))
         if r.ok and type(r.data) = "roAssociativeArray" and type(r.data.Items) = "roArray"
             for each it in r.data.Items
                 if type(it) = "roAssociativeArray" and SharedLists.isStr(it.Id) then listNames[it.Id] = textOf(it.Name)
@@ -425,7 +426,7 @@ namespace ListsApi
     function targetFor(me as string, item as object) as dynamic
         if item = invalid or not SharedLists.isStr(item.Id) then return invalid
         if item.Type = "Series"
-            r = Http.send("GET", "/Shows/" + item.Id + "/Episodes?userId=" + me + "&Fields=ParentIndexNumber&EnableImages=false&EnableUserData=false")
+            r = Http.send("GET", "/Shows/" + UrlEncode.component(item.Id) + "/Episodes?userId=" + UrlEncode.component(me) + "&Fields=ParentIndexNumber&EnableImages=false&EnableUserData=false")
             if not r.ok or type(r.data) <> "roAssociativeArray" then return invalid
             anchor = ListsModel.seriesAnchor(r.data.Items)
             if anchor = invalid then return invalid
@@ -441,7 +442,7 @@ namespace ListsApi
         if e.ok and ListsModel.hasTitle(e.items, targetId, seriesId)
             return { success: true, already: true, listName: listName }
         end if
-        r = Http.send("POST", "/Playlists/" + listId + "/Items?ids=" + targetId + "&userId=" + me)
+        r = Http.send("POST", "/Playlists/" + listId + "/Items?ids=" + targetId + "&userId=" + UrlEncode.component(me))
         return { success: r.ok, already: false, listName: listName, statusCode: r.code }
     end function
 
@@ -454,13 +455,13 @@ namespace ListsApi
             return { success: false, statusCode: r.code, listName: name }
         end if
         listId = r.data.Id
-        share = Http.send("POST", "/Playlists/" + listId + "/Users/" + me, { CanEdit: true })
+        share = Http.send("POST", "/Playlists/" + UrlEncode.component(listId) + "/Users/" + UrlEncode.component(me), { CanEdit: true })
         if not share.ok
             Http.send("DELETE", "/Items/" + listId)
             return { success: false, statusCode: share.code, listName: name }
         end if
         if targetId <> ""
-            added = Http.send("POST", "/Playlists/" + listId + "/Items?ids=" + targetId + "&userId=" + me)
+            added = Http.send("POST", "/Playlists/" + listId + "/Items?ids=" + targetId + "&userId=" + UrlEncode.component(me))
             if not added.ok then return { success: false, statusCode: added.code, listName: name, listId: listId }
         end if
         return { success: true, listId: listId, listName: name }

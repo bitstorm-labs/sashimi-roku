@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/UrlEncode.bs"
 
 ' The Watchlist (the Sashimi Lists plugin's /SashimiLists/Watchlist): one
 ' private list per person that can hold titles the server doesn't have,
@@ -525,10 +526,10 @@ namespace Watchlist
 
     ' GET /SashimiLists/Watchlist/Details?<this>: every id there is.
     function detailsQuery(x as object) as string
-        q = "type=" + LCase(x.type)
-        if x.tmdbId <> "" then q = q + "&tmdbId=" + x.tmdbId
-        if x.tvdbId <> "" then q = q + "&tvdbId=" + x.tvdbId
-        if x.imdbId <> "" then q = q + "&imdbId=" + x.imdbId
+        q = "type=" + UrlEncode.component(LCase(x.type))
+        if x.tmdbId <> "" then q = q + "&tmdbId=" + UrlEncode.component(x.tmdbId)
+        if x.tvdbId <> "" then q = q + "&tvdbId=" + UrlEncode.component(x.tvdbId)
+        if x.imdbId <> "" then q = q + "&imdbId=" + UrlEncode.component(x.imdbId)
         return q
     end function
 

@@ -1582,7 +1582,7 @@ sub restyleButtons()
     if m.osdBtnName <> invalid then m.osdBtnName.visible = named
 end sub
 
-'' Update the Play/Pause button without a full rebuild (its glyph and the
+' Update the Play/Pause button without a full rebuild (its glyph and the
 ' name shown under it when focused; no centre glyph, as on Apple TV)
 sub updatePlayPauseUi()
     for each b in m.buttons
@@ -2385,7 +2385,7 @@ sub onPlaybackEnded()
 
     ' A channel rolls on to whatever it is showing next, without leaving the
     ' player and without marking anything played.
-    if after.next = "rollChannel"
+    if after.route = "rollChannel"
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Up next...")
         enqueue({ action: "getChannelNowPlaying", channelId: m.top.channelContext.channelId })
@@ -2400,7 +2400,7 @@ sub onPlaybackEnded()
     #if DEBUG
         print "[Player] ended autoplay="; AppSettings.autoPlayNextEpisode(); " offersNext="; NextEpisode.offersNext(m.item, false)
     #end if
-    if after.next = "upNext"
+    if after.route = "upNext"
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Up next...")
         m.siblingsRetried = false

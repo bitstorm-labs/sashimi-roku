@@ -42,14 +42,14 @@ const suites = {
     'FadesTests.brs': ['out/source/utils/Fades.brs'],
     'LanguagePrefsTests.brs': ['out/source/utils/LanguagePrefs.brs'],
     'SharedListsTests.brs': ['out/source/utils/SharedLists.brs'],
-    'ListsModelTests.brs': ['out/source/utils/SharedLists.brs', 'out/source/utils/RailItems.brs', 'out/source/utils/ListsModel.brs'],
+    'ListsModelTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/SharedLists.brs', 'out/source/utils/RailItems.brs', 'out/source/utils/ListsModel.brs'],
     'SeerrTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs'],
     'SeerrSeasonsTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs'],
     'ListLayoutTests.brs': ['out/source/utils/ListLayout.brs'],
     'EntitiesTests.brs': ['out/source/utils/Entities.brs'],
     'PlayerSessionTests.brs': ['out/source/utils/PlayerSession.brs'],
-    'WatchlistTests.brs': ['out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/Watchlist.brs'],
-    'SettingsSyncTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/SettingsSync.brs'],
+    'WatchlistTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/Watchlist.brs'],
+    'SettingsSyncTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/RailItems.brs', 'out/source/utils/SettingsSync.brs'],
     'WrappedTests.brs': ['out/source/utils/Wrapped.brs'],
     'PlexSearchTests.brs': ['out/source/utils/Quality.brs', 'out/source/utils/Filmography.brs', 'out/source/utils/PlexSearch.brs'],
     'TrackMemoryTests.brs': ['out/source/utils/LanguagePrefs.brs', 'out/source/utils/TrackMemory.brs'],
@@ -73,6 +73,7 @@ const suites = {
     'RemindersTests.brs': ['out/source/utils/Reminders.brs'],
     'ChannelManagementTests.brs': ['out/source/utils/ChannelManagement.brs'],
     'DeviceProfileTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/DeviceProfile.brs'],
+    'UrlEncodeTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/SharedLists.brs', 'out/source/utils/RailItems.brs', 'out/source/utils/ListsModel.brs', 'out/source/utils/SettingsSync.brs', 'out/source/utils/Seerr.brs', 'out/source/utils/SeerrSeasons.brs', 'out/source/utils/Watchlist.brs'],
     'HttpTests.brs': ['out/source/utils/Redact.brs', 'out/source/utils/Http.brs']
 };
 
