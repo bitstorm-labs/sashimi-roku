@@ -327,7 +327,9 @@ sub layoutMetaRow(isYouTube as boolean, hasCommunity as boolean, hasCritic as bo
         ' (both widths measured: they depend on the font and the date).
         m.heroMeta.translation = [leftX, metaY]
         x = leftX
-        if m.heroMeta.text <> "" then x = leftX + labelWidth(m.heroMeta) + segGap
+        ' heroMeta has a fixed width (a clip bound), so its boundingRect is
+        ' that width, not the date's: measure the text itself.
+        if m.heroMeta.text <> "" then x = leftX + Measure.width(m.heroMeta.text, m.heroMeta.font) + segGap
         m.ytIcon.translation = [x, metaY]
         m.ytLabel.translation = [x + iconRun, metaY]
         return
