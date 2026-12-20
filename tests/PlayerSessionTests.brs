@@ -13,6 +13,8 @@ sub main()
     testSupersededStreamAnswer(t)
     testTrickplayFitsTexture(t)
     testErrorRetry(t)
+    testStopReports(t)
+    testEndOfPlayback(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -166,4 +168,44 @@ sub testErrorRetry(t as object)
     opted = failed("DirectPlay", "mkv", false, false)
     opted.directPlayOnly = true
     eq(t, "Always Play Original: dialog", retryOf(opted), "error false")
+end sub
+
+' What closing the player tells the server. Back during "Loading..." has no
+' session to close: it used to POST position 0 and reset the bookmark.
+sub testStopReports(t as object)
+    eq(t, "a started session is stopped", PlayerSession_closeAction(true), "reportStop")
+    eq(t, "Back during Loading reports nothing", PlayerSession_closeAction(false), "stopEncode")
+    eq(t, "whole seconds in ticks", PlayerSession_stopTicks(1920.9), 19200000000&)
+    eq(t, "zero position", PlayerSession_stopTicks(0), 0&)
+    eq(t, "a negative position is zero", PlayerSession_stopTicks(-3), 0&)
+    eq(t, "no position is zero", PlayerSession_stopTicks(invalid), 0&)
+
+    plan = PlayerSession_stopPlan(false, false, true)
+    eq(t, "a normal stop is sent", plan.send, true)
+    eq(t, "and the report ends the encode", plan.stopEncode, false)
+    plan = PlayerSession_stopPlan(true, false, true)
+    eq(t, "never twice (send)", plan.send, false)
+    eq(t, "never twice (encode)", plan.stopEncode, false)
+    plan = PlayerSession_stopPlan(false, true, true)
+    eq(t, "a channel reports nothing (it would mark episodes played)", plan.send, false)
+    eq(t, "but its transcode still ends", plan.stopEncode, true)
+    plan = PlayerSession_stopPlan(true, true, true)
+    eq(t, "a channel stopped already does nothing", plan.stopEncode, false)
+    eq(t, "no item, no report", PlayerSession_stopPlan(false, false, false).send, false)
+end sub
+
+sub testEndOfPlayback(t as object)
+    eq(t, "the runtime is where it ended", PlayerSession_endTicks(36000000000&, 100&), 36000000000&)
+    eq(t, "no runtime: where the node was", PlayerSession_endTicks(0, 5000&), 5000&)
+    eq(t, "unknown runtime: where the node was", PlayerSession_endTicks(invalid, 5000&), 5000&)
+
+    c = PlayerSession_afterEnd(true, true)
+    eq(t, "a channel rolls on", c.next, "rollChannel")
+    eq(t, "and marks nothing played", c.markPlayed, false)
+    e = PlayerSession_afterEnd(false, true)
+    eq(t, "an episode with a next one goes to Up Next", e.next, "upNext")
+    eq(t, "and is marked played", e.markPlayed, true)
+    d = PlayerSession_afterEnd(false, false)
+    eq(t, "anything else is done", d.next, "done")
+    eq(t, "and is marked played", d.markPlayed, true)
 end sub

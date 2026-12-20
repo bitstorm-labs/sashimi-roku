@@ -1606,12 +1606,13 @@ sub onManageResponse(response as object)
     code = 0
     if response.code <> invalid then code = response.code
     m.global.toastMessage = { message: DetailActions.manageResultMessage(response.action, code) }
-    if response.success <> true then return
-    if response.action = "deleteItem"
+    onScreen = m.item <> invalid and response.itemId = m.item.Id
+    outcome = DetailActions.manageOutcome(response.action, response.success = true, onScreen)
+    if outcome = "close"
         m.global.watchStateDirty = true
         noteWatchWrite()
         m.top.closed = true
-    else if m.item <> invalid and response.itemId = m.item.Id
+    else if outcome = "refresh"
         m.refreshTimer.control = "stop"
         m.refreshTimer.control = "start"
     end if

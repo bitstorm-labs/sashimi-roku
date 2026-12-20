@@ -6,6 +6,7 @@ sub main()
     t = { passed: 0, failed: 0 }
     testUnsupported(t)
     testDurations(t)
+    testRequestHelpers(t)
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
 end sub
@@ -48,4 +49,19 @@ sub testDurations(t as object)
     eq(t, "replayed kept", PlexApi_rememberedDuration(d, "13"), 13500)
     eq(t, "next oldest dropped", PlexApi_rememberedDuration(d, "14") = invalid, true)
     eq(t, "still capped", d.ms.Count(), 8)
+end sub
+
+' How a request's optional fields and paging reach the Plex wire.
+sub testRequestHelpers(t as object)
+    eq(t, "a given option wins", PlexApi_opt({ limit: 5 }, "limit", 20), 5)
+    eq(t, "a missing option falls back", PlexApi_opt({}, "limit", 20), 20)
+    eq(t, "a false option is still given", PlexApi_opt({ played: false }, "played", true), false)
+    q = PlexApi_sizeQuery(30)
+    eq(t, "paging starts at zero", q["X-Plex-Container-Start"], "0")
+    eq(t, "the page size", q["X-Plex-Container-Size"], "30")
+    eq(t, "a fractional limit is floored", PlexApi_sizeQuery(7.9)["X-Plex-Container-Size"], "7")
+    u = PlexApi_unsupported(invalid)
+    eq(t, "an action-less request names no action", u.action, "")
+    eq(t, "and is unsupported", u.unsupported, true)
+    eq(t, "and not a success", u.success, false)
 end sub

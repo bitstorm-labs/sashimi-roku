@@ -172,6 +172,56 @@ namespace PlayerSession
         return c.Width * c.TileWidth <= maxSheetPx() and c.Height * rows <= maxSheetPx()
     end function
 
+    ' ---- what to report when playback closes or ends ----
+
+    ' The stop report's position: the last position playback reached, whole
+    ' seconds, in ticks (100 ns). Not the Video node's, which has been stopped.
+    function stopTicks(lastPosition as dynamic) as longinteger
+        at = 0.0
+        if isNumber(lastPosition) then at = lastPosition
+        if at < 0 then at = 0
+        return Int(at) * 10000000&
+    end function
+
+    ' What closing the player does about the server. A stop is reported ONLY
+    ' if a start was (Back during "Loading..." has no session to close and
+    ' used to reset the bookmark to 0); otherwise a transcode that may already
+    ' be running is stopped. Returns "reportStop" or "stopEncode".
+    function closeAction(startedReported as boolean) as string
+        if startedReported then return "reportStop"
+        return "stopEncode"
+    end function
+
+    ' What reportStopped does, from its three facts. { send, stopEncode }:
+    '   send       - queue the stop report (it carries the PlaySessionId,
+    '                which ends the encode)
+    '   stopEncode - no report goes, so end the server's transcode directly
+    ' Nothing at all once a stop was reported. A channel is a stream joined,
+    ' not something chosen: no report (it would mark episodes played), but
+    ' its transcode still has to end.
+    function stopPlan(alreadyStopped as boolean, isChannel as boolean, hasItem as boolean) as object
+        if alreadyStopped then return { send: false, stopEncode: false }
+        if isChannel then return { send: false, stopEncode: true }
+        return { send: hasItem, stopEncode: false }
+    end function
+
+    ' The position of a stop report at the natural end: the runtime, else
+    ' wherever the node last was.
+    function endTicks(runTimeTicks as dynamic, nodeTicks as longinteger) as longinteger
+        if isNumber(runTimeTicks) and runTimeTicks > 0 then return runTimeTicks
+        return nodeTicks
+    end function
+
+    ' What follows a played-to-the-end item: "rollChannel" (a channel moves on
+    ' without marking anything played), "upNext" (an episode with a next one
+    ' ends on the Up Next screen whatever Auto-Play says), or "done". Only
+    ' the last two mark the item played.
+    function afterEnd(isChannel as boolean, offersNext as boolean) as object
+        if isChannel then return { next: "rollChannel", markPlayed: false }
+        if offersNext then return { next: "upNext", markPlayed: true }
+        return { next: "done", markPlayed: true }
+    end function
+
     function isNumber(v as dynamic) as boolean
         t = type(v)
         return t = "Integer" or t = "roInt" or t = "roInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger"

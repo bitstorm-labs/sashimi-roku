@@ -1126,18 +1126,19 @@ sub removeServer(removedId as string)
     ' Sign this Roku out on that server too (Jellyfin only; Plex tokens are the
     ' account's): left alone, the removed server kept honouring the token.
     gone = Servers.get(removedId)
-    if gone <> invalid and ServerKind.kindOf(gone) = "jellyfin" and Servers.strOf(gone.token) <> "" and Servers.strOf(gone.url) <> ""
+    if Servers.shouldLogoutOnRemove(gone)
         m.apiTask.request = { action: "logout", serverUrl: gone.url, token: gone.token }
     end if
     Servers.remove(removedId)
     m.svList = Servers.getAll()
-    if not Registry.hasAuth()
+    after = Servers.afterRemove(wasActive, Registry.hasAuth())
+    if after = "signOut"
         m.svOpen = false
         if m.svPanel <> invalid then m.svPanel.visible = false
         m.top.signOut = true
         return
     end if
-    if wasActive
+    if after = "switch"
         ' Servers.remove() promotes the replacement in the registry
         ' only; m.global still holds the deleted server's url/token and
         ' that is what Http reads, so every later request went to the

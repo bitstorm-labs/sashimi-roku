@@ -1,0 +1,61 @@
+import "pkg:/source/utils/StreamQuality.bs"
+
+' The DeviceProfile sent with PlaybackInfo: pure, so the negotiation (what the
+' server may direct-play, copy or transcode) is checked off-device
+' (tests/DeviceProfileTests.brs). JellyfinApi supplies the device's
+' capabilities (rokuCapabilities).
+namespace DeviceProfile
+
+    ' Roku DeviceProfile built from the device's capabilities: direct-play mp4/mov/mkv
+    ' (h264, hevc when decodable), everything else transcodes to HLS ts: h264, or
+    ' an HEVC source's video copied as-is when only its audio/container changes.
+    ' Dolby codecs are offered only when the device says it can play them, so the
+    ' server converts them to AAC otherwise (StreamQuality.audioProfile).
+    function build(streamingBitrate as integer, deviceCaps as object, maxWidth = 0 as integer) as object
+        sound = StreamQuality.audioProfile(deviceCaps)
+        video = "h264"
+        if deviceCaps.hevc then video += ",hevc"
+
+        ' Width/height limits: the HD-output cap, and a quality tier's width (a
+        ' bitrate cap alone leaves the server encoding at the source resolution).
+        codecProfiles = sound.profiles
+        conditions = StreamQuality.videoConditions(deviceCaps.uhd, maxWidth)
+        ' H.264 always carries the decoder's own limits (bit depth, profile,
+        ' level) on top of the size limits.
+        h264 = StreamQuality.h264Conditions(deviceCaps.h264Level)
+        h264.append(conditions)
+        codecProfiles.push({ Type: "Video", Codec: "h264", Conditions: h264 })
+        if conditions.count() > 0 then codecProfiles.push({ Type: "Video", Codec: "hevc", Conditions: conditions })
+        ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
+        if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
+
+        return {
+            MaxStreamingBitrate: streamingBitrate
+            MaxStaticBitrate: 100000000
+            MusicStreamingTranscodingBitrate: 384000
+            DirectPlayProfiles: [
+                { Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }
+            ]
+            TranscodingProfiles: [
+                { Container: "ts", Type: "Video", VideoCodec: StreamQuality.transcodeVideoCodecs(deviceCaps.hevc), AudioCodec: sound.stream, Protocol: "hls", Context: "Streaming", MaxAudioChannels: sound.channels, MinSegments: "2", BreakOnNonKeyFrames: true }
+            ]
+            ContainerProfiles: []
+            CodecProfiles: codecProfiles
+            SubtitleProfiles: [
+                ' Encode-only: the server burns the selected track into the video.
+                ' Roku's native HLS-VTT rendering silently fails, so burn-in is the
+                ' one path that displays every format (srt/ass/pgs/vtt) reliably.
+                { Format: "srt", Method: "Encode" },
+                { Format: "subrip", Method: "Encode" },
+                { Format: "ass", Method: "Encode" },
+                { Format: "ssa", Method: "Encode" },
+                { Format: "vtt", Method: "Encode" },
+                { Format: "webvtt", Method: "Encode" },
+                { Format: "pgssub", Method: "Encode" },
+                { Format: "pgs", Method: "Encode" },
+                { Format: "dvdsub", Method: "Encode" }
+            ]
+        }
+    end function
+
+end namespace

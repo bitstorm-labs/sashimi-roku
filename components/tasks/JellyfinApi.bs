@@ -7,6 +7,7 @@ import "pkg:/source/utils/SignInError.bs"
 import "pkg:/source/utils/Filmography.bs"
 import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/StreamQuality.bs"
+import "pkg:/source/utils/DeviceProfile.bs"
 import "pkg:/source/utils/Throughput.bs"
 import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
@@ -260,27 +261,13 @@ sub doGetPublicInfo(request as object)
     probe = probePublicInfo(serverUrl)
 
     secureUrl = Http.httpsVariant(serverUrl)
-    if secureUrl <> ""
-        if probe.ok
-            ' A 2xx does not prove http reached the server directly -- the
-            ' transfer may have followed a redirect we cannot see. Ask the same
-            ' host over https and switch only when it answers as provably the
-            ' SAME server (matching Id), never on the assumption that it will.
-            secure = probePublicInfo(secureUrl)
-            if secure.ok and secure.info.Id = probe.info.Id
-                serverUrl = secureUrl
-                probe = secure
-            end if
-        else if probe.statusCode <> 0
-            ' A scheme-less address is normalized to http, so an https-only
-            ' server would otherwise be permanently unreachable. Skipped after
-            ' a timeout (statusCode 0): nothing answered on that port, and a
-            ' second 12s wait is a long time to hold someone on a spinner.
-            secure = probePublicInfo(secureUrl)
-            if secure.ok
-                serverUrl = secureUrl
-                probe = secure
-            end if
+    mode = ""
+    if secureUrl <> "" then mode = SignInError.secureProbe(probe.ok, probe.statusCode)
+    if mode <> ""
+        secure = probePublicInfo(secureUrl)
+        if SignInError.acceptsSecure(mode, secure.ok, idOf(probe.info), idOf(secure.info))
+            serverUrl = secureUrl
+            probe = secure
         end if
     end if
 
@@ -305,6 +292,13 @@ sub doGetPublicInfo(request as object)
         context: context
     }
 end sub
+
+' The Id a /System/Info/Public answer carries, "" when there is none.
+function idOf(info as dynamic) as string
+    if type(info) <> "roAssociativeArray" or info.Id = invalid then return ""
+    if type(info.Id) <> "String" and type(info.Id) <> "roString" then return ""
+    return info.Id
+end function
 
 ' One /System/Info/Public round trip against a candidate base URL. Returns
 ' { ok, info, statusCode, error }, where statusCode is 0 for a timeout and -1
@@ -1874,7 +1868,7 @@ sub doGetPlaybackStream(request as object)
     body = {
         UserId: requestUserId()
         MaxStreamingBitrate: streamingBitrate
-        DeviceProfile: rokuDeviceProfile(streamingBitrate, invalid, maxWidth)
+        DeviceProfile: DeviceProfile.build(streamingBitrate, rokuCapabilities(), maxWidth)
         EnableDirectPlay: true
         EnableDirectStream: true
         EnableTranscoding: true
@@ -2167,59 +2161,6 @@ end function
 
 function canDecode(answer as dynamic) as boolean
     return answer <> invalid and answer.result = true
-end function
-
-' Roku DeviceProfile built from the capabilities above: direct-play mp4/mov/mkv
-' (h264, hevc when decodable), everything else transcodes to HLS ts: h264, or
-' an HEVC source's video copied as-is when only its audio/container changes.
-' Dolby codecs are offered only when the device says it can play them, so the
-' server converts them to AAC otherwise (StreamQuality.audioProfile).
-function rokuDeviceProfile(streamingBitrate as integer, deviceCaps = invalid as object, maxWidth = 0 as integer) as object
-    if deviceCaps = invalid then deviceCaps = rokuCapabilities()
-    sound = StreamQuality.audioProfile(deviceCaps)
-    video = "h264"
-    if deviceCaps.hevc then video += ",hevc"
-
-    ' Width/height limits: the HD-output cap, and a quality tier's width (a
-    ' bitrate cap alone leaves the server encoding at the source resolution).
-    codecProfiles = sound.profiles
-    conditions = StreamQuality.videoConditions(deviceCaps.uhd, maxWidth)
-    ' H.264 always carries the decoder's own limits (bit depth, profile,
-    ' level) on top of the size limits.
-    h264 = StreamQuality.h264Conditions(deviceCaps.h264Level)
-    h264.append(conditions)
-    codecProfiles.push({ Type: "Video", Codec: "h264", Conditions: h264 })
-    if conditions.count() > 0 then codecProfiles.push({ Type: "Video", Codec: "hevc", Conditions: conditions })
-    ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
-    if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
-
-    return {
-        MaxStreamingBitrate: streamingBitrate
-        MaxStaticBitrate: 100000000
-        MusicStreamingTranscodingBitrate: 384000
-        DirectPlayProfiles: [
-            { Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }
-        ]
-        TranscodingProfiles: [
-            { Container: "ts", Type: "Video", VideoCodec: StreamQuality.transcodeVideoCodecs(deviceCaps.hevc), AudioCodec: sound.stream, Protocol: "hls", Context: "Streaming", MaxAudioChannels: sound.channels, MinSegments: "2", BreakOnNonKeyFrames: true }
-        ]
-        ContainerProfiles: []
-        CodecProfiles: codecProfiles
-        SubtitleProfiles: [
-            ' Encode-only: the server burns the selected track into the video.
-            ' Roku's native HLS-VTT rendering silently fails, so burn-in is the
-            ' one path that displays every format (srt/ass/pgs/vtt) reliably.
-            { Format: "srt", Method: "Encode" },
-            { Format: "subrip", Method: "Encode" },
-            { Format: "ass", Method: "Encode" },
-            { Format: "ssa", Method: "Encode" },
-            { Format: "vtt", Method: "Encode" },
-            { Format: "webvtt", Method: "Encode" },
-            { Format: "pgssub", Method: "Encode" },
-            { Format: "pgs", Method: "Encode" },
-            { Format: "dvdsub", Method: "Encode" }
-        ]
-    }
 end function
 
 ' Fire-and-forget playback session report.
