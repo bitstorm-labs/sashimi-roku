@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/TimeFormat.bs"
@@ -1227,10 +1228,7 @@ sub renderStatusPill()
     lbl.height = 24
     lbl.vertAlign = "center"
     lbl.color = b.color
-    f = CreateObject("roSGNode", "Font")
-    f.uri = "pkg:/fonts/Inter-Bold.ttf"
-    f.size = 15
-    lbl.font = f
+    lbl.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 15)
     lbl.translation = [12, 0]
     ' Measured: a per-character estimate drifts between "Continuing" and "Ended".
     bg.width = 12 + Int(lbl.boundingRect().width) + 12
@@ -1255,9 +1253,7 @@ sub buildTags(item as object)
     end if
     tx = 0
     for each t in tags
-        tagFont = CreateObject("roSGNode", "Font")
-        tagFont.uri = "pkg:/fonts/Inter-Medium.ttf"
-        tagFont.size = 17
+        tagFont = Ui.font("pkg:/fonts/Inter-Medium.ttf", 17)
         bw = Measure.clamp(Measure.width(t, tagFont), 24, 0, 360)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
@@ -1273,10 +1269,7 @@ sub buildTags(item as object)
         lbl.horizAlign = "center"
         lbl.vertAlign = "center"
         lbl.color = "#D9D9D9"
-        f = CreateObject("roSGNode", "Font")
-        f.uri = "pkg:/fonts/Inter-Medium.ttf"
-        f.size = 17
-        lbl.font = f
+        lbl.font = tagFont
         lbl.translation = [tx, 0]
         m.tagsGroup.appendChild(lbl)
         tx += bw + 10
@@ -1364,9 +1357,7 @@ end sub
 
 ' One white capsule chip on the badges line at x; returns the next x.
 function addTextBadge(text as string, x as integer) as integer
-    badgeFont = CreateObject("roSGNode", "Font")
-    badgeFont.uri = "pkg:/fonts/Inter-Bold.ttf"
-    badgeFont.size = 15
+    badgeFont = Ui.font("pkg:/fonts/Inter-Bold.ttf", 15)
     bw = Measure.clamp(Measure.width(text, badgeFont), 22, 0, 300)
     bg = CreateObject("roSGNode", "Poster")
     bg.uri = "pkg:/images/badge_r6.9.png"
@@ -1381,10 +1372,7 @@ function addTextBadge(text as string, x as integer) as integer
     lbl.horizAlign = "center"
     lbl.vertAlign = "center"
     lbl.color = "#FFFFFF"
-    f = CreateObject("roSGNode", "Font")
-    f.uri = "pkg:/fonts/Inter-Bold.ttf"
-    f.size = 15
-    lbl.font = f
+    lbl.font = badgeFont
     lbl.translation = [x, 0]
     m.badgesGroup.appendChild(lbl)
     return x + bw + 14

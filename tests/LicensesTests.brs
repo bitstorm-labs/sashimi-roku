@@ -11,6 +11,7 @@ sub main()
     testParagraphSplit(t)
     testLongParagraph(t)
     testNotice(t)
+    testTmdbAttribution(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -101,4 +102,10 @@ end sub
 
 sub testNotice(t as object)
     eq(t, "notice names the source repo", Instr(1, Licenses_notice(), "https://github.com/bitstorm-labs/sashimi-roku") > 0, true)
+end sub
+
+' The TMDB logo is drawn beside ratings (GridItem, HomeItem, HeroBanner,
+' UpNextOverlay); TMDB's terms require this exact notice wherever it is.
+sub testTmdbAttribution(t as object)
+    eq(t, "TMDB notice wording", Licenses_attribution(), "This product uses the TMDB API but is not endorsed or certified by TMDB.")
 end sub

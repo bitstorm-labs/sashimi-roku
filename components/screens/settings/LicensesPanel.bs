@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/Licenses.bs"
 import "pkg:/source/utils/Theme.bs"
 
@@ -13,24 +14,6 @@ sub init()
     showList(0)
 end sub
 
-function font(uri as string, size as integer) as object
-    f = CreateObject("roSGNode", "Font")
-    f.uri = uri
-    f.size = size
-    return f
-end function
-
-function label(text as string, x as integer, y as integer, w as integer, h as integer, f as object, color as string) as object
-    l = CreateObject("roSGNode", "Label")
-    l.text = text
-    l.translation = [x, y]
-    l.width = w
-    if h > 0 then l.height = h
-    l.font = f
-    l.color = color
-    return l
-end function
-
 sub clearBody()
     while m.body.getChildCount() > 0
         m.body.removeChildIndex(0)
@@ -44,7 +27,7 @@ sub showList(focusIndex as integer)
     m.page = "list"
     m.title.text = tr("Licenses")
     clearBody()
-    notice = label(Licenses.notice(), 0, 0, m.width, 0, font("pkg:/fonts/Inter-Medium.ttf", 22), "#BFBFBF")
+    notice = Ui.label(Licenses.notice(), 0, 0, m.width, 0, Ui.font("pkg:/fonts/Inter-Medium.ttf", 22), "#BFBFBF")
     notice.wrap = true
     notice.maxLines = 3
     m.body.appendChild(notice)
@@ -58,10 +41,10 @@ sub showList(focusIndex as integer)
         bg.width = 800
         bg.height = 76
         row.appendChild(bg)
-        name = label(c.name, 28, 0, 460, 76, font("pkg:/fonts/Inter-Bold.ttf", 26), "#FFFFFF")
+        name = Ui.label(c.name, 28, 0, 460, 76, Ui.font("pkg:/fonts/Inter-Bold.ttf", 26), "#FFFFFF")
         name.vertAlign = "center"
         row.appendChild(name)
-        lic = label(c.licence + "  " + Chr(8250), 800 - 328, 0, 300, 76, font("pkg:/fonts/Inter-Medium.ttf", 24), "#8C8C8C")
+        lic = Ui.label(c.licence + "  " + Chr(8250), 800 - 328, 0, 300, 76, Ui.font("pkg:/fonts/Inter-Medium.ttf", 24), "#8C8C8C")
         lic.vertAlign = "center"
         lic.horizAlign = "right"
         row.appendChild(lic)
@@ -71,6 +54,12 @@ sub showList(focusIndex as integer)
         m.cardH.push(76)
         y += 88
     end for
+    ' TMDB's terms ask for this notice wherever its logo is shown (the rating
+    ' chips). Not a licence to read, so it is a plain line under the rows.
+    credit = Ui.label(Licenses.attribution(), 0, y + 12, 800, 0, Ui.font("pkg:/fonts/Inter-Medium.ttf", 20), "#8C8C8C")
+    credit.wrap = true
+    credit.maxLines = 3
+    m.body.appendChild(credit)
     m.focus = focusIndex
     m.listFocus = focusIndex
     m.body.translation = [560, 170]
@@ -93,7 +82,7 @@ sub showText(index as integer)
         bg.uri = "pkg:/images/card_r16.9.png"
         bg.width = m.width
         card.appendChild(bg)
-        t = label(b, 16, 16, m.width - 32, 0, font("pkg:/fonts/Inter-Medium.ttf", 20), "#BFBFBF")
+        t = Ui.label(b, 16, 16, m.width - 32, 0, Ui.font("pkg:/fonts/Inter-Medium.ttf", 20), "#BFBFBF")
         t.wrap = true
         card.appendChild(t)
         m.body.appendChild(card)

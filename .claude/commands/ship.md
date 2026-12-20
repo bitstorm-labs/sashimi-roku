@@ -1,5 +1,5 @@
 ---
-description: Bump build_version, tag the release, and produce a signed .pkg for the Roku beta channel
+description: Bump build_version and tag the release; the off-repo signer delivers the signed .pkg for the Roku beta channel
 argument-hint: "[patch|minor|major] (default: patch)"
 ---
 
@@ -24,13 +24,15 @@ the merge.
 5. Commit the bump, push, and tag `vX.Y.Z`. The tag fires `build.yml`, which
    publishes a GitHub Release with the sideload zip attached.
 
-6. Produce the signed package. This **requires a physical dev Roku** (set
-   `ROKU_DEV_TARGET` and `ROKU_DEV_PASSWORD`): Roku provides no offline signer,
-   so CI only builds the unsigned zip.
-   ```bash
-   bash scripts/package-signed.sh
-   ```
-   It writes `out/sashimi-signed-<version>.pkg`.
+6. Signing is automatic. A signer on the owner's network (outside this repo)
+   picks the release up, signs the zip on an idle Roku and sends the `.pkg`
+   to the owner. Wait for that message; do not touch the dev Roku meanwhile,
+   the signer re-keys it.
 
-7. Send me the `.pkg` and remind me the upload is manual: developer.roku.com,
-   the channel's **Package Upload**, then the beta channel. There is no API.
+7. Remind me the upload is manual: developer.roku.com, the channel's
+   **Package Upload**, then the beta channel. There is no API.
+
+**Fallback only** (the signer is down): `bash scripts/package-signed.sh`
+signs on a physical dev Roku (`ROKU_DEV_TARGET` and `ROKU_DEV_PASSWORD` set;
+Roku provides no offline signer) and writes
+`out/sashimi-signed-<version>.pkg`. Send me that file instead.

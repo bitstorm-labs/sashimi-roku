@@ -14,7 +14,7 @@
         <!-- Full-bleed banner (no rounded card mask): flush to the top/right
              screen edges, blended into the page by the bottom fade and the
              scroll dim scrim. A rounded mask here read as an off-centre card. -->
-        <Group id="bannerMask">
+        <Group>
             <!-- No solid background: the page gradient shows through the text
                  area (tvOS parity), so there is no black rectangle whose edges
                  would show as hard lines against the slightly-lighter page. -->

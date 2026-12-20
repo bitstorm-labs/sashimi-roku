@@ -19,7 +19,7 @@
         <Poster id="poster" width="300" height="450" translation="[120, 140]" loadDisplayMode="scaleToFit" />
         <!-- Title, meta and overview stack under one another whatever the
              title's length. -->
-        <LayoutGroup id="info" translation="[480, 132]" layoutDirection="vert" itemSpacings="[20, 16]">
+        <LayoutGroup translation="[480, 132]" layoutDirection="vert" itemSpacings="[20, 16]">
             <Label id="titleLabel" text="" color="#FFFFFF" width="1300" wrap="true" maxLines="2">
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="56" />
             </Label>

@@ -132,7 +132,7 @@
 
             <!-- Scrubber: a rounded white bar (Apple TV), 9-patch capsules
                  tinted by blendColor; the knob shows only while scrubbing. -->
-            <Poster id="osdScrubTrack" uri="pkg:/images/scrub_capsule.9.png" width="1760" height="10"
+            <Poster uri="pkg:/images/scrub_capsule.9.png" width="1760" height="10"
                     blendColor="#FFFFFF46" translation="[80,984]" />
             <Poster id="osdScrubFill" uri="pkg:/images/scrub_capsule.9.png" width="10" height="10"
                     blendColor="#FFFFFFEB" translation="[80,984]" visible="false" />

@@ -1,3 +1,4 @@
+import "pkg:/source/utils/UrlEncode.bs"
 import "pkg:/source/utils/Http.bs"
 import "pkg:/source/utils/Watchlist.bs"
 
@@ -25,7 +26,7 @@ namespace WatchlistApi
 
     ' 204, also when it was already gone.
     function remove(entryId as string) as object
-        return result(Http.send("DELETE", Watchlist.PATH + "/Items/" + entryId))
+        return result(Http.send("DELETE", Watchlist.PATH + "/Items/" + UrlEncode.component(entryId)))
     end function
 
     function dismissCard() as object

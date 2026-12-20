@@ -25,6 +25,15 @@ namespace Licenses
         return tr("Sashimi's source code is available at %1. The open-source components below are bundled in the channel; select one to read its licence.").Replace("%1", SOURCE_URL)
     end function
 
+    ' TMDB's required notice, shown on the Licenses page because the TMDB logo
+    ' appears next to a title's community rating. Its terms give this exact
+    ' sentence (English, like the logo), so it is not run through tr(). The
+    ' rating itself is the server's CommunityRating, which TMDB supplies by
+    ' default; another metadata provider's rating wears the same logo.
+    function attribution() as string
+        return "This product uses the TMDB API but is not endorsed or certified by TMDB."
+    end function
+
     function unreadable() as string
         return tr("The licence text could not be loaded.")
     end function

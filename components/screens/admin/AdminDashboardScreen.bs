@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/AdminDash.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/I18n.bs"
@@ -55,7 +56,6 @@ sub init()
     m.top.observeFieldScoped("visible", "onVisibleChanged")
     m.top.observeField("focusedChild", "onFocusChanged")
 
-    m.fonts = {}
     m.sessions = []          ' playing sessions, in server order
     m.allSessions = []       ' every session (hardware-in-use counts need them)
     m.overview = {}          ' info / activity / tasks / storage / encoding
@@ -233,16 +233,6 @@ end sub
 
 ' ---------- Drawing ----------
 
-function font(name as string, size as integer) as object
-    key = name + size.ToStr()
-    if m.fonts.DoesExist(key) then return m.fonts[key]
-    f = CreateObject("roSGNode", "Font")
-    f.uri = "pkg:/fonts/" + name + ".ttf"
-    f.size = size
-    m.fonts[key] = f
-    return f
-end function
-
 function addLabel(parent as object, x as integer, y as integer, w as integer, fontName as string, size as integer, color as string) as object
     l = CreateObject("roSGNode", "Label")
     l.translation = [x, y]
@@ -250,7 +240,7 @@ function addLabel(parent as object, x as integer, y as integer, w as integer, fo
     l.maxLines = 1
     l.ellipsizeOnBoundary = true
     l.color = color
-    l.font = font(fontName, size)
+    l.font = Ui.font("pkg:/fonts/" + fontName + ".ttf", size)
     parent.appendChild(l)
     return l
 end function
@@ -574,7 +564,7 @@ function textWidth(text as string, fontName as string, size as integer) as integ
     if m.measure = invalid
         m.measure = CreateObject("roSGNode", "Label")
     end if
-    m.measure.font = font(fontName, size)
+    m.measure.font = Ui.font("pkg:/fonts/" + fontName + ".ttf", size)
     m.measure.text = text
     return Int(m.measure.boundingRect().width + 0.5)
 end function

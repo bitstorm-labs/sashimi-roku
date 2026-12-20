@@ -1582,7 +1582,7 @@ sub restyleButtons()
     if m.osdBtnName <> invalid then m.osdBtnName.visible = named
 end sub
 
-'' Update the Play/Pause button without a full rebuild (its glyph and the
+' Update the Play/Pause button without a full rebuild (its glyph and the
 ' name shown under it when focused; no centre glyph, as on Apple TV)
 sub updatePlayPauseUi()
     for each b in m.buttons

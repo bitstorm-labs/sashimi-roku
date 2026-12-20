@@ -156,7 +156,7 @@ never the stopped node's 0), and the player's other pure decisions: its
 request queue (one waiting progress report, the newest; stream requests and
 encode stops ahead of the rest), a stream answer superseded by a newer
 request (not played, its encode stopped) and the trickplay resolution whose
-whole sheet fits the 2048 px texture limit. `source/utils/TaskGuard.bs` keeps the API tasks
+whole sheet fits the 2048 px texture limit, and what closing or ending playback reports (`closeAction`, `stopPlan`, `afterEnd`: a stop only if a start was sent, a channel never marks anything played). `source/utils/DeviceProfile.bs` builds the PlaybackInfo DeviceProfile from the device's capabilities (JellyfinApi passes `rokuCapabilities()`). `source/utils/Ui.bs` holds the shared `font` (cached per component), `label` and `rect` builders; `source/utils/UrlEncode.bs` percent-encodes ids that go into a url off the task thread. `Http`'s address helpers, `SignInError` (wording and the http to https probe decision), `ViewMode`, `YouTube`/`Quality`, `Reminders`, `ChannelManagement` and the pure half of `Servers` each have a suite. `source/utils/TaskGuard.bs` keeps the API tasks
 answering: a handler that throws still answers `success: false` with its
 action and context, and a task loop works on the request its field event
 carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
@@ -302,7 +302,7 @@ There is no English file.
 personal and gitignored):
 
 - **`/sideload`** — lint, package, push to the dev Roku, screenshot the result
-- **`/ship`** — bump `build_version`, tag, and sign a `.pkg` for the beta channel
+- **`/ship`** — bump `build_version` and tag; the off-repo signer then sends the signed `.pkg` (`scripts/package-signed.sh` is the manual fallback)
 - A `PostToolUse` hook runs `npm run lint` after every `.bs`/`.xml` edit, so a
   syntax error surfaces at the edit instead of at commit time.
 

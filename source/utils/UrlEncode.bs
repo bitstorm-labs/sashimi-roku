@@ -1,0 +1,36 @@
+' Percent-encoding in plain BrightScript, for the places that build a url or
+' query string off the task thread (Http.escape needs roUrlTransfer, which
+' the render thread lacks) or in a pure helper that is tested off-device. A
+' stray "&" or "#" in an id would otherwise change the request. Unreserved
+' characters (RFC 3986) stay; everything else goes out as its UTF-8 bytes.
+namespace UrlEncode
+
+    function component(text as dynamic) as string
+        if text = invalid or GetInterface(text, "ifString") = invalid then return ""
+        out = ""
+        for i = 1 to Len(text)
+            ch = Mid(text, i, 1)
+            c = Asc(ch)
+            if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c = 45 or c = 46 or c = 95 or c = 126
+                out += ch
+            else
+                out += bytes(c)
+            end if
+        end for
+        return out
+    end function
+
+    ' One code point as %XX per UTF-8 byte.
+    function bytes(c as integer) as string
+        if c < 128 then return hex(c)
+        if c < 2048 then return hex(192 + Int(c / 64)) + hex(128 + (c MOD 64))
+        if c < 65536 then return hex(224 + Int(c / 4096)) + hex(128 + (Int(c / 64) MOD 64)) + hex(128 + (c MOD 64))
+        return hex(240 + Int(c / 262144)) + hex(128 + (Int(c / 4096) MOD 64)) + hex(128 + (Int(c / 64) MOD 64)) + hex(128 + (c MOD 64))
+    end function
+
+    function hex(b as integer) as string
+        digits = "0123456789ABCDEF"
+        return "%" + Mid(digits, Int(b / 16) + 1, 1) + Mid(digits, (b MOD 16) + 1, 1)
+    end function
+
+end namespace

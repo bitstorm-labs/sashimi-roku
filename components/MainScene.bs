@@ -1284,7 +1284,7 @@ sub onDetailSwitchServer(event as object)
     openActiveSession(false, req.item)
 end sub
 
-'' A list's page (shared lists), from the Lists page or a Home row's * menu.
+' A list's page (shared lists), from the Lists page or a Home row's * menu.
 sub onOpenList(event as object)
     req = event.getData()
     if req = invalid or req.listId = invalid or req.listId = "" then return
@@ -1297,7 +1297,7 @@ sub onOpenList(event as object)
     screen.listId = req.listId
 end sub
 
-'' The Watchlist page, from its card on the Lists page.
+' The Watchlist page, from its card on the Lists page.
 sub onOpenWatchlist()
     screen = createObject("roSGNode", "WatchlistScreen")
     if screen = invalid then return
@@ -1306,13 +1306,13 @@ sub onOpenWatchlist()
     pushScreen(screen)
 end sub
 
-'' Sashimi Wrapped's story, from Home's tile or Settings' row (their
-'' openWrapped fields are observed with this).
+' Sashimi Wrapped's story, from Home's tile or Settings' row (their
+' openWrapped fields are observed with this).
 sub onOpenWrapped()
     showWrappedStory()
 end sub
 
-'' An earlier year's story, from its card on Home's Wrapped row.
+' An earlier year's story, from its card on Home's Wrapped row.
 sub onOpenWrappedYear(event as object)
     year = event.getData()
     view = Wrapped.yearEntryFor(m.global.wrappedYears, Wrapped.cacheKey(m.global.serverUrl, m.global.userId), year)
@@ -1340,7 +1340,7 @@ sub observeWatchlist(screen as object)
     screen.observeFieldScoped("addTitles", "onWatchlistAdd")
 end sub
 
-'' + Add on the Watchlist: its search (Watchlist v2).
+' + Add on the Watchlist: its search (Watchlist v2).
 sub onWatchlistAdd()
     screen = createObject("roSGNode", "WatchlistAddScreen")
     if screen = invalid then return
@@ -1350,8 +1350,8 @@ sub onWatchlistAdd()
     pushScreen(screen)
 end sub
 
-'' The Watchlist's page for a title the server doesn't have. When the library
-'' has it after all, its normal detail page replaces this one.
+' The Watchlist's page for a title the server doesn't have. When the library
+' has it after all, its normal detail page replaces this one.
 sub showWatchlistTitle(source as object)
     screen = createObject("roSGNode", "WatchlistTitleScreen")
     if screen = invalid then return
@@ -1710,4 +1710,3 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     return false
 end function
-' build 1784043445

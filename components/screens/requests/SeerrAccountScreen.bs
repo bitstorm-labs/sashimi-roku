@@ -1,3 +1,4 @@
+import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/SeerrStore.bs"
 import "pkg:/source/utils/Confirm.bs"
@@ -132,7 +133,7 @@ sub drawButtons()
         if b.value <> invalid then lbl.width = 360
         lbl.height = 80
         lbl.vertAlign = "center"
-        lbl.font = font("pkg:/fonts/Inter-Bold.ttf", 28)
+        lbl.font = Ui.font("pkg:/fonts/Inter-Bold.ttf", 28)
         if isOn then lbl.color = "#000000" else lbl.color = "#FFFFFF"
         cell.appendChild(lbl)
         if b.value <> invalid
@@ -143,20 +144,13 @@ sub drawButtons()
             v.height = 80
             v.vertAlign = "center"
             v.horizAlign = "right"
-            v.font = font("pkg:/fonts/Inter-Medium.ttf", 26)
+            v.font = Ui.font("pkg:/fonts/Inter-Medium.ttf", 26)
             if isOn then v.color = "#333333" else v.color = "#BFBFBF"
             cell.appendChild(v)
         end if
         m.buttonsGroup.appendChild(cell)
     end for
 end sub
-
-function font(uri as string, size as integer) as object
-    f = CreateObject("roSGNode", "Font")
-    f.uri = uri
-    f.size = size
-    return f
-end function
 
 sub showError(text as string)
     m.errorLabel.text = text

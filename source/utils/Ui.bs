@@ -1,0 +1,44 @@
+' Small builders shared by screens that lay out their own nodes in code.
+' Each screen used to re-declare font()/fontOf()/label()/rect(), and the
+' copies drifted (some cached, some made a new Font node per call: hundreds
+' on each slide of the Guide).
+namespace Ui
+
+    ' A Font node for a font file and size, one per (uri, size) per component:
+    ' the cache lives in the calling component's m, so a node is never shared
+    ' across component scopes. Labels may share a Font node.
+    function font(uri as string, size as integer) as object
+        if m.uiFonts = invalid then m.uiFonts = {}
+        key = uri + "#" + size.toStr()
+        if m.uiFonts.DoesExist(key) then return m.uiFonts[key]
+        f = CreateObject("roSGNode", "Font")
+        f.uri = uri
+        f.size = size
+        m.uiFonts[key] = f
+        return f
+    end function
+
+    ' A Label at [x, y], w wide; h <= 0 leaves its height to the text.
+    ' vertAlign "" leaves the default.
+    function label(text as string, x as integer, y as integer, w as integer, h as integer, f as object, color as string, vertAlign = "" as string) as object
+        l = CreateObject("roSGNode", "Label")
+        l.text = text
+        l.translation = [x, y]
+        l.width = w
+        if h > 0 then l.height = h
+        if vertAlign <> "" then l.vertAlign = vertAlign
+        l.font = f
+        l.color = color
+        return l
+    end function
+
+    function rect(x as integer, y as integer, w as integer, h as integer, color as string) as object
+        r = CreateObject("roSGNode", "Rectangle")
+        r.translation = [x, y]
+        r.width = w
+        r.height = h
+        r.color = color
+        return r
+    end function
+
+end namespace

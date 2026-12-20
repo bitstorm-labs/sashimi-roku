@@ -53,6 +53,16 @@ for (const f of ['Inter.txt', 'bslib.txt']) {
     check(`out/licenses/${f} matches licenses/${f}`, fs.existsSync(staged) && fs.readFileSync(staged).equals(read(`licenses/${f}`)));
 }
 
+// TMDB's terms require its notice wherever its logo is drawn: any component
+// that shows the logo means Settings > Licenses must carry the notice.
+const compDir = path.join(root, 'components');
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+const logoUsers = walk(compDir).filter((f) => f.endsWith('.xml') && fs.readFileSync(f, 'utf8').includes('tmdb_logo'));
+if (logoUsers.length) {
+    check('TMDB logo is drawn, so Licenses.bs carries the TMDB notice',
+        read('source/utils/Licenses.bs').toString('utf8').includes('This product uses the TMDB API but is not endorsed or certified by TMDB.'));
+}
+
 if (failures.length) {
     for (const f of failures) console.error(`FAIL ${f}`);
     console.error('licenses: FAILED');
