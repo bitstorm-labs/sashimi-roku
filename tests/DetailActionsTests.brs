@@ -19,6 +19,7 @@ sub main()
     testMoreTail(t)
     testManageGates(t)
     testManageRequests(t)
+    testManageOutcome(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -216,4 +217,15 @@ sub testManageRequests(t as object)
     eq(t, "refresh started", DetailActions_manageResultMessage("refreshMetadata", 204), "Metadata refresh started")
     eq(t, "refresh refused", DetailActions_manageResultMessage("refreshMetadata", 401), "Only an administrator can refresh metadata.")
     eq(t, "refresh failed", DetailActions_manageResultMessage("refreshMetadata", 500), "Failed to refresh metadata")
+end sub
+
+' The server's answer to Delete / Refresh Metadata: only a delete that worked
+' leaves the screen; a failure never does.
+sub testManageOutcome(t as object)
+    eq(t, "a delete that worked closes", DetailActions_manageOutcome("deleteItem", true, true), "close")
+    eq(t, "even if the item moved on", DetailActions_manageOutcome("deleteItem", true, false), "close")
+    eq(t, "a failed delete stays", DetailActions_manageOutcome("deleteItem", false, true), "none")
+    eq(t, "a refresh of the item on screen re-reads it", DetailActions_manageOutcome("refreshMetadata", true, true), "refresh")
+    eq(t, "a refresh of another item does nothing", DetailActions_manageOutcome("refreshMetadata", true, false), "none")
+    eq(t, "a failed refresh does nothing", DetailActions_manageOutcome("refreshMetadata", false, true), "none")
 end sub

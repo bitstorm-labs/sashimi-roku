@@ -131,6 +131,17 @@ namespace DetailActions
         return "/Items/" + itemId
     end function
 
+    ' What the screen does once the server answers a manage action: "close"
+    ' for a delete that worked (the item is gone; whatever is underneath
+    ' re-reads), "refresh" for a metadata refresh that worked and is still
+    ' about the item on screen, else "none" (a failure only toasts).
+    function manageOutcome(op as string, success as boolean, itemIsOnScreen as boolean) as string
+        if not success then return "none"
+        if op = "deleteItem" then return "close"
+        if itemIsOnScreen then return "refresh"
+        return "none"
+    end function
+
     ' What a toast says once the server answers. A refusal (401/403) is
     ' named as one: it must never read as a dropped connection, and it never
     ' signs anyone out.

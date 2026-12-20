@@ -32,7 +32,7 @@ namespace YT
                 if root <> invalid and root <> "" and Instr(1, item.Path, root) = 1 then return true
             end for
         end if
-        if item.Path <> invalid and Instr(1, LCase(item.Path), "youtube") > 0 then return true
+        if item.Path <> invalid and hasYouTubeFolder(item.Path) then return true
         if item.SeriesName <> invalid and Instr(1, LCase(item.SeriesName), "youtube") > 0 then return true
         ' Pinchflat channels are named "Channel - Videos"; the disk path has
         ' no "youtube" in it (/media/pf/shows/...), so the suffix IS the signal.
@@ -42,6 +42,18 @@ namespace YT
         ' Channel programmes arrive without a Path, so the checks above miss
         ' them; the numbering gives them away.
         if hasDatedEpisodeNumbers(item) then return true
+        return false
+    end function
+
+    ' A folder of the path that IS the YouTube library's (named "youtube", or
+    ' "youtube-..." / "youtube_..." / "youtube.…" -- no space), not any path
+    ' that merely contains the word: "Youtube Rewind (2018)" is a series.
+    function hasYouTubeFolder(path as dynamic) as boolean
+        if path = invalid or GetInterface(path, "ifString") = invalid then return false
+        for each seg in LCase(path).Replace("\", "/").Tokenize("/")
+            if seg = "youtube" then return true
+            if Left(seg, 8) = "youtube-" or Left(seg, 8) = "youtube_" or Left(seg, 8) = "youtube." then return true
+        end for
         return false
     end function
 

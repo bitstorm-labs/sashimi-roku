@@ -8,6 +8,9 @@ sub main()
     testJsonBody(t)
     testStripBom(t)
     testIdChunks(t)
+    testNormalizeServerUrl(t)
+    testHttpsVariant(t)
+    testWaitMs(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -75,4 +78,43 @@ sub testIdChunks(t as object)
         ids.push("id" + str(i).Trim())
     end for
     eq(t, "120 ids at 50", Http_idChunks(ids, 50).count(), 3)
+end sub
+
+' A bare "host:port" from LAN discovery or a D-pad is no URL roUrlTransfer can
+' POST to: http is assumed, an explicit port is kept, a trailing slash goes.
+sub testNormalizeServerUrl(t as object)
+    eq(t, "bare host", Http_normalizeServerUrl("jelly.lan"), "http://jelly.lan")
+    eq(t, "host and port keep the port", Http_normalizeServerUrl("jelly.lan:9096"), "http://jelly.lan:9096")
+    eq(t, "http kept", Http_normalizeServerUrl("http://jelly.lan:8096"), "http://jelly.lan:8096")
+    eq(t, "https kept", Http_normalizeServerUrl("https://jelly.example.com"), "https://jelly.example.com")
+    eq(t, "scheme is case-insensitive", Http_normalizeServerUrl("HTTPS://Jelly.lan"), "HTTPS://Jelly.lan")
+    eq(t, "trailing slash dropped", Http_normalizeServerUrl("http://jelly.lan/"), "http://jelly.lan")
+    eq(t, "padding trimmed", Http_normalizeServerUrl("  jelly.lan  "), "http://jelly.lan")
+    eq(t, "empty stays empty", Http_normalizeServerUrl(""), "")
+    eq(t, "only spaces is empty", Http_normalizeServerUrl("   "), "")
+    eq(t, "a path is left alone", Http_normalizeServerUrl("jelly.lan/jf"), "http://jelly.lan/jf")
+    eq(t, "an address is not given a port", Http_normalizeServerUrl("192.0.2.10"), "http://192.0.2.10")
+end sub
+
+' Only the scheme changes: the port belongs to the host, never swapped for 443.
+sub testHttpsVariant(t as object)
+    eq(t, "http to https", Http_httpsVariant("http://jelly.lan"), "https://jelly.lan")
+    eq(t, "port kept", Http_httpsVariant("http://jelly.lan:9096"), "https://jelly.lan:9096")
+    eq(t, "uppercase scheme", Http_httpsVariant("HTTP://jelly.lan"), "https://jelly.lan")
+    eq(t, "https has no variant", Http_httpsVariant("https://jelly.lan"), "")
+    eq(t, "empty has none", Http_httpsVariant(""), "")
+    eq(t, "no scheme has none", Http_httpsVariant("jelly.lan"), "")
+end sub
+
+' An explicit budget wins, then the request's own, else 30 s.
+sub testWaitMs(t as object)
+    m.httpTimeoutMs = invalid
+    eq(t, "default", Http_waitMs(0), 30000)
+    eq(t, "explicit", Http_waitMs(12000), 12000)
+    m.httpTimeoutMs = 5000
+    eq(t, "the request's own", Http_waitMs(0), 5000)
+    eq(t, "explicit beats the request's", Http_waitMs(12000), 12000)
+    m.httpTimeoutMs = 0
+    eq(t, "zero is not given", Http_waitMs(0), 30000)
+    m.httpTimeoutMs = invalid
 end sub

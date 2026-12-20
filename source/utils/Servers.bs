@@ -267,6 +267,24 @@ namespace Servers
         return { remaining: out, removed: removed }
     end function
 
+    ' Whether removing this saved login should also sign the Roku out on that
+    ' server: Jellyfin only (Plex tokens are the account's), and only with a
+    ' token and url to send.
+    function shouldLogoutOnRemove(gone as dynamic) as boolean
+        if gone = invalid then return false
+        return ServerKind.kindOf(gone) = "jellyfin" and strOf(gone.token) <> "" and strOf(gone.url) <> ""
+    end function
+
+    ' What the settings screen does once a server is removed: "signOut" when
+    ' no login is left, "switch" when the removed one was active (the registry
+    ' promoted another, but m.global still holds the deleted server's url and
+    ' token, so the app must reload through switchServerId), else "stay".
+    function afterRemove(wasActive as boolean, authRemains as boolean) as string
+        if not authRemains then return "signOut"
+        if wasActive then return "switch"
+        return "stay"
+    end function
+
     function remove(id as string) as boolean
         split = withoutServer(getAll(), id)
         out = split.remaining

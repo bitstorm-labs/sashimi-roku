@@ -1,6 +1,6 @@
 ' What the sign-in screen tells someone whose attempt failed. Pure: no nodes, no
-' globals, no network, so the mapping can be reasoned about (and eventually
-' tested) on its own. The copy is shared word-for-word with the Apple and
+' globals, no network, so the mapping can be reasoned about, and tested
+' (tests/SignInErrorTests.brs), on its own. The copy is shared word-for-word with the Apple and
 ' Android clients -- change it in all three or none.
 '
 ' Inputs are what the transfer layer records:
@@ -56,6 +56,32 @@ namespace SignInError
     function authenticate(code as integer, reason as string) as string
         if code = 401 then return tr("Wrong username or password.")
         return transport(code, reason)
+    end function
+
+    ' ---- http -> https upgrade of a probed address ----
+
+    ' After the http probe of a scheme-less address: should the https twin be
+    ' probed too, and for what?
+    '   "verify"   - http answered; a 2xx does not prove it reached the server
+    '                directly (the transfer may have followed a redirect), so
+    '                ask https and switch only on the SAME server
+    '   "fallback" - http answered wrongly (a status, not a timeout): an
+    '                https-only server would otherwise stay unreachable
+    '   ""         - skip; after a timeout (statusCode 0) nothing answered on that port, and a
+    '                second 12 s wait is a long time on a spinner
+    function secureProbe(plainOk as boolean, plainStatus as integer) as string
+        if plainOk then return "verify"
+        if plainStatus <> 0 then return "fallback"
+        return ""
+    end function
+
+    ' Whether the https probe's answer replaces the http one. plainId and
+    ' secureId are the servers' Ids ("" when unread): a verify needs both and
+    ' equal -- never a switch on the assumption that it will match.
+    function acceptsSecure(mode as string, secureOk as boolean, plainId as string, secureId as string) as boolean
+        if not secureOk then return false
+        if mode = "fallback" then return true
+        return mode = "verify" and plainId <> "" and plainId = secureId
     end function
 
     function isTlsCode(curl as integer) as boolean

@@ -675,8 +675,8 @@ sub closePlayback()
     ' Position comes from m.lastPosition, not m.video.position: the Video node
     ' has already been stopped by the lines above, and this path is also
     ' reached from the playback-error dialog where the node has errored out.
-    if m.startedReported
-        reportStopped(Int(m.lastPosition) * 10000000&)
+    if PlayerSession.closeAction(m.startedReported) = "reportStop"
+        reportStopped(PlayerSession.stopTicks(m.lastPosition))
     else
         ' No session to close, but a transcode may already be running for it.
         stopLiveEncode()
@@ -2353,20 +2353,18 @@ sub report(action as string, positionTicks as longinteger, isPaused as boolean)
 end sub
 
 sub reportStopped(positionTicks as longinteger)
+    plan = PlayerSession.stopPlan(m.stoppedReported, isChannelMode(), m.item <> invalid)
     if m.stoppedReported then return
-    if isChannelMode()
-        m.stoppedReported = true
-        m.progressTimer.control = "stop"
-        ' No stop report on a channel, and the report is what ends the
-        ' server's transcode everywhere else.
+    m.stoppedReported = true
+    m.progressTimer.control = "stop"
+    ' The stop report carries the PlaySessionId, which ends the encode; a
+    ' channel sends none, so its encode is stopped directly.
+    if plan.stopEncode
         stopLiveEncode()
         return
     end if
-    m.stoppedReported = true
-    m.progressTimer.control = "stop"
-    ' The stop report below carries the PlaySessionId, which ends the encode.
     m.encodeLive = false
-    if m.item <> invalid
+    if plan.send
         enqueue({
             action: "reportStopped"
             itemId: m.item.Id
@@ -2377,22 +2375,24 @@ sub reportStopped(positionTicks as longinteger)
 end sub
 
 sub onPlaybackEnded()
-    endTicks = m.runTimeTicks
-    if endTicks <= 0 then endTicks = currentTicks()
+    endTicks = PlayerSession.endTicks(m.runTimeTicks, currentTicks())
     m.bufferTimer.control = "stop"
     reportStopped(endTicks)
     hideOsd()
+    offersNext = false
+    if not isChannelMode() then offersNext = NextEpisode.offersNext(m.item, false)
+    after = PlayerSession.afterEnd(isChannelMode(), offersNext)
 
     ' A channel rolls on to whatever it is showing next, without leaving the
     ' player and without marking anything played.
-    if isChannelMode()
+    if after.next = "rollChannel"
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Up next...")
         enqueue({ action: "getChannelNowPlaying", channelId: m.top.channelContext.channelId })
         return
     end if
 
-    enqueue({ action: "markPlayed", itemId: m.item.Id })
+    if after.markPlayed then enqueue({ action: "markPlayed", itemId: m.item.Id })
 
     ' An episode ends on the Up Next screen whatever Auto-Play Next Episode
     ' says; the setting only decides whether its countdown runs. Anything
@@ -2400,7 +2400,7 @@ sub onPlaybackEnded()
     #if DEBUG
         print "[Player] ended autoplay="; AppSettings.autoPlayNextEpisode(); " offersNext="; NextEpisode.offersNext(m.item, false)
     #end if
-    if NextEpisode.offersNext(m.item, false)
+    if after.next = "upNext"
         m.statusLabel.visible = true
         m.statusLabel.text = tr("Up next...")
         m.siblingsRetried = false

@@ -20,13 +20,19 @@ namespace Reminders
     function all() as object
         list = Registry.readJson("reminders", "list")
         if list = invalid or type(list) <> "roArray" then return []
-        now = CreateObject("roDateTime").AsSeconds()
+        live = liveOf(list, CreateObject("roDateTime").AsSeconds())
+        if live.count() <> list.count() then save(live)
+        return live
+    end function
+
+    ' The pure half of all(): what of `list` has not passed its grace period,
+    ' soonest first. Entries without a start are dropped.
+    function liveOf(list as object, now as integer) as object
         live = []
         for each r in list
             if r.startEpoch <> invalid and r.startEpoch + GRACE_SECONDS > now then live.push(r)
         end for
         live.SortBy("startEpoch")
-        if live.count() <> list.count() then save(live)
         return live
     end function
 
@@ -75,7 +81,13 @@ namespace Reminders
     ' The reminder to announce now, if any: inside its window and not already
     ' shown this session (`shown` is keyed by reminder key).
     function due(now as integer, shown as object) as dynamic
-        for each r in all()
+        return dueIn(all(), now, shown)
+    end function
+
+    ' The pure half of due(): the first of `list` (soonest first) whose window
+    ' holds `now` and that is not in `shown`.
+    function dueIn(list as object, now as integer, shown as object) as dynamic
+        for each r in list
             if not shown.doesExist(r.key) and r.startEpoch - LEAD_SECONDS <= now and now < r.startEpoch + GRACE_SECONDS
                 return r
             end if

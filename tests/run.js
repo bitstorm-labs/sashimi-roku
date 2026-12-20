@@ -67,6 +67,12 @@ const suites = {
     'RedactTests.brs': ['out/source/utils/Redact.brs'],
     'GuideWindowTests.brs': ['out/source/utils/GuideWindow.brs'],
     'ServersTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Servers.brs'],
+    'ViewModeTests.brs': ['out/source/utils/ViewMode.brs'],
+    'SignInErrorTests.brs': ['out/source/utils/SignInError.brs'],
+    'YouTubeTests.brs': ['out/source/utils/YouTube.brs', 'out/source/utils/Quality.brs'],
+    'RemindersTests.brs': ['out/source/utils/Reminders.brs'],
+    'ChannelManagementTests.brs': ['out/source/utils/ChannelManagement.brs'],
+    'DeviceProfileTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/DeviceProfile.brs'],
     'HttpTests.brs': ['out/source/utils/Redact.brs', 'out/source/utils/Http.brs']
 };
 

@@ -12,6 +12,7 @@ sub main()
     testPickFallback(t)
     testExpire(t)
     testMarkAdministrator(t)
+    testRemoveOutcomes(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -110,4 +111,18 @@ sub testMarkAdministrator(t as object)
     eq(t, "same again is no change", Servers_markAdministrator(list, "a", true), false)
     eq(t, "true to false changes", Servers_markAdministrator(list, "b", false), true)
     eq(t, "unknown id no change", Servers_markAdministrator(list, "zz", true), false)
+end sub
+
+' Removing a saved login: whether to sign the Roku out on the server, and what
+' the settings screen does afterwards.
+sub testRemoveOutcomes(t as object)
+    eq(t, "a jellyfin login is signed out", Servers_shouldLogoutOnRemove({ id: "a", url: "http://a", token: "t" }), true)
+    eq(t, "an expired one has no token to revoke", Servers_shouldLogoutOnRemove({ id: "a", url: "http://a", token: "" }), false)
+    eq(t, "a corrupt one has no url", Servers_shouldLogoutOnRemove({ id: "a", token: "t" }), false)
+    eq(t, "a plex token is the account's", Servers_shouldLogoutOnRemove({ id: "p", kind: "plex", url: "", token: "t" }), false)
+    eq(t, "an unknown one", Servers_shouldLogoutOnRemove(invalid), false)
+    eq(t, "the last server signs out", Servers_afterRemove(true, false), "signOut")
+    eq(t, "the last server signs out even if not marked active", Servers_afterRemove(false, false), "signOut")
+    eq(t, "the active one switches through m.global", Servers_afterRemove(true, true), "switch")
+    eq(t, "another one stays", Servers_afterRemove(false, true), "stay")
 end sub
