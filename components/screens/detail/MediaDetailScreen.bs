@@ -998,11 +998,11 @@ sub setHeader(item as object)
     if m.itemType = "Episode"
         if item.PremiereDate <> invalid and Len(item.PremiereDate) >= 10 then meta.push(YT.formatDateLong(item.PremiereDate))
         if item.RunTimeTicks <> invalid and item.RunTimeTicks > 0
-            mins = Int(item.RunTimeTicks / 600000000)
+            mins = Int(item.RunTimeTicks / 600000000.0#)
             if mins > 0 then meta.push(tr("%1 min").Replace("%1", str(mins).Trim()))
             dt = CreateObject("roDateTime")
             dt.ToLocalTime()
-            totalMin = dt.GetHours() * 60 + dt.GetMinutes() + Int(item.RunTimeTicks / 600000000)
+            totalMin = dt.GetHours() * 60 + dt.GetMinutes() + Int(item.RunTimeTicks / 600000000.0#)
             eh = (totalMin \ 60) mod 24
             em = totalMin mod 60
             ' 24-Hour Time setting honored via shared helper
@@ -1019,7 +1019,7 @@ sub setHeader(item as object)
         ' Movies: release year + runtime + Ends at (cert/genres live in the tags row)
         if item.ProductionYear <> invalid then meta.push(str(item.ProductionYear).Trim())
         if item.RunTimeTicks <> invalid and item.RunTimeTicks > 0
-            minutes = Int(item.RunTimeTicks / 600000000)
+            minutes = Int(item.RunTimeTicks / 600000000.0#)
             if minutes > 0
                 hours = Int(minutes / 60)
                 mins2 = minutes mod 60
@@ -1031,7 +1031,7 @@ sub setHeader(item as object)
             end if
             dt2 = CreateObject("roDateTime")
             dt2.ToLocalTime()
-            totalMin2 = dt2.GetHours() * 60 + dt2.GetMinutes() + Int(item.RunTimeTicks / 600000000)
+            totalMin2 = dt2.GetHours() * 60 + dt2.GetMinutes() + Int(item.RunTimeTicks / 600000000.0#)
             eh2 = (totalMin2 \ 60) mod 24
             em2 = totalMin2 mod 60
             ' 24-Hour Time setting honored via shared helper
@@ -1879,7 +1879,7 @@ sub onEpisodesLoaded(response as object)
             sub_ = I18n.fmt(tr("S%1:E%2"), [str(ep.ParentIndexNumber).Trim(), str(ep.IndexNumber).Trim()])
         end if
         if ep.RunTimeTicks <> invalid
-            mins = Int(ep.RunTimeTicks / 600000000)
+            mins = Int(ep.RunTimeTicks / 600000000.0#)
             if mins > 0
                 if sub_ <> "" then sub_ += " " + Chr(8226) + " "
                 sub_ += tr("%1 min").Replace("%1", str(mins).Trim())

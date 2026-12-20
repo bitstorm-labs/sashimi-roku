@@ -18,6 +18,7 @@ sub main()
     testCounts(t)
     testActivity(t)
     testHealth(t)
+    testNoEndTime(t)
     testTimes(t)
     testTitles(t)
     testDetails(t)
@@ -589,4 +590,19 @@ sub testWhere(t as object)
     eq(t, "unknown", AdminDash_whereLabel(s), "")
     s.Delete("RemoteEndPoint")
     eq(t, "missing", AdminDash_whereLabel(s), "")
+end sub
+
+' A result with no readable end time used to show "Failed · 20000 d ago"
+' (isoSeconds is 0 for it): the age is left out.
+sub testNoEndTime(t as object)
+    now = AdminDash_isoSeconds("2026-10-18T20:00:00Z")
+    tasks = [
+        { Name: "Scan Media Library", Key: "RefreshLibrary", State: "Idle", IsHidden: false, LastExecutionResult: { Status: "Completed" } },
+        { Name: "Broken", Key: "B", State: "Idle", IsHidden: false, LastExecutionResult: { Status: "Failed", EndTimeUtc: "" } }
+    ]
+    rows = AdminDash_healthRows(tasks, invalid, invalid, [], now)
+    eq(t, "scan with no end time", rows[0].value, "OK")
+    eq(t, "failed task with no end time", rows[1].value, "Failed")
+    eq(t, "garbage end time", AdminDash_withAge("Failed", "yesterday", now), "Failed")
+    eq(t, "a real end time keeps its age", AdminDash_withAge("Failed", "2026-10-18T19:00:00Z", now), "Failed " + Chr(183) + " 1 h ago")
 end sub

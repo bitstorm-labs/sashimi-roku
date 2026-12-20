@@ -22,10 +22,10 @@ namespace Entities
                     rep = invalid
                     if Left(body, 2) = "#x" or Left(body, 2) = "#X"
                         hex = Mid(body, 3)
-                        if hex <> "" and isHex(hex) then rep = Chr(Val(hex, 16))
+                        if hex <> "" and isHex(hex) then rep = charOf(Val(hex, 16))
                     else if Left(body, 1) = "#"
                         dec = Mid(body, 2)
-                        if dec <> "" and isDigits(dec) then rep = Chr(Val(dec, 10))
+                        if dec <> "" and isDigits(dec) then rep = charOf(Val(dec, 10))
                     else if named.DoesExist(body)
                         rep = named[body]
                     end if
@@ -40,6 +40,17 @@ namespace Entities
             i = i + 1
         end while
         return out
+    end function
+
+    ' The character for a code point, or invalid for one that is not text: 0,
+    ' a lone surrogate (0xD800-0xDFFF), anything past 0x10FFFF, or a value
+    ' that overflowed to negative. Chr() on those drew garbage or raised a
+    ' runtime error in the overview that held it, so the reference stays as
+    ' written.
+    function charOf(code as integer) as dynamic
+        if code < 1 or code > 1114111 then return invalid
+        if code >= 55296 and code <= 57343 then return invalid
+        return Chr(code)
     end function
 
     function isDigits(s as string) as boolean

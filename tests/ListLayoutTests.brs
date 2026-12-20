@@ -102,6 +102,10 @@ sub testRuntime(t as object)
     eq(t, "hours and minutes", ListLayout_runtime(11580 * 10000000&), "3h 13m")
     eq(t, "minutes only", ListLayout_runtime(47 * 60 * 10000000&), "47m")
     eq(t, "whole hours", ListLayout_runtime(2 * 3600 * 10000000&), "2h")
+    ' A LongInteger divided by a plain Integer can truncate on device (HeroBanner
+    ' documents a 120-minute film reading 119): exactly two hours stays "2h".
+    eq(t, "exactly 72000000000 ticks", ListLayout_runtime(72000000000&), "2h")
+    eq(t, "one tick short of two hours is 1h 59m", ListLayout_runtime(71999999999&), "1h 59m")
     eq(t, "nothing", ListLayout_runtime(invalid), "")
     eq(t, "zero", ListLayout_runtime(0), "")
 end sub

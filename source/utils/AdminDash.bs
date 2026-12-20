@@ -975,7 +975,7 @@ namespace AdminDash
                     if type(r) = "roAssociativeArray" and (r.Status = "Failed" or r.Status = "Aborted")
                         name = ""
                         if isText(task.Name) then name = task.Name
-                        rows.push({ text: name, value: tr("Failed") + " · " + agoText(nowSecs - isoSeconds(r.EndTimeUtc)), color: RED })
+                        rows.push({ text: name, value: withAge(tr("Failed"), r.EndTimeUtc, nowSecs), color: RED })
                         failed++
                     end if
                 end if
@@ -1011,10 +1011,17 @@ namespace AdminDash
         if task.State = "Running" then return { text: label, value: tr("Running"), color: BLUE }
         r = task.LastExecutionResult
         if type(r) <> "roAssociativeArray" then return { text: label, value: tr("Never run"), color: GREY }
-        ago = agoText(nowSecs - isoSeconds(r.EndTimeUtc))
-        if r.Status = "Completed" then return { text: label, value: tr("OK") + " · " + ago, color: GREEN }
-        if r.Status = "Cancelled" then return { text: label, value: tr("Cancelled") + " · " + ago, color: AMBER }
-        return { text: label, value: tr("Failed") + " · " + ago, color: RED }
+        if r.Status = "Completed" then return { text: label, value: withAge(tr("OK"), r.EndTimeUtc, nowSecs), color: GREEN }
+        if r.Status = "Cancelled" then return { text: label, value: withAge(tr("Cancelled"), r.EndTimeUtc, nowSecs), color: AMBER }
+        return { text: label, value: withAge(tr("Failed"), r.EndTimeUtc, nowSecs), color: RED }
+    end function
+
+    ' "Failed · 1 h ago". A result with no readable end time has no age to
+    ' give: isoSeconds is 0 for it, which read as "Failed · 20000 d ago".
+    function withAge(word as string, endIso as dynamic, nowSecs as integer) as string
+        at = isoSeconds(endIso)
+        if at = 0 then return word
+        return word + " · " + agoText(nowSecs - at)
     end function
 
     ' ---------- Helpers ----------

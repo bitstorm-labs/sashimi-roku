@@ -1493,7 +1493,7 @@ function channelCardMetadata(item as object) as string
     end if
     if item.OfficialRating <> invalid and item.OfficialRating <> "" then parts.push(item.OfficialRating)
     if item.RunTimeTicks <> invalid
-        mins = Int(item.RunTimeTicks / 600000000&)
+        mins = Int(item.RunTimeTicks / 600000000.0#)
         if mins >= 60
             parts.push(I18n.fmt(tr("%1h %2m"), [Int(mins / 60), mins MOD 60]))
         else if mins > 0
