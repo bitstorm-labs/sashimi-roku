@@ -20,9 +20,7 @@ namespace Servers
     end function
 
     function getActiveId() as string
-        v = Registry.read("servers", "activeId")
-        if v = invalid then return ""
-        return v
+        return Registry.read("servers", "activeId")
     end function
 
     ' Migrate the pre-multi-server single auth into the list (runs at boot).
@@ -47,23 +45,35 @@ namespace Servers
     ' False when the list could not be saved.
     function addFromCurrentAuth() as boolean
         list = getAll()
-        url = Registry.getServerUrl()
-        userId = Registry.getUserId()
-        entry = invalid
-        for each s in list
-            if s.url = url and s.userId = userId then entry = s
-        end for
-        if entry = invalid
-            entry = { id: CreateObject("roDeviceInfo").GetRandomUUID() }
-            list.push(entry)
-        end if
-        entry.name = url
-        entry.url = url
-        entry.token = Registry.getAuthToken()
-        entry.userId = userId
-        entry.userName = Registry.getUserName()
+        auth = {
+            url: Registry.getServerUrl()
+            token: Registry.getAuthToken()
+            userId: Registry.getUserId()
+            userName: Registry.getUserName()
+        }
+        entry = upsertLogin(list, auth, CreateObject("roDeviceInfo").GetRandomUUID())
         if not saveAll(list) then return false
         return Registry.write("servers", "activeId", entry.id)
+    end function
+
+    ' The pure half of addFromCurrentAuth: the list gains (or refreshes, for
+    ' the same url + user) the entry for `auth` { url, token, userId,
+    ' userName }; newId names a new one. Returns the entry.
+    function upsertLogin(list as object, auth as object, newId as string) as object
+        entry = invalid
+        for each s in list
+            if s.url = auth.url and s.userId = auth.userId then entry = s
+        end for
+        if entry = invalid
+            entry = { id: newId }
+            list.push(entry)
+        end if
+        entry.name = auth.url
+        entry.url = auth.url
+        entry.token = auth.token
+        entry.userId = auth.userId
+        entry.userName = auth.userName
+        return entry
     end function
 
     ' Make a saved server the active one: rewrite the single-auth keys.
@@ -71,24 +81,37 @@ namespace Servers
     function activate(id as string) as dynamic
         for each s in getAll()
             if s.id = id
-                kind = ServerKind.kindOf(s)
-                if kind = "plex"
-                    ' A Plex entry has no single url or token: the chosen
-                    ' connection (uri) and the server's own access token.
-                    Registry.write("auth", "serverUrl", strOf(s.uri))
-                    Registry.write("auth", "authToken", strOf(s.accessToken))
-                else
-                    Registry.write("auth", "serverUrl", s.url)
-                    Registry.write("auth", "authToken", s.token)
-                end if
-                Registry.write("auth", "serverKind", kind)
-                Registry.write("auth", "userId", s.userId)
-                Registry.write("auth", "userName", s.userName)
-                Registry.write("servers", "activeId", s.id)
+                for each w in activationWrites(s)
+                    Registry.write(w.section, w.key, w.value)
+                end for
                 return s
             end if
         end for
         return invalid
+    end function
+
+    ' What activating an entry writes, as { section, key, value } in order.
+    ' Every value goes through strOf: a corrupt entry with no url (or token,
+    ' or names) used to crash Registry.write on an invalid.
+    function activationWrites(s as object) as object
+        kind = ServerKind.kindOf(s)
+        if kind = "plex"
+            ' A Plex entry has no single url or token: the chosen
+            ' connection (uri) and the server's own access token.
+            url = strOf(s.uri)
+            token = strOf(s.accessToken)
+        else
+            url = strOf(s.url)
+            token = strOf(s.token)
+        end if
+        return [
+            { section: "auth", key: "serverUrl", value: url }
+            { section: "auth", key: "authToken", value: token }
+            { section: "auth", key: "serverKind", value: kind }
+            { section: "auth", key: "userId", value: strOf(s.userId) }
+            { section: "auth", key: "userName", value: strOf(s.userName) }
+            { section: "servers", key: "activeId", value: strOf(s.id) }
+        ]
     end function
 
     function strOf(v as dynamic) as string
@@ -150,6 +173,12 @@ namespace Servers
     ' controls straight away; MainScene re-asks the server on every activation.
     sub setAdministrator(id as string, isAdmin as boolean)
         list = getAll()
+        if markAdministrator(list, id, isAdmin) then saveAll(list)
+    end sub
+
+    ' True when the entry's flag changed (so a save is worth the registry's
+    ' 32 KB).
+    function markAdministrator(list as object, id as string, isAdmin as boolean) as boolean
         changed = false
         for each s in list
             if s.id = id and flag(s.isAdministrator) <> isAdmin
@@ -157,8 +186,8 @@ namespace Servers
                 changed = true
             end if
         end for
-        if changed then saveAll(list)
-    end sub
+        return changed
+    end function
 
     function isAdministrator(id as string) as boolean
         entry = get(id)
@@ -180,10 +209,14 @@ namespace Servers
     ' (#163).
     sub expire(id as string)
         list = getAll()
+        expireIn(list, id)
+        saveAll(list)
+    end sub
+
+    sub expireIn(list as object, id as string)
         for each s in list
             if s.id = id then ServerKind.expireEntry(s)
         end for
-        saveAll(list)
     end sub
 
     ' A saved login that may still work: has a token and is not excludeId.
@@ -192,7 +225,10 @@ namespace Servers
     ' "not known to be dead", not "known good"; a stale one is caught the same
     ' way and falls through to the next.
     function usableFallback(excludeId as string, preferId = "" as string) as dynamic
-        list = getAll()
+        return pickFallback(getAll(), excludeId, preferId)
+    end function
+
+    function pickFallback(list as object, excludeId as string, preferId = "" as string) as dynamic
         for each s in list
             if s.id = preferId and s.id <> excludeId and s.token <> invalid and s.token <> "" then return s
         end for
@@ -216,8 +252,9 @@ namespace Servers
         Throughput.forget(ServerKind.orphanedAddresses(removed, remaining))
     end sub
 
-    function remove(id as string) as boolean
-        list = getAll()
+    ' The list minus one server: { remaining, removed } (removed is invalid
+    ' for an unknown id).
+    function withoutServer(list as object, id as string) as object
         out = []
         removed = invalid
         for each s in list
@@ -227,6 +264,13 @@ namespace Servers
                 removed = s
             end if
         end for
+        return { remaining: out, removed: removed }
+    end function
+
+    function remove(id as string) as boolean
+        split = withoutServer(getAll(), id)
+        out = split.remaining
+        removed = split.removed
         saveAll(out)
         if removed <> invalid then forgetLocalState(removed, out)
         if getActiveId() = id

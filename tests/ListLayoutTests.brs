@@ -81,7 +81,7 @@ sub testStack(t as object)
     eq(t, "posters keep 2:3", Abs(front.h - front.w * 1.5) <= 1, true)
     ' Every layer, rotated and fanned out, stays inside the 330-wide cell.
     for each l in ListLayout_stackLayers(3, 1.0)
-        eq(t, "fits the cell (slot " + l.slot.ToStr() + ")", l.x >= 0 and l.x + l.w + l.h * 0.18 <= ListLayout_COVER_W(), true)
+        eq(t, "fits the cell (slot " + l.slot.ToStr() + ")", l.x >= 0 and l.x + l.w + l.h * 0.18 <= 330, true)
     end for
 end sub
 

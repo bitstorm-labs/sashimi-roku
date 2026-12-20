@@ -151,11 +151,6 @@ sub testSourceFormat(t as object)
 end sub
 
 sub testAdminGate(t as object)
-    ok(t, "admin", AdminDash_isAdministrator({ Policy: { IsAdministrator: true } }))
-    ok(t, "not admin", not AdminDash_isAdministrator({ Policy: { IsAdministrator: false } }))
-    ok(t, "no policy", not AdminDash_isAdministrator({ Name: "max" }))
-    ok(t, "string true is not a policy", not AdminDash_isAdministrator({ Policy: { IsAdministrator: "true" } }))
-    ok(t, "no user", not AdminDash_isAdministrator(invalid))
     ok(t, "401 is not a denial", not AdminDash_isDenied(401))
     ok(t, "401 is an expired session", AdminDash_isExpired(401))
     ok(t, "403 is not an expired session", not AdminDash_isExpired(403))

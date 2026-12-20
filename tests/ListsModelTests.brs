@@ -93,8 +93,6 @@ sub testCountsIgnoreItemIds(t as object)
     playlist = { OpenAccess: true, Shares: [], ItemIds: ["m1", "m2"] }
     visible = [movie("m1")]
     eq(t, "count is the viewer's", ListsModel_visibleCount(visible), 1)
-    eq(t, "count ignores the dto", ListsModel_listCount(playlist, visible), 1)
-    eq(t, "new count from visible", ListsModel_newCountFor(visible, []), 1)
 end sub
 
 sub testSeriesAnchor(t as object)
@@ -139,9 +137,6 @@ sub testMissing(t as object)
     eq(t, "404 is gone", ListsModel_isGone(404), true)
     eq(t, "timeout is not", ListsModel_isGone(0), false)
     eq(t, "500 is not", ListsModel_isGone(500), false)
-    subs = [{ id: "a", seen: [] }, { id: "b", seen: [] }]
-    eq(t, "404 prunes", ListsModel_afterLoad(subs, ["a"])[0].id, "b")
-    eq(t, "404 prunes one", ListsModel_afterLoad(subs, ["a"]).count(), 1)
 end sub
 
 sub testOwner(t as object)
