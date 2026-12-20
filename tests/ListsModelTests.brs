@@ -286,6 +286,15 @@ sub testHomeRows(t as object)
     ' Where a list row goes among the rows actually on screen: after the
     ' nearest config entry before it that is shown, else first.
     cfg = [base[0], base[1], { id: "list_a", kind: "list", listId: "a" }, base[2], base[3], { id: "list_b", kind: "list", listId: "b" }]
+    ' A saved entry with no kind or id (a hand-edited or older registry) must not
+    ' crash Home's row placement: an absent field against a string is a type
+    ' mismatch on device.
+    odd = [{ name: "no id or kind" }, base[0], { id: 7, kind: 3 }, base[1]]
+    cfg = ListsModel_withListRows(odd, [{ id: "a", title: "A" }])
+    eq(t, "entries without kind or id are kept", cfg.count(), 5)
+    eq(t, "the new row still lands after CW", cfg[4].id, "list_a")
+    eq(t, "position survives entries without an id", ListsModel_rowPosition(odd, "cw", ["hero"]), 1)
+    eq(t, "an unknown key goes last", ListsModel_rowPosition(odd, "zz", ["hero"]), 1)
     eq(t, "after CW", ListsModel_rowPosition(cfg, "list_a", ["cw", "fintv", "library_m"]), 1)
     eq(t, "after the last library", ListsModel_rowPosition(cfg, "list_b", ["cw", "fintv", "library_m"]), 3)
     eq(t, "no CW on screen: first", ListsModel_rowPosition(cfg, "list_a", ["fintv", "library_m"]), 0)

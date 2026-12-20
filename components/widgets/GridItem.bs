@@ -99,8 +99,10 @@ sub applySourcePills(content as object)
         lbl.font = m.pillFont
         lbl.color = "#FFFFFF"
         lbl.text = text
-        w = Int(lbl.boundingRect().width) + 16
-        if w > maxW then w = maxW
+        ' Measured on a probe: boundingRect() of a Label made and filled in
+        ' this same tick can read 0, leaving a 16 px pill with the name
+        ' ellipsized away.
+        w = Measure.clamp(Measure.width(text, m.pillFont), 16, 0, maxW)
         bg = CreateObject("roSGNode", "Poster")
         bg.uri = "pkg:/images/badge_r6.9.png"
         bg.width = w

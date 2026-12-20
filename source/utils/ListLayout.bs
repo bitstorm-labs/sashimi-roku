@@ -52,7 +52,7 @@ namespace ListLayout
     ' "3h 13m", "47m", "2h"; nothing for no runtime.
     function runtime(ticks as dynamic) as string
         if not isNum(ticks) then return ""
-        mins = Int(ticks / 600000000)
+        mins = Int(ticks / 600000000.0#)
         if mins <= 0 then return ""
         h = Int(mins / 60)
         rest = mins - h * 60

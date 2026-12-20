@@ -163,7 +163,7 @@ namespace LibraryView
     function runtime(ticks as dynamic) as string
         t = LibraryView.number(ticks)
         if t <= 0 then return ""
-        totalMinutes = Int(t / 600000000.0)
+        totalMinutes = Int(t / 600000000.0#)
         hours = Int(totalMinutes / 60)
         minutes = totalMinutes - hours * 60
         if hours > 0 then return I18n.fmt(tr("%1h %2m"), [hours, minutes])

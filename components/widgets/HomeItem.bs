@@ -343,6 +343,9 @@ sub onItemContentChanged()
     m.ytBadge.visible = (isYouTubeCard and not m.isCircular)
 
     if m.isCircular
+        ' A cell recycled from a portrait card still holds its 220x330 bitmap;
+        ' the circular branch draws circularPoster, so let the old one go.
+        m.posterImage.uri = ""
         m.posterMask.visible = false
         m.circularMask.visible = true
         m.circularGlow.visible = true

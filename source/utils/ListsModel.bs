@@ -1,4 +1,5 @@
 import "pkg:/source/utils/SharedLists.bs"
+import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/I18n.bs"
 
 ' Shared lists, between the server and the screens: what the API task and the
@@ -436,7 +437,7 @@ namespace ListsModel
             if type(c) <> "roAssociativeArray" then continue for
             copy = {}
             copy.Append(c)
-            if copy.kind = "list"
+            if RailItems.kindOf(copy) = "list"
                 if not SharedLists.isStr(copy.listId) or not wanted.DoesExist(copy.listId) then continue for
                 copy.name = wanted[copy.listId]
                 present[copy.listId] = true
@@ -447,7 +448,7 @@ namespace ListsModel
             if present.DoesExist(r.id) then continue for
             keys = []
             for each c in out
-                keys.push(c.id)
+                keys.push(idOf(c))
             end for
             at = SharedLists.insertionIndex(keys, "cw", "hero")
             entry = { id: "list_" + r.id, kind: "list", listId: r.id, name: r.title, visible: true }
@@ -463,6 +464,13 @@ namespace ListsModel
         return out
     end function
 
+    ' A config row's id, "" when the saved entry has none or a non-string one:
+    ' comparing an absent field with a string is a type mismatch on device.
+    function idOf(entry as dynamic) as string
+        if type(entry) <> "roAssociativeArray" or not SharedLists.isStr(entry.id) then return ""
+        return entry.id
+    end function
+
     function sameConfig(a as object, b as object) as boolean
         return FormatJson(a) = FormatJson(b)
     end function
@@ -473,7 +481,7 @@ namespace ListsModel
     function rowPosition(config as object, key as string, shownKeys as object) as integer
         at = -1
         for i = 0 to config.count() - 1
-            if config[i].id = key
+            if idOf(config[i]) = key
                 at = i
                 exit for
             end if
@@ -481,7 +489,7 @@ namespace ListsModel
         if at < 0 then return shownKeys.count()
         for j = at - 1 to 0 step -1
             for k = 0 to shownKeys.count() - 1
-                if shownKeys[k] = config[j].id then return k + 1
+                if shownKeys[k] = idOf(config[j]) then return k + 1
             end for
         end for
         return 0
