@@ -20,6 +20,7 @@ sub main()
     testKeepAliveTiming(t)
     testBackoff(t)
     testOsGate(t)
+    testMessageBox(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -199,4 +200,29 @@ sub testOsGate(t as object)
     eq(t, "ordinary failure", RemoteControl_isNotAllowed({ Error: 7, ErrorMsg: "Couldn't connect" }), false)
     eq(t, "clean close", RemoteControl_isNotAllowed({ Code: 1000, Reason: "", Error: 0, ErrorMsg: "" }), false)
     eq(t, "no info", RemoteControl_isNotAllowed(invalid), false)
+end sub
+
+' The message card's width follows its text: a short message gets a short
+' card, a long one stops at the screen-sized cap, and the card stays centred.
+sub testMessageBox(t as object)
+    b = RemoteControl_messageBox([60])
+    eq(t, "short text gets the minimum box", b.text, 420)
+    eq(t, "short card", b.card, 496)
+    eq(t, "short card centred", b.x, 712)
+    b = RemoteControl_messageBox([300, 640, 500])
+    eq(t, "widest line sets the box", b.text, 640)
+    eq(t, "card adds the insets", b.card, 716)
+    eq(t, "card centred", b.x, 602)
+    b = RemoteControl_messageBox([5000])
+    eq(t, "long text stops at the cap", b.text, 1124)
+    eq(t, "capped card", b.card, 1200)
+    eq(t, "capped card at the old position", b.x, 360)
+    eq(t, "no lines", RemoteControl_messageBox([]).text, 420)
+    eq(t, "not a list", RemoteControl_messageBox(invalid).text, 420)
+    eq(t, "one line", RemoteControl_messageLines("hello").count(), 1)
+    lines = RemoteControl_messageLines("Two" + Chr(10) + "lines")
+    eq(t, "newline splits", lines.count(), 2)
+    eq(t, "second line", lines[1], "lines")
+    eq(t, "empty body", RemoteControl_messageLines("").count(), 0)
+    eq(t, "invalid body", RemoteControl_messageLines(invalid).count(), 0)
 end sub

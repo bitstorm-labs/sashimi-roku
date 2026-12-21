@@ -1,4 +1,6 @@
 import "pkg:/source/utils/Theme.bs"
+import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/RemoteControl.bs"
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = "jellyfin"
@@ -31,6 +33,20 @@ sub onShow()
     m.bodyLabel.text = body
     m.bodyLabel.visible = (body <> "")
 
+    ' Width from the drawn text: a fixed-width Label's boundingRect() reports
+    ' its width, not the text's, so the card can't be sized from it.
+    widths = [Measure.width(header, m.headerLabel.font)]
+    for each line in RemoteControl.messageLines(body)
+        widths.push(Measure.width(line, m.bodyLabel.font))
+    end for
+    msgBox = RemoteControl.messageBox(widths)
+    m.headerLabel.width = msgBox.text
+    m.bodyLabel.width = msgBox.text
+    m.cardBg.width = msgBox.card
+    m.card.translation = [msgBox.x, 168]
+
+    ' Heights from boundingRect() are right: with no height set, a Label's
+    ' rect is as tall as its (wrapped) text.
     height = 28 + m.headerLabel.boundingRect().height + 28
     if body <> ""
         height = 84 + m.bodyLabel.boundingRect().height + 28

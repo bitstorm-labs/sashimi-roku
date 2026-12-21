@@ -32,7 +32,12 @@ namespace Measure
         probe = m.measureLabel
         probe.font = textFont
         probe.text = text
-        return Int(probe.boundingRect().width + 0.5)
+        ' Rounded up, never to nearest: a box a fraction narrower than its
+        ' text ellipsizes (or wraps) the last character.
+        w = probe.boundingRect().width
+        whole = Int(w)
+        if whole < w then whole = whole + 1
+        return whole
     end function
 
     ' The box for a label's own text and font: clamp(width, pad, minW, maxW).
