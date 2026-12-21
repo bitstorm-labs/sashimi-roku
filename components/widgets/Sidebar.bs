@@ -29,6 +29,9 @@ sub init()
     m.accountSub.text = tr("Switch server")
     m.versionLabel = m.top.findNode("versionLabel")
     m.apiTask = m.top.findNode("apiTask")
+    m.avatarTask = m.top.findNode("avatarTask")
+    m.avatarGen = 0
+    m.avatarFile = ""
 
     m.railCollapsed = 136
     m.railExpanded = 470
@@ -77,6 +80,7 @@ sub init()
     m.global.observeFieldScoped("serverUrl", "onServerReady")
 
     m.apiTask.observeFieldScoped("response", "onLibraries")
+    m.avatarTask.observeFieldScoped("response", "onAvatarFile")
     refreshLibraries()
 
     m.top.observeField("focusedChild", "onFocusChanged")
@@ -133,18 +137,32 @@ sub setAvatar()
     ' The photo is Jellyfin's /Users/{id}/Images; a Plex login keeps the
     ' initial.
     plex = Caps.isPlex(m.global.serverKind)
-    if plex or userId = "" or m.global.serverUrl = invalid or m.global.serverUrl = ""
-        m.avatarImg.uri = ""
-        m.avatarLabel.visible = true
-        m.avatarBg.visible = true
-    else
-        m.avatarImg.uri = m.global.serverUrl + "/Users/" + userId + "/Images/Primary?maxWidth=140&quality=90"
-        ' Roku ignores EXIF orientation — the photo is stored rotated; correct it.
-        ' NOTE: server-image dependent — a server whose avatar is stored upright
-        ' will render sideways here.
-        m.avatarImg.scaleRotateCenter = [28, 28]
-        m.avatarImg.rotation = 1.5708
-    end if
+    ' A new generation either way: an answer still in flight for the previous
+    ' user or server is dropped (onAvatarFile).
+    m.avatarGen = m.avatarGen + 1
+    m.avatarImg.uri = ""
+    m.avatarImg.rotation = 0
+    m.avatarLabel.visible = true
+    m.avatarBg.visible = true
+    if plex or userId = "" or m.global.serverUrl = invalid or m.global.serverUrl = "" then return
+    ' Roku ignores EXIF orientation and Jellyfin serves the uploaded file, so
+    ' the task saves it and reads the tag; onAvatarFile shows that copy,
+    ' turned upright. Each generation gets its own file so the Poster never
+    ' shows a cached copy of the last one.
+    previous = m.avatarFile
+    m.avatarFile = "tmp:/sidebar-avatar-" + m.avatarGen.ToStr() + ".jpg"
+    m.avatarTask.control = "RUN"
+    m.avatarTask.request = { action: "getAvatar", userId: userId, file: m.avatarFile, previous: previous, context: m.avatarGen.ToStr() }
+end sub
+
+sub onAvatarFile()
+    r = m.avatarTask.response
+    if r = invalid or r.context <> m.avatarGen.ToStr() then return
+    ' A failed download keeps the initial.
+    if not r.success then return
+    m.avatarImg.scaleRotateCenter = [28, 28]
+    m.avatarImg.rotation = r.rotation
+    m.avatarImg.uri = r.uri
 end sub
 
 sub onAvatarStatus()

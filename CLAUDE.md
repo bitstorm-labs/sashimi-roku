@@ -203,6 +203,7 @@ takes the remote with it (`onFocusDelegate` forwards it to the live grid).
 `source/utils/GuideWindow.bs` is where the Stations guide's time window
 starts after a reload (kept unless it is the first load or already past)
 and which jump chip stays picked.
+`source/utils/Exif.bs` reads a JPEG's EXIF orientation from its first bytes and the Poster rotation that draws it upright: Jellyfin serves a user's avatar as the uploaded file whatever size is asked for, and Roku ignores the tag, so the side menu's `getAvatar` saves the file to tmp:/ and turns it.
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
 `source/utils/PlainHttp.bs` decides when a Jellyfin sign-in warns first: a

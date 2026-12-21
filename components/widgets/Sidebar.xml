@@ -51,5 +51,8 @@
         </Group>
 
         <JellyfinApi id="apiTask" />
+        <!-- Its own task: a request on apiTask in the same tick as the
+             libraries' would be lost (task fields coalesce). -->
+        <JellyfinApi id="avatarTask" />
     </children>
 </component>

@@ -33,6 +33,7 @@ const suites = {
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],
     'RemoteControlTests.brs': ['out/source/utils/RemoteControl.brs'],
     'RatingChipTests.brs': ['out/source/utils/RatingChip.brs'],
+    'ExifTests.brs': ['out/source/utils/Exif.brs'],
     'WatchStateTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/WatchState.brs'],
     'RailItemsTests.brs': ['out/source/utils/RailItems.brs'],
     'DetailActionsTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/DetailActions.brs'],

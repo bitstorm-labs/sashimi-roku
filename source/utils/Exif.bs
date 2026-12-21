@@ -1,0 +1,91 @@
+' A JPEG's EXIF orientation, for pictures Roku draws as stored. Roku ignores
+' the tag, and Jellyfin (12.4) serves a user's avatar as the uploaded file
+' whatever size is asked for, so a phone photo stored on its side came out
+' sideways. The side menu reads the tag from the file's head and turns the
+' avatar to match. Pure functions only, so tests/ExifTests.brs can run them
+' off-device on hand-built headers.
+namespace Exif
+
+    ' Orientation 1-8 from a JPEG's first bytes (a roByteArray or an array of
+    ' byte values); 1 (as stored) when there is no EXIF block, no tag, or the
+    ' bytes are not a JPEG at all. Only reads inside what it was given.
+    function orientation(b as dynamic) as integer
+        if b = invalid then return 1
+        n = b.Count()
+        if n < 4 or b[0] <> &hFF or b[1] <> &hD8 then return 1
+        i = 2
+        while i + 4 <= n
+            if b[i] <> &hFF then return 1
+            marker = b[i + 1]
+            if marker = &hFF
+                ' Fill byte before a marker.
+                i = i + 1
+            else if marker = &hD9 or marker = &hDA
+                ' End of image, or the image data: no metadata after this.
+                return 1
+            else
+                segLen = b[i + 2] * 256 + b[i + 3]
+                if segLen < 2 then return 1
+                segEnd = i + 2 + segLen
+                if segEnd > n then segEnd = n
+                if marker = &hE1 and isExifHeader(b, i + 4, segEnd)
+                    return tiffOrientation(b, i + 10, segEnd)
+                end if
+                i = i + 2 + segLen
+            end if
+        end while
+        return 1
+    end function
+
+    ' "Exif\0\0" at at.
+    function isExifHeader(b as dynamic, at as integer, limit as integer) as boolean
+        if at + 6 > limit then return false
+        return b[at] = &h45 and b[at + 1] = &h78 and b[at + 2] = &h69 and b[at + 3] = &h66 and b[at + 4] = 0 and b[at + 5] = 0
+    end function
+
+    ' The Orientation tag (0x0112) in the first IFD of the TIFF block at t.
+    function tiffOrientation(b as dynamic, t as integer, limit as integer) as integer
+        if t + 8 > limit then return 1
+        if b[t] = &h49 and b[t + 1] = &h49
+            le = true
+        else if b[t] = &h4D and b[t + 1] = &h4D
+            le = false
+        else
+            return 1
+        end if
+        ifd = t + u32(b, t + 4, le)
+        if ifd < t or ifd + 2 > limit then return 1
+        count = u16(b, ifd, le)
+        for k = 0 to count - 1
+            e = ifd + 2 + 12 * k
+            if e + 12 > limit then return 1
+            if u16(b, e, le) = &h0112
+                v = u16(b, e + 8, le)
+                if v >= 1 and v <= 8 then return v
+                return 1
+            end if
+        end for
+        return 1
+    end function
+
+    function u16(b as dynamic, at as integer, le as boolean) as integer
+        if le then return b[at] + b[at + 1] * 256
+        return b[at] * 256 + b[at + 1]
+    end function
+
+    function u32(b as dynamic, at as integer, le as boolean) as integer
+        if le then return b[at] + b[at + 1] * 256 + b[at + 2] * 65536 + b[at + 3] * 16777216
+        return b[at] * 16777216 + b[at + 1] * 65536 + b[at + 2] * 256 + b[at + 3]
+    end function
+
+    ' A Poster's rotation (radians, counter-clockwise) that draws a picture
+    ' with this orientation upright. The mirrored orientations (2, 4, 5, 7)
+    ' get their rotation only; cameras and phones don't write them.
+    function rotation(o as integer) as float
+        if o = 3 or o = 4 then return 3.1415927
+        if o = 5 or o = 8 then return 1.5707964
+        if o = 6 or o = 7 then return -1.5707964
+        return 0.0
+    end function
+
+end namespace
