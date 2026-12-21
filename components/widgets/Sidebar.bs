@@ -29,6 +29,11 @@ sub init()
     m.accountSub.text = tr("Switch server")
     m.versionLabel = m.top.findNode("versionLabel")
     m.apiTask = m.top.findNode("apiTask")
+    m.avatarTask = m.top.findNode("avatarTask")
+    m.avatarGen = 0
+    m.avatarFile = ""
+    ' Which login's photo is shown or on its way ("-": none asked yet).
+    m.avatarKey = "-"
 
     m.railCollapsed = 136
     m.railExpanded = 470
@@ -77,6 +82,7 @@ sub init()
     m.global.observeFieldScoped("serverUrl", "onServerReady")
 
     m.apiTask.observeFieldScoped("response", "onLibraries")
+    m.avatarTask.observeFieldScoped("response", "onAvatarFile")
     refreshLibraries()
 
     m.top.observeField("focusedChild", "onFocusChanged")
@@ -133,18 +139,51 @@ sub setAvatar()
     ' The photo is Jellyfin's /Users/{id}/Images; a Plex login keeps the
     ' initial.
     plex = Caps.isPlex(m.global.serverKind)
-    if plex or userId = "" or m.global.serverUrl = invalid or m.global.serverUrl = ""
-        m.avatarImg.uri = ""
-        m.avatarLabel.visible = true
-        m.avatarBg.visible = true
-    else
-        m.avatarImg.uri = m.global.serverUrl + "/Users/" + userId + "/Images/Primary?maxWidth=140&quality=90"
-        ' Roku ignores EXIF orientation — the photo is stored rotated; correct it.
-        ' NOTE: server-image dependent — a server whose avatar is stored upright
-        ' will render sideways here.
-        m.avatarImg.scaleRotateCenter = [28, 28]
-        m.avatarImg.rotation = 1.5708
+    serverUrl = ""
+    if m.global.serverUrl <> invalid then serverUrl = m.global.serverUrl
+    wanted = not plex and userId <> "" and serverUrl <> ""
+    ' init and the first serverUrl change both land here for the same login:
+    ' fetch once. A login that is already shown, or on its way, stays.
+    key = ""
+    if wanted then key = serverUrl + " " + userId
+    if key = m.avatarKey then return
+    m.avatarKey = key
+    ' A new generation either way: an answer still in flight for the previous
+    ' user or server is dropped (onAvatarFile).
+    m.avatarGen = m.avatarGen + 1
+    m.avatarImg.uri = ""
+    m.avatarImg.rotation = 0
+    m.avatarLabel.visible = true
+    m.avatarBg.visible = true
+    previous = m.avatarFile
+    m.avatarFile = ""
+    if not wanted
+        ' Plex (the initial only) or signed out: the last photo goes.
+        if previous <> "" then DeleteFile(previous)
+        return
     end if
+    ' Roku ignores EXIF orientation and Jellyfin serves the uploaded file, so
+    ' the task saves it and reads the tag; onAvatarFile shows that copy,
+    ' turned upright. Each generation gets its own file so the Poster never
+    ' shows a cached copy of the last one. No extension: the upload may be a
+    ' PNG, and the Poster goes by the file's content.
+    m.avatarFile = "tmp:/sidebar-avatar-" + m.avatarGen.ToStr()
+    m.avatarTask.control = "RUN"
+    m.avatarTask.request = { action: "getAvatar", userId: userId, file: m.avatarFile, previous: previous, context: m.avatarGen.ToStr() }
+end sub
+
+sub onAvatarFile()
+    r = m.avatarTask.response
+    if r = invalid or r.context <> m.avatarGen.ToStr() then return
+    ' A failed download keeps the initial.
+    if not r.success
+        ' Asked again on the next session change.
+        m.avatarKey = "-"
+        return
+    end if
+    m.avatarImg.scaleRotateCenter = [28, 28]
+    m.avatarImg.rotation = r.rotation
+    m.avatarImg.uri = r.uri
 end sub
 
 sub onAvatarStatus()

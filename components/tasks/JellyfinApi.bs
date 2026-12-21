@@ -21,6 +21,7 @@ import "pkg:/source/utils/DetailActions.bs"
 import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/TaskGuard.bs"
 import "pkg:/source/utils/Redact.bs"
+import "pkg:/source/utils/Exif.bs"
 
 ' Newest-video lookup for a YouTube row (doGetNewestChannelVideos): enough
 ' recent episodes to reach every channel on the row in one call.
@@ -138,6 +139,8 @@ sub processRequest(request as object)
         doGetPublicInfo(request)
     else if action = "getLibraryViews"
         doGetLibraryViews(request)
+    else if action = "getAvatar"
+        doGetAvatar(request)
     else if action = "getVirtualFolders"
         doGetVirtualFolders()
     else if action = "getResumeItems"
@@ -716,6 +719,34 @@ sub doValidateSession()
             error: tr("Session is no longer valid.")
         }
     end if
+end sub
+
+' The signed-in user's avatar, saved to tmp:/ with the rotation that draws it
+' upright. Jellyfin serves the uploaded file whatever size is asked for, and
+' Roku ignores its EXIF orientation, so a phone photo drew sideways; the
+' side menu shows this copy (no second download) turned by Exif.rotation.
+' request: { userId, file (tmp:/ path to write), previous (a path to drop) }
+sub doGetAvatar(request as object)
+    out = { success: false, action: "getAvatar", context: request.context, uri: "", rotation: 0.0 }
+    if request.previous <> invalid and request.previous <> "" then DeleteFile(request.previous)
+    file = request.file
+    port = CreateObject("roMessagePort")
+    xfer = Http.openTransfer(Http.apiUrl("/Users/" + UrlEncode.component(request.userId) + "/Images/Primary?maxWidth=140&quality=90"), { "Authorization": Http.authHeader() }, port)
+    if xfer.AsyncGetToFile(file)
+        ev = wait(30000, port)
+        if type(ev) = "roUrlEvent" and ev.GetResponseCode() = 200
+            ' The EXIF block sits in the file's first segments.
+            head = CreateObject("roByteArray")
+            head.ReadFile(file, 0, 65536)
+            out.success = true
+            out.uri = file
+            out.rotation = Exif.rotation(Exif.orientation(head))
+        else
+            if type(ev) <> "roUrlEvent" then xfer.AsyncCancel()
+            DeleteFile(file)
+        end if
+    end if
+    m.top.response = out
 end sub
 
 sub doGetLibraryViews(request as object)
