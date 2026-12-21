@@ -8,7 +8,12 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const FILES = ['components/tasks/JellyfinApi.bs'];
+const FILES = [
+    'components/tasks/JellyfinApi.bs',
+    'components/tasks/SeerrTask.bs',
+    'source/utils/DetailActions.bs',
+    'source/utils/ListsApi.bs',
+];
 
 // What may follow a path or query literal unescaped: the escapers, numbers
 // turned to text, the token (hex), the server-chosen image types and the
@@ -18,9 +23,14 @@ const SAFE = [
     /^Http\.escape\(/,
     /^Http\.token\(\)/,
     /^str\(/,
-    /^[A-Za-z_][A-Za-z0-9_]*\.(toStr|ToStr)\(\)/,
+    // Numbers only: an id that happens to be read with .toStr() is still an
+    // id, so only these known counters and sizes may skip the escaper.
+    /^(skip|daypartIndex|sizeBytes|request\.index)\.(toStr|ToStr)\(\)/,
     /^LibraryView\.enableImageTypes\(\)/,
     /^StreamQuality\.staticExtension\(/,
+    /^ListLayout\.SPOTLIGHT_FIELDS\(\)/,
+    // Seerr's ids are numbers, written as digits.
+    /^Seerr\.numStr\(/,
 ];
 
 // String-literal-aware scan: returns [literal, rest-of-line] pairs for each
@@ -60,6 +70,8 @@ for (const file of FILES) {
         for (const [literal, rest] of concatenations(line)) {
             // "/" + path: joining a server-given relative path, not an id.
             if (literal === '/' && /^path\b/.test(rest)) continue;
+            // SeerrTask.apiUrl's own join: its callers build (and escape) path.
+            if (literal === '/api/v1/' && /^path\b/.test(rest)) continue;
             if (!SAFE.some((re) => re.test(rest))) {
                 failures.push(`${file}:${n + 1}: "${literal}" + ${rest.split(/\s*[+),]/)[0]} is not escaped`);
             }

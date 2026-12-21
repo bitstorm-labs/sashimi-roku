@@ -35,7 +35,7 @@ const suites = {
     'RatingChipTests.brs': ['out/source/utils/RatingChip.brs'],
     'WatchStateTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/WatchState.brs'],
     'RailItemsTests.brs': ['out/source/utils/RailItems.brs'],
-    'DetailActionsTests.brs': ['out/source/utils/DetailActions.brs'],
+    'DetailActionsTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/DetailActions.brs'],
     'FileInfoTests.brs': ['out/source/utils/LanguagePrefs.brs', 'out/source/utils/FileInfo.brs'],
     'SeasonPageTests.brs': ['out/source/utils/SeasonPage.brs'],
     'DetailNavTests.brs': ['out/source/utils/DetailNav.brs'],

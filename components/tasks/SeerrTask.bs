@@ -620,7 +620,7 @@ function findInLibrary(d as object) as dynamic
     if m.global.serverUrl = "" or m.global.userId = "" then return invalid
     ' A Jellyfin item query; on Plex the title page offers no library link.
     if Caps.isPlex(activeKind()) then return invalid
-    url = Http.apiUrl("/Users/" + m.global.userId + "/Items")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(m.global.userId) + "/Items")
     url = url + "?SearchTerm=" + Http.escape(d.title) + "&Limit=20&Recursive=true&IncludeItemTypes=Movie,Series&Fields=ProviderIds,Overview"
     res = Http.getJson(url)
     if res = invalid or not Seerr.isArr(res.Items) then return invalid

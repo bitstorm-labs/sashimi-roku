@@ -211,6 +211,8 @@ end sub
 sub testManageRequests(t as object)
     eq(t, "refresh path", DetailActions_refreshMetadataPath("abc"), "/Items/abc/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh")
     eq(t, "delete path", DetailActions_deleteItemPath("abc"), "/Items/abc")
+    eq(t, "refresh path escapes the id", Left(DetailActions_refreshMetadataPath("a/b?c"), 24), "/Items/a%2Fb%3Fc/Refresh")
+    eq(t, "delete path escapes the id", DetailActions_deleteItemPath("a/b?c"), "/Items/a%2Fb%3Fc")
     eq(t, "deleted", DetailActions_manageResultMessage("deleteItem", 204), "Item deleted")
     eq(t, "delete refused", DetailActions_manageResultMessage("deleteItem", 403), "This server doesn't allow you to delete this.")
     eq(t, "delete timeout", DetailActions_manageResultMessage("deleteItem", 0), "Failed to delete")
