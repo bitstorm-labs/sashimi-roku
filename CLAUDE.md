@@ -75,7 +75,7 @@ and activity rows, the cards' stable order, and the OpsDec-style stream
 card: state dot, SxxEyy, source → output pills, speed, HW, Local/Remote) and `source/utils/RemoteControl.bs`
 (Jellyfin remote control: the /socket url, the capabilities body, server
 messages to Stop / DisplayMessage / keep-alive / ignore, keep-alive timing,
-reconnect backoff, the Roku OS 16 gate) and `source/utils/WatchState.bs`
+reconnect backoff, the Roku OS 16 gate, and the message card's width from its measured lines: `messageBox`, `messageLines`) and `source/utils/WatchState.bs`
 (watched state: the `/UserPlayedItems` route with its legacy fallback, when a
 detail screen coming back to the front is stale, and whether a re-read episode
 list patches the row in place, rebuilds it, or is ignored) and

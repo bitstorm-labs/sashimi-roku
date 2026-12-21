@@ -228,4 +228,30 @@ namespace RemoteControl
         return out
     end function
 
+    ' The message card hugs its text, as Jellyfin web's toast does, rather
+    ' than drawing "Hi" in a 1200 px slab: the text box is the widest line's
+    ' measured width, at least 420 (a short message still reads as a card), at
+    ' most 1124 (past that the header ellipsizes and the body wraps). The card
+    ' adds the accent bar's 44 px inset and 32 px on the right, and sits
+    ' centred on the 1920 px screen. widths: each line's measured width.
+    function messageBox(widths as dynamic) as object
+        textW = 0
+        if type(widths) = "roArray"
+            for each w in widths
+                if w <> invalid and w > textW then textW = w
+            end for
+        end if
+        if textW < 420 then textW = 420
+        if textW > 1124 then textW = 1124
+        card = textW + 44 + 32
+        return { text: textW, card: card, x: Int((1920 - card) / 2) }
+    end function
+
+    ' The lines a message body is drawn as before any wrapping: Jellyfin
+    ' passes the dashboard's newlines through.
+    function messageLines(text as dynamic) as object
+        if not isText(text) or text = "" then return []
+        return text.Split(Chr(10))
+    end function
+
 end namespace

@@ -189,7 +189,8 @@ sub onButtons()
             if icon <> "" then pad = pad + 38
             w = Measure.fit(lbl, pad, 180, 520)
             tw = w - pad
-            if tw > lbl.boundingRect().width then tw = lbl.boundingRect().width
+            textW = Measure.width(lbl.text, lbl.font)
+            if tw > textW then tw = textW
             lbl.width = tw
             bg.width = w
             if icon <> ""
@@ -232,7 +233,10 @@ end sub
 ' Icon and label centred together in the capsule.
 sub setPlayText(text as string)
     m.playText.text = text
-    tw = m.playText.boundingRect().width
+    ' Measured, not boundingRect(): once a long label has set the width below,
+    ' boundingRect() reports that width for every later, shorter label (each
+    ' countdown tick), and the icon and text sit off centre.
+    tw = Measure.width(text, m.playText.font)
     maxTw = m.playW - 26 - 14 - 56
     if tw > maxTw
         m.playText.width = maxTw
