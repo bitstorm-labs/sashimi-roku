@@ -1,4 +1,5 @@
 import "pkg:/source/utils/I18n.bs"
+import "pkg:/source/utils/UrlEncode.bs"
 
 ' What the detail screen offers and where: the action row under the header,
 ' the More menu, and the Options (*) menu on a series' season chip (#246).
@@ -124,11 +125,11 @@ namespace DetailActions
     ' Apple's JellyfinClient.refreshMetadata: recursive, full metadata and
     ' images, ReplaceAllImages left at its default (false).
     function refreshMetadataPath(itemId as string) as string
-        return "/Items/" + itemId + "/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh"
+        return "/Items/" + UrlEncode.component(itemId) + "/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=FullRefresh"
     end function
 
     function deleteItemPath(itemId as string) as string
-        return "/Items/" + itemId
+        return "/Items/" + UrlEncode.component(itemId)
     end function
 
     ' What the screen does once the server answers a manage action: "close"

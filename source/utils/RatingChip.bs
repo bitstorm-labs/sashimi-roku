@@ -1,0 +1,28 @@
+' The community rating chip on library and Home cards (TMDb logo + "7.5"):
+' which rating a card shows and how it is written. GridItem and HomeItem
+' share it; each still places the chip on its own card. Pure functions only,
+' so tests/RatingChipTests.brs can run them off-device.
+namespace RatingChip
+
+    ' The card's rating, 0 when it has none. An episode card shows the SERIES
+    ' poster, so it shows the series' rating (seriesRating, only plumbed onto
+    ' episode cards) unless the viewer asked for episode ratings.
+    function value(content as dynamic, useEpisodeRatings as boolean) as float
+        rating = 0.0
+        if content = invalid then return rating
+        if content.doesExist("communityRating") and content.communityRating <> invalid then rating = content.communityRating
+        if not useEpisodeRatings and content.doesExist("seriesRating") and content.seriesRating <> invalid
+            rating = content.seriesRating
+        end if
+        return rating
+    end function
+
+    ' 0-10 float to one decimal ("8.0", "7.5") without locale surprises.
+    function text(r as float) as string
+        r10 = Int(r * 10 + 0.5)
+        whole = r10 \ 10
+        frac = r10 mod 10
+        return whole.toStr() + "." + frac.toStr()
+    end function
+
+end namespace

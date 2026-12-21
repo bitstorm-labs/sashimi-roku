@@ -43,6 +43,9 @@ sub testPlayedPaths(t as object)
     eq(t, "two routes", p.count(), 2)
     eq(t, "modern route first", p[0], "/UserPlayedItems/s9?userId=u1")
     eq(t, "legacy route second", p[1], "/Users/u1/PlayedItems/s9")
+    p = WatchState_playedPaths("u/1", "s?9")
+    eq(t, "modern route escapes ids", p[0], "/UserPlayedItems/s%3F9?userId=u%2F1")
+    eq(t, "legacy route escapes ids", p[1], "/Users/u%2F1/PlayedItems/s%3F9")
 end sub
 
 sub testShouldTryLegacy(t as object)

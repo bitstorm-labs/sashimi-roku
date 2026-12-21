@@ -1,3 +1,4 @@
+import "pkg:/source/utils/UrlEncode.bs"
 ' Continue Watching: Resume + Next Up, most recent activity first, one entry per
 ' series. Port of sashimi-apple's mergeAndSortContinueItems. Pure functions
 ' only, so tests/ContinueWatchingTests.brs can run them off-device.
@@ -141,7 +142,7 @@ namespace ContinueWatching
     ' (bitstorm-labs/jellyfin-plugin-continue-watching) ranks the whole row, so
     ' every client shows the same order. Path and query for its endpoint:
     function serverRowPath(userId as string, limit as integer) as string
-        path = "/ContinueWatching?userId=" + userId
+        path = "/ContinueWatching?userId=" + UrlEncode.component(userId)
         path += "&limit=" + str(limit).Trim()
         path += "&fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
         path += "&enableImageTypes=Primary,Backdrop,Thumb"

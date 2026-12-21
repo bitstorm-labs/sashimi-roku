@@ -130,6 +130,8 @@ sub testServerRowRequest(t as object)
     eq(t, "server row limit", Instr(1, path, "&limit=20&") > 0, true)
     eq(t, "server row user data", Instr(1, path, "UserData") > 0, true)
     eq(t, "server row images", Instr(1, path, "&enableImageTypes=Primary,Backdrop,Thumb") > 0, true)
+    odd = ContinueWatching_serverRowPath("u&limit=1", 20)
+    eq(t, "server row user id escaped", Left(odd, 38), "/ContinueWatching?userId=u%26limit%3D1")
 end sub
 
 ' A usable answer is used as-is; no answer (plugin absent: 404 -> invalid) or a

@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/RatingChip.bs"
 sub init()
     ' Ring art is baked per accent colour; the screen is rebuilt on a server
     ' switch, so the kind cannot change under this item.
@@ -56,19 +57,12 @@ end sub
 ' Community review rating chip (bottom-left; TMDb logo + rating). Hidden for
 ' circular (channel) cards, items without a rating, and when the setting is off.
 sub applyRatingBadge(content as object)
-    rating = 0.0
-    if content <> invalid and content.doesExist("communityRating") and content.communityRating <> invalid then rating = content.communityRating
-    ' Episode cards show the SERIES poster, so prefer the SERIES' overall rating
-    ' over the episode's unless the user opted into episode-level ratings.
-    ' seriesRating is only plumbed onto episode cards (>= 0 = series rating).
-    if content <> invalid and not m.global.useEpisodeRatings and content.doesExist("seriesRating") and content.seriesRating <> invalid
-        rating = content.seriesRating
-    end if
+    rating = RatingChip.value(content, m.global.useEpisodeRatings = true)
     show = (rating > 0 and not m.isCircular and m.global.showReviewRatings = true)
     m.ratingMask.visible = show
     m.tmdbLogo.visible = show
     m.ratingLabel.visible = show
-    if show then m.ratingLabel.text = formatRating(rating)
+    if show then m.ratingLabel.text = RatingChip.text(rating)
 end sub
 
 ' Which saved servers carry this title (PersonScreen, #120). Up to two pills
@@ -155,14 +149,6 @@ sub applyListMarks(content as object)
     m.newBadgeLabel.visible = isNew
     m.watchedBadge.visible = (not isNew and not m.isCircular and content.doesExist("listPlayed") and content.listPlayed = true)
 end sub
-
-' 0-10 float to one decimal ("8.0", "7.5") without locale surprises.
-function formatRating(r as float) as string
-    r10 = Int(r * 10 + 0.5)
-    whole = r10 \ 10
-    frac = r10 mod 10
-    return whole.toStr() + "." + frac.toStr()
-end function
 
 sub onItemContentChanged()
     if m.initialized = invalid then return
