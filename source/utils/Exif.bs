@@ -79,12 +79,14 @@ namespace Exif
     end function
 
     ' A Poster's rotation (radians, counter-clockwise) that draws a picture
-    ' with this orientation upright. The mirrored orientations (2, 4, 5, 7)
-    ' get their rotation only; cameras and phones don't write them.
+    ' with this orientation upright. A mirrored orientation (2, 4, 5, 7) is a
+    ' rotation plus a left-right flip: it gets the rotation that puts its top
+    ' edge on top (5 turns as 6, 7 as 8) and stays mirrored, which reads
+    ' better than upside down. Cameras and phones don't write them.
     function rotation(o as integer) as float
         if o = 3 or o = 4 then return 3.1415927
-        if o = 5 or o = 8 then return 1.5707964
-        if o = 6 or o = 7 then return -1.5707964
+        if o = 7 or o = 8 then return 1.5707964
+        if o = 5 or o = 6 then return -1.5707964
         return 0.0
     end function
 
