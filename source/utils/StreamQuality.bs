@@ -17,14 +17,20 @@ namespace StreamQuality
     const PROBE_PILOT_BYTES = 250000
     const PROBE_MAX_BYTES = 8000000
 
-    ' Highest first. width is the tier's pixel-width cap: a bitrate cap alone
-    ' leaves the server encoding at the source resolution, so "720p" on a
-    ' 1080p file used to be 1080p at a lower bitrate.
+    ' The shared ladder (spec 2026-12-20, option A), highest first. width is
+    ' the tier's pixel-width cap and the label's resolution is that cap:
+    ' 20 Mbps and above say 4K and never cap (0 = no cap; 4K streams run at
+    ' 15-40 Mbps, so capping them at 1080p converted files that would have
+    ' fit). A bitrate cap alone leaves the server encoding at the source
+    ' resolution, so "720p" on a 1080p file used to be 1080p at a lower rate.
     function tiers() as object
         return [
-            { bps: 20000000, width: 1920, name: "1080p" },
-            { bps: 8000000, width: 1280, name: "720p" },
-            { bps: 4000000, width: 854, name: "480p" },
+            { bps: 120000000, width: 0, name: "4K" },
+            { bps: 80000000, width: 0, name: "4K" },
+            { bps: 40000000, width: 0, name: "4K" },
+            { bps: 20000000, width: 0, name: "4K" },
+            { bps: 8000000, width: 1920, name: "1080p" },
+            { bps: 4000000, width: 1280, name: "720p" },
             { bps: 2000000, width: 1280, name: "720p" },
             { bps: 1000000, width: 854, name: "480p" },
             { bps: 720000, width: 640, name: "360p" }
@@ -50,16 +56,15 @@ namespace StreamQuality
     end function
 
     ' Width cap that goes with an explicit bitrate cap (a tier, or a Settings
-    ' value). 0 = none: above the 1080p tier nothing should be scaled down.
+    ' value). 0 = none: 20 Mbps and above (the 4K tiers) never scale down.
     function widthForCap(bps as integer) as integer
-        if bps <= 0 or bps > 20000000 then return 0
-        width = 0
-        ' Lowest tier at or above the cap, so an in-between cap gets the tier
-        ' it sits under.
+        if bps <= 0 or bps >= 20000000 then return 0
+        ' Highest tier not above the cap (an in-between cap never gets a wider
+        ' picture than its bitrate belongs to), the floor's width below it.
         for each t in tiers()
-            if t.bps >= bps then width = t.width
+            if t.bps <= bps then return t.width
         end for
-        return width
+        return 640
     end function
 
     ' Width cap for Auto. Auto sends none while the link can carry a full
@@ -111,7 +116,7 @@ namespace StreamQuality
 
     ' Next cap after a stall at currentBps, or 0 when there is nowhere lower.
     ' Each step roughly halves: the highest tier at or under half the current
-    ' rate, then the floor. 20 -> 8 -> 4 -> 2 -> 1 Mbps -> 720 kbps.
+    ' rate, then the floor. ... 40 -> 20 -> 8 -> 4 -> 2 -> 1 Mbps -> 720 kbps.
     function nextStepDownBps(currentBps as integer) as integer
         if currentBps <= FLOOR_BPS then return 0
         for each t in tiers()

@@ -54,16 +54,17 @@ sub init()
     m.can = Caps.forKind(m.kind)
 
     ' Option sets (label/value pairs; value stored as string)
-    ' Values are Mbps (the stored unit); below 4K they are the player's
-    ' quality tiers, so each also caps the picture width (StreamQuality).
+    ' Values are Mbps (the stored unit); they are the player's quality
+    ' tiers. 20 and above are 4K and never cap; from 8 down the label's
+    ' resolution is the real width cap (StreamQuality.widthForCap).
     m.bitrateOptions = [
         { label: tr("Auto"), value: "0" },
         { label: "4K (120 Mbps)", value: "120" },
         { label: "4K (80 Mbps)", value: "80" },
-        { label: "1080p (40 Mbps)", value: "40" },
-        { label: "1080p (20 Mbps)", value: "20" },
-        { label: "720p (8 Mbps)", value: "8" },
-        { label: "480p (4 Mbps)", value: "4" },
+        { label: "4K (40 Mbps)", value: "40" },
+        { label: "4K (20 Mbps)", value: "20" },
+        { label: "1080p (8 Mbps)", value: "8" },
+        { label: "720p (4 Mbps)", value: "4" },
         { label: "720p (2 Mbps)", value: "2" },
         { label: "480p (1 Mbps)", value: "1" },
         { label: "360p (720 kbps)", value: "0.72" }
