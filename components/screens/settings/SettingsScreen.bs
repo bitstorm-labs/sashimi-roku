@@ -58,7 +58,9 @@ sub init()
     ' quality tiers, so each also caps the picture width (StreamQuality).
     m.bitrateOptions = [
         { label: tr("Auto"), value: "0" },
+        { label: "4K (120 Mbps)", value: "120" },
         { label: "4K (80 Mbps)", value: "80" },
+        { label: "1080p (40 Mbps)", value: "40" },
         { label: "1080p (20 Mbps)", value: "20" },
         { label: "720p (8 Mbps)", value: "8" },
         { label: "480p (4 Mbps)", value: "4" },
@@ -66,9 +68,10 @@ sub init()
         { label: "480p (1 Mbps)", value: "1" },
         { label: "360p (720 kbps)", value: "0.72" }
     ]
-    ' The old lowest option was "480p (3 Mbps)". Playback already reads it as
-    ' the 4 Mbps tier; rewrite it so this picker shows that instead of "Auto".
-    if AppSettings.read("maxBitrateMbps", "0") = "3" then AppSettings.write("maxBitrateMbps", "4")
+    ' A saved value off the shared ladder (the old "480p (3 Mbps)" option, or
+    ' anything else) maps to the nearest option not higher, written back once,
+    ' so this picker shows a real option instead of "Auto".
+    AppSettings.migrateMaxBitrate()
     ' The list every platform shares (settings sync); unset reads as 30 s.
     m.resumeOptions = SettingsSync.resumeOptions()
     ' Same list as tvOS; the first entry ("Default") keeps the file's default

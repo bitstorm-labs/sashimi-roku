@@ -134,6 +134,39 @@ namespace StreamQuality
         return kbps * 1000
     end function
 
+    ' The Maximum Bitrate list every Sashimi app shares (highest first, Auto
+    ' first). value is the stored Mbps string, bps what playback caps at.
+    function bitrateLadder() as object
+        return [
+            { value: "0", bps: 0 },
+            { value: "120", bps: 120000000 },
+            { value: "80", bps: 80000000 },
+            { value: "40", bps: 40000000 },
+            { value: "20", bps: 20000000 },
+            { value: "8", bps: 8000000 },
+            { value: "4", bps: 4000000 },
+            { value: "2", bps: 2000000 },
+            { value: "1", bps: 1000000 },
+            { value: "0.72", bps: 720000 }
+        ]
+    end function
+
+    ' A stored Maximum Bitrate mapped onto the ladder: the nearest option that
+    ' is not higher, so a cap is never raised. "3" is the 4 Mbps tier (the old
+    ' "480p (3 Mbps)" option), below 720 kbps is 720 kbps, "0"/"" is Auto.
+    ' Returns { value, changed }: changed says the stored string must be
+    ' rewritten to value (once; a mapped value maps to itself).
+    function ladderMapping(stored as string) as object
+        bps = settingsCapBps(stored)
+        if bps <= 0 then return { value: "0", changed: Len(stored.Trim()) > 0 and stored.Trim() <> "0" }
+        picked = invalid
+        for each o in bitrateLadder()
+            if o.bps > 0 and o.bps <= bps and picked = invalid then picked = o
+        end for
+        if picked = invalid then picked = bitrateLadder()[9]
+        return { value: picked.value, changed: picked.value <> stored.Trim() }
+    end function
+
     ' Loopback, RFC 1918, link-local, .local and single-label names: none of
     ' them resolve anywhere but the local network. Everything else, Tailscale's
     ' 100.64/10 included, is a remote link. The sign-in's plain-http warning

@@ -12,6 +12,7 @@ sub main()
     testAutoCap(t)
     testStepDown(t)
     testSettingsCap(t)
+    testBitrateLadder(t)
     testLocalServer(t)
     testProbe(t)
     testVideoConditions(t)
@@ -145,6 +146,31 @@ sub testSettingsCap(t as object)
     eq(t, "settings 0.72", StreamQuality_settingsCapBps("0.72"), 720000)
     ' The retired "480p (3 Mbps)" option reads as the 4 Mbps tier.
     eq(t, "settings legacy 3", StreamQuality_settingsCapBps("3"), 4000000)
+end sub
+
+sub testBitrateLadder(t as object)
+    expected = ["0", "120", "80", "40", "20", "8", "4", "2", "1", "0.72"]
+    ladder = StreamQuality_bitrateLadder()
+    eq(t, "ladder size", ladder.Count(), expected.Count())
+    for i = 0 to expected.Count() - 1
+        eq(t, "ladder " + expected[i], ladder[i].value, expected[i])
+        ' The stored string and the cap agree.
+        eq(t, "ladder bps " + expected[i], StreamQuality_settingsCapBps(ladder[i].value), ladder[i].bps)
+        ' A listed value is left alone: no write-back.
+        eq(t, "ladder keeps " + expected[i], StreamQuality_ladderMapping(expected[i]).changed, false)
+    end for
+    eq(t, "ladder 3 -> 4", StreamQuality_ladderMapping("3").value, "4")
+    eq(t, "ladder 3 rewritten", StreamQuality_ladderMapping("3").changed, true)
+    eq(t, "ladder 10 -> 8", StreamQuality_ladderMapping("10").value, "8")
+    eq(t, "ladder 30 -> 20", StreamQuality_ladderMapping("30").value, "20")
+    eq(t, "ladder 100 -> 80", StreamQuality_ladderMapping("100").value, "80")
+    eq(t, "ladder 500 -> 120", StreamQuality_ladderMapping("500").value, "120")
+    eq(t, "ladder 2.5 -> 2", StreamQuality_ladderMapping("2.5").value, "2")
+    eq(t, "ladder 0.5 -> 0.72", StreamQuality_ladderMapping("0.5").value, "0.72")
+    eq(t, "ladder auto stays", StreamQuality_ladderMapping("0").value, "0")
+    eq(t, "ladder empty stays auto", StreamQuality_ladderMapping("").changed, false)
+    ' Write-back happens once: the mapped value maps to itself.
+    eq(t, "ladder write-back once", StreamQuality_ladderMapping(StreamQuality_ladderMapping("10").value).changed, false)
 end sub
 
 sub testLocalServer(t as object)
