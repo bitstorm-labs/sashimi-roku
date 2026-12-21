@@ -43,21 +43,24 @@ sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
     end if
 end sub
 
-' The Apple client's tiers: 1080p 20, 720p 8, 480p 4, then the low-bandwidth
-' 720p 2 Mbps, 480p 1 Mbps, 360p 720 kbps -- each with its width cap.
+' The shared ladder: 4K at 120/80/40/20 Mbps never caps the width; 1080p 8,
+' 720p 4 and 2, 480p 1, 360p 720 kbps cap it to the label's resolution.
 sub testTiers(t as object)
     tiers = StreamQuality_tiers()
-    eq(t, "tier count", tiers.Count(), 6)
+    eq(t, "tier count", tiers.Count(), 9)
     want = [
-        [20000000, 1920, "1080p"],
-        [8000000, 1280, "720p"],
-        [4000000, 854, "480p"],
+        [120000000, 0, "4K"],
+        [80000000, 0, "4K"],
+        [40000000, 0, "4K"],
+        [20000000, 0, "4K"],
+        [8000000, 1920, "1080p"],
+        [4000000, 1280, "720p"],
         [2000000, 1280, "720p"],
         [1000000, 854, "480p"],
         [720000, 640, "360p"]
     ]
-    if tiers.Count() <> 6 then return
-    for i = 0 to 5
+    if tiers.Count() <> 9 then return
+    for i = 0 to 8
         n = "tier " + i.ToStr()
         eq(t, n + " bps", tiers[i].bps, want[i][0])
         eq(t, n + " width", tiers[i].width, want[i][1])
@@ -67,10 +70,14 @@ end sub
 
 sub testLabels(t as object)
     dot = " " + Chr(183) + " "
-    eq(t, "label 20M", StreamQuality_label(20000000), "1080p" + dot + "20 Mbps")
+    eq(t, "label 20M", StreamQuality_label(20000000), "4K" + dot + "20 Mbps")
+    eq(t, "label 120M", StreamQuality_label(120000000), "4K" + dot + "120 Mbps")
+    eq(t, "label 40M", StreamQuality_label(40000000), "4K" + dot + "40 Mbps")
+    eq(t, "label 8M", StreamQuality_label(8000000), "1080p" + dot + "8 Mbps")
+    eq(t, "label 4M", StreamQuality_label(4000000), "720p" + dot + "4 Mbps")
     eq(t, "label 2M", StreamQuality_label(2000000), "720p" + dot + "2 Mbps")
     eq(t, "label floor", StreamQuality_label(720000), "360p" + dot + "720 kbps")
-    eq(t, "label non-tier", StreamQuality_label(80000000), "80 Mbps")
+    eq(t, "label non-tier", StreamQuality_label(15000000), "15 Mbps")
     eq(t, "bitrate 2.1M", StreamQuality_bitrateLabel(2125000), "2.1 Mbps")
     eq(t, "bitrate 14.6M", StreamQuality_bitrateLabel(14600000), "15 Mbps")
     eq(t, "bitrate 850k", StreamQuality_bitrateLabel(850000), "850 kbps")
@@ -79,10 +86,16 @@ end sub
 sub testWidths(t as object)
     eq(t, "width auto", StreamQuality_widthForCap(0), 0)
     eq(t, "width 80M", StreamQuality_widthForCap(80000000), 0)
-    eq(t, "width 20M", StreamQuality_widthForCap(20000000), 1920)
-    eq(t, "width 8M", StreamQuality_widthForCap(8000000), 1280)
-    eq(t, "width 4M", StreamQuality_widthForCap(4000000), 854)
+    eq(t, "width 120M", StreamQuality_widthForCap(120000000), 0)
+    eq(t, "width 40M", StreamQuality_widthForCap(40000000), 0)
+    eq(t, "width 20M", StreamQuality_widthForCap(20000000), 0)
+    eq(t, "width 8M", StreamQuality_widthForCap(8000000), 1920)
+    eq(t, "width 4M", StreamQuality_widthForCap(4000000), 1280)
     eq(t, "width 2M", StreamQuality_widthForCap(2000000), 1280)
+    ' In between: the tier at or under the cap, never a wider picture.
+    eq(t, "width 10M", StreamQuality_widthForCap(10000000), 1920)
+    eq(t, "width 3M", StreamQuality_widthForCap(3000000), 1280)
+    eq(t, "width 500k", StreamQuality_widthForCap(500000), 640)
     eq(t, "width 1M", StreamQuality_widthForCap(1000000), 854)
     eq(t, "width 720k", StreamQuality_widthForCap(720000), 640)
     ' Auto only narrows the picture once a re-encode is certain.
@@ -122,16 +135,16 @@ end sub
 
 sub testStepDown(t as object)
     ' The whole ladder from the top tier.
-    want = [8000000, 4000000, 2000000, 1000000, 720000, 0]
-    cur = 20000000
-    for i = 0 to 5
+    want = [40000000, 20000000, 8000000, 4000000, 2000000, 1000000, 720000, 0]
+    cur = 120000000
+    for i = 0 to 7
         cur = StreamQuality_nextStepDownBps(cur)
         eq(t, "ladder step " + i.ToStr(), cur, want[i])
         if cur = 0 then exit for
     end for
     ' From caps that are not tiers.
     eq(t, "step from 9.5M", StreamQuality_nextStepDownBps(9500000), 4000000)
-    eq(t, "step from 100M", StreamQuality_nextStepDownBps(100000000), 20000000)
+    eq(t, "step from 100M", StreamQuality_nextStepDownBps(100000000), 40000000)
     eq(t, "step from 3M", StreamQuality_nextStepDownBps(3000000), 1000000)
     eq(t, "step from 1.2M", StreamQuality_nextStepDownBps(1200000), 720000)
     eq(t, "step at floor", StreamQuality_nextStepDownBps(720000), 0)

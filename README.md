@@ -133,14 +133,14 @@ dashboard.
 - **Adaptive quality.** In **Auto**, Sashimi measures your connection and picks
   a bitrate, holds Wi-Fi to a lower ceiling, remembers the link between
   sessions, and steps back up when it can. A stream that stalls steps down from
-  the same position (20, 8, 4, 2, 1 Mbps, 720 kbps) and says so on screen.
+  the same position (down the same ladder: 20, 8, 4, 2, 1 Mbps, 720 kbps) and says so on screen.
   *Always Play Original* turns the automatic fallbacks off.
 - **HEVC and Dolby Vision without re-encoding.** When only the audio or
   container needs changing, the server remuxes and keeps the original video, so
   HEVC and Dolby Vision sources keep their quality. Surround audio goes out as
   Dolby where your device supports it.
-- **Quality menu** in the player: Auto plus six tiers from 1080p at 20 Mbps
-  down to 360p at 720 kbps. The menu marks the quality in force.
+- **Quality menu** in the player: Auto plus the nine tiers from Settings, from 4K
+  at 120 Mbps down to 360p at 720 kbps. The menu marks the quality in force.
 - **Trick-play scrubbing** with thumbnails from Jellyfin's trickplay sheets, and
   **chapters** with tick marks on the scrub bar. Accelerating seek steps
   10, 20, 40, 60 seconds.
@@ -236,7 +236,7 @@ password.
 | **Server Plugins** | — | Jellyfin only. Which of the plugins Sashimi uses (Sashimi Lists, Channels, Continue Watching, Theme Songs, skip-segment providers) the server has, and what each powers. Administrators also see each plugin's version and status (Active, Restart needed, Failed to load...); everyone else sees Detected / Not detected where the plugin has a route to check. Refresh asks again. |
 | **Server Dashboard** | — | Jellyfin administrators only. See Features. |
 | **Home & Side Menu** | — | LEFT/RIGHT reorder, OK shows/hides on Home, * shows/hides in the side menu, Back saves. Visit Home once first so your libraries are known. |
-| **Maximum Bitrate** | Auto | Auto, or cap at 4K (120 or 80 Mbps), 1080p (40 or 20), 720p (8), 480p (4), 720p (2), 480p (1) or 360p (720 kbps). From 20 Mbps down each also caps resolution. Auto measures your connection and adapts; see Playback. |
+| **Maximum Bitrate** | Auto | Auto, or cap at 4K (120, 80, 40 or 20 Mbps), 1080p (8), 720p (4 or 2), 480p (1) or 360p (720 kbps). The 4K options never cap resolution; from 8 Mbps down each caps it to the label. Auto measures your connection and adapts; see Playback. |
 | **Always Play Original** | Off | Requests direct play and disables the adaptive HLS and bitrate-step-down fallbacks. |
 | **Auto-Play Next Episode** | On | |
 | **Auto-Skip Intro** | Off | Needs intro/credit markers on the server (Intro Skipper). |
