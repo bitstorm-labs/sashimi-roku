@@ -352,7 +352,7 @@ pace them ~0.5s apart or only the first one or two land. Also useful:
   A 3s toast will usually not be caught. Use console prints.
 
 Check what the dev Roku actually is before testing: this one is on Wi-Fi, runs
-Roku OS 15 (so it cannot open the remote-control socket) and reports a 1080p SDR
+Roku OS 16 (since December 2026; it opens the remote-control socket) and reports a 1080p SDR
 display (`GetDisplayProperties`: no HDR10/HLG/DV), so every 4K file re-encodes
 there for resolution (`VideoResolutionNotSupported`). To see an HEVC remux on
 it, use a 1080p HEVC file with DTS/TrueHD audio. Its captions setting also
@@ -464,7 +464,7 @@ On 15.x `CreateObject("roWebSocket")` still returns an object, but every
 older firmware. `Open()` with no wait returns false even when it will
 succeed; the Opened/Closed/Error events decide. bsc 0.73.7 doesn't know the
 component, hence the `bs:disable-next-line: 1129`. The dev Roku is on
-15.x, so it can only exercise the dispatch path, not the socket.
+16.x, so the socket can be tested there end to end.
 
 **No playback speed.** Roku's Video node reference documents no rate field.
 The `playbackSpeed` field apps use is undocumented: it is ignored on some
