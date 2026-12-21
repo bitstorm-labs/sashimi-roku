@@ -36,6 +36,11 @@ sub testComponent(t as object)
     eq(t, "empty", UrlEncode_component(""), "")
     eq(t, "invalid", UrlEncode_component(invalid), "")
     eq(t, "not a string", UrlEncode_component(5), "")
+    eq(t, "list keeps its commas", UrlEncode_list("Movie,Series"), "Movie,Series")
+    eq(t, "list escapes each part", UrlEncode_list("a&b,c/d"), "a%26b,c%2Fd")
+    eq(t, "list of one", UrlEncode_list("0a1b2c3d"), "0a1b2c3d")
+    eq(t, "empty list", UrlEncode_list(""), "")
+    eq(t, "invalid list", UrlEncode_list(invalid), "")
 end sub
 
 sub testBuilders(t as object)

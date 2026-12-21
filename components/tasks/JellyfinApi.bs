@@ -1,6 +1,7 @@
 import "pkg:/source/utils/StreamLine.bs"
 import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/Http.bs"
+import "pkg:/source/utils/UrlEncode.bs"
 import "pkg:/source/utils/ViewMode.bs"
 import "pkg:/source/utils/LibraryView.bs"
 import "pkg:/source/utils/SignInError.bs"
@@ -694,7 +695,7 @@ sub doValidateSession()
     #if DEBUG
         print "[API] Validating session"
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Views")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Views")
     result = Http.getJson(url)
 
     if result <> invalid and result.Items <> invalid
@@ -721,7 +722,7 @@ sub doGetLibraryViews(request as object)
     #if DEBUG
         print "[API] Getting library views"
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Views")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Views")
     meta = {}
     result = Http.getJson(url, meta)
     if result <> invalid and result.Items <> invalid
@@ -783,7 +784,7 @@ sub doGetResumeItems(request as object)
         if outcome = "missing" then m.cwPluginMissing[base] = true
     end if
 
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items/Resume")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items/Resume")
     url += "?Limit=" + str(limit).Trim()
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
@@ -850,7 +851,7 @@ end sub
 ' list because it will be back; only its card changes.
 sub doGetChannelNowPlaying(request as object)
     meta = {}
-    result = Http.getJson(Http.apiUrl("/VirtualChannels/" + request.channelId + "/NowPlaying"), meta)
+    result = Http.getJson(Http.apiUrl("/VirtualChannels/" + UrlEncode.component(request.channelId) + "/NowPlaying"), meta)
     offAir = (meta.statusCode = 204)
     ' Between slots (plugin 0.9+): the programme starts at StartUtc, from the
     ' top. Carried as an epoch so every tune path can hand it to the player.
@@ -905,7 +906,7 @@ sub doGetChannelCards()
         if id = "" then continue for
 
         meta = {}
-        now = Http.getJson(Http.apiUrl("/VirtualChannels/" + id + "/NowPlaying"), meta, CHANNEL_NOW_TIMEOUT_MS)
+        now = Http.getJson(Http.apiUrl("/VirtualChannels/" + UrlEncode.component(id) + "/NowPlaying"), meta, CHANNEL_NOW_TIMEOUT_MS)
         card = {
             channelId: id,
             channelLogo: valueOr(channel.Logo, ""),
@@ -973,7 +974,7 @@ function channelItemsById(wantedIds as object) as dynamic
         if i > 0 then idStr += ","
         idStr += idList[i]
     end for
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items?Ids=" + idStr)
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items?Ids=" + UrlEncode.list(idStr))
     url += "&Fields=Overview,CommunityRating,OfficialRating,ParentBackdropImageTags,PrimaryImageAspectRatio"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     result = Http.getJson(url)
@@ -1117,7 +1118,7 @@ end function
 ' Missing plugin / no segments -> empty list (never an error).
 sub doGetIntroSegments(request as object)
     segments = []
-    result = Http.getJson(Http.apiUrl("/MediaSegments/" + request.itemId))
+    result = Http.getJson(Http.apiUrl("/MediaSegments/" + UrlEncode.component(request.itemId)))
     if result <> invalid and result.Items <> invalid
         for each seg in result.Items
             segType = nativeSegmentType(seg.Type)
@@ -1169,7 +1170,7 @@ end function
 
 ' Intro Skipper plugin segments: {"Introduction":{Start,End},"Credits":{...}}
 function legacyIntroSkipperSegments(itemId as string) as object
-    result = Http.getJson(Http.apiUrl("/Episode/" + itemId + "/IntroSkipperSegments"))
+    result = Http.getJson(Http.apiUrl("/Episode/" + UrlEncode.component(itemId) + "/IntroSkipperSegments"))
     segments = []
     if result <> invalid and type(result) = "roAssociativeArray"
         for each key in result
@@ -1187,7 +1188,7 @@ end function
 sub doGetItemsByIds(request as object)
     items = []
     for each idStr in Http.idChunks(request.ids, ITEMS_BY_IDS_CHUNK)
-        url = Http.apiUrl("/Users/" + requestUserId() + "/Items?Ids=" + idStr + "&Fields=UserData,CommunityRating")
+        url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items?Ids=" + UrlEncode.list(idStr) + "&Fields=UserData,CommunityRating")
         result = Http.getJson(url)
         if result = invalid or result.Items = invalid
             m.top.response = { success: false, action: "getItemsByIds", items: [] }
@@ -1218,8 +1219,8 @@ sub doGetNewestChannelVideos(request as object)
     limit = NEWEST_CHANNEL_VIDEOS_LIMIT
     if request.limit <> invalid then limit = request.limit
 
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
-    url += "?ParentId=" + parentId
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+    url += "?ParentId=" + UrlEncode.component(parentId)
     url += "&IncludeItemTypes=Episode&Recursive=true"
     url += "&SortBy=DateCreated&SortOrder=Descending"
     url += "&Limit=" + str(limit).Trim()
@@ -1250,8 +1251,8 @@ sub doGetLatestMedia(request as object)
         ' Fetching Episodes and deduping to one per channel looks the same most
         ' days, but a channel that uploads a burst then fills the whole limit and
         ' the row collapses to one or two avatars until someone else posts.
-        url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
-        url += "?ParentId=" + parentId
+        url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+        url += "?ParentId=" + UrlEncode.component(parentId)
         url += "&IncludeItemTypes=Series&Recursive=true"
         url += "&SortBy=DateLastContentAdded,SortName&SortOrder=Descending"
         url += "&Limit=" + str(limit).Trim()
@@ -1311,7 +1312,7 @@ end sub
 ' Movie and Series. Returns invalid when the request failed, so a caller can
 ' tell that from a library with nothing new.
 function fetchLatestItems(parentId as string, limit as integer, groupItems = true as boolean) as dynamic
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items/Latest")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items/Latest")
     url += "?Limit=" + str(limit).Trim()
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
@@ -1321,7 +1322,7 @@ function fetchLatestItems(parentId as string, limit as integer, groupItems = tru
     ' hero shows the CHANNEL instead of a video. Verified against the server:
     ' grouped returns a Series/Episode mix, ungrouped returns 10/10 Episodes.
     if not groupItems then url += "&GroupItems=false"
-    if parentId <> "" then url += "&ParentId=" + parentId
+    if parentId <> "" then url += "&ParentId=" + UrlEncode.component(parentId)
     result = Http.getJson(url)
     if result = invalid then return invalid
     ' /Items/Latest returns an array directly, not wrapped in Items
@@ -1362,14 +1363,14 @@ sub doGetItems(request as object)
         print "[API] Getting items (parentId=" + parentId + ", sort=" + sortBy + ", start=" + str(startIndex) + ")"
     #end if
 
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
-    url += "?SortBy=" + sortBy
-    url += "&SortOrder=" + sortOrder
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+    url += "?SortBy=" + UrlEncode.list(sortBy)
+    url += "&SortOrder=" + UrlEncode.component(sortOrder)
     url += "&Recursive=true"
     ' Without a type filter, Recursive returns extras too (deleted scenes,
     ' music videos, trickplay assets) — the grid must show top-level titles.
     if request.includeItemTypes <> invalid and request.includeItemTypes <> ""
-        url += "&IncludeItemTypes=" + request.includeItemTypes
+        url += "&IncludeItemTypes=" + UrlEncode.list(request.includeItemTypes)
     end if
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,Path,MediaStreams"
     ' The library grid's request (first page, paging and refresh): every
@@ -1378,7 +1379,7 @@ sub doGetItems(request as object)
     url += "&Limit=" + str(limit).Trim()
     url += "&StartIndex=" + str(startIndex).Trim()
 
-    if parentId <> "" then url += "&ParentId=" + parentId
+    if parentId <> "" then url += "&ParentId=" + UrlEncode.component(parentId)
 
     if request.isPlayed <> invalid
         if request.isPlayed
@@ -1476,7 +1477,7 @@ sub doGetPersonFilmography(request as object)
             m.top.response = resp
             return
         end if
-        url = Http.apiUrl("/Persons") + "?SearchTerm=" + Http.escape(name) + "&UserId=" + requestUserId() + "&Limit=20&EnableImages=false"
+        url = Http.apiUrl("/Persons") + "?SearchTerm=" + Http.escape(name) + "&UserId=" + UrlEncode.component(requestUserId()) + "&Limit=20&EnableImages=false"
         meta = {}
         found = Http.getJson(url, meta)
         if found = invalid or found.Items = invalid
@@ -1503,7 +1504,7 @@ sub doGetPersonFilmography(request as object)
     ' Bounded: a server that keeps reporting more than it returns must not
     ' spin this thread forever.
     for pageNo = 1 to 50
-        url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
+        url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
         url += "?PersonIds=" + Http.escape(personId)
         url += "&IncludeItemTypes=Movie,Series&Recursive=true"
         url += "&SortBy=SortName&SortOrder=Ascending"
@@ -1537,7 +1538,7 @@ sub doGetItem(request as object)
     #if DEBUG
         print "[API] Getting item: " + itemId
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items/" + itemId)
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items/" + UrlEncode.component(itemId))
     ' A Series' Status (the detail screen's status pill) is not an ItemFields
     ' value: the server always sends it, so it has no place in Fields.
     ' ProviderIds: a series' TMDB id, for Request Missing Seasons (Seerr).
@@ -1559,8 +1560,8 @@ end sub
 ' Shelf with no originating flag. Returns a JSON array of ancestors.
 sub doGetAncestors(request as object)
     itemId = request.itemId
-    url = Http.apiUrl("/Items/" + itemId + "/Ancestors")
-    url += "?UserId=" + requestUserId()
+    url = Http.apiUrl("/Items/" + UrlEncode.component(itemId) + "/Ancestors")
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     result = Http.getJson(url)
     if result = invalid or GetInterface(result, "ifArray") = invalid
         ' The detail screen goes on to load the item either way; it only
@@ -1575,7 +1576,7 @@ end sub
 ' Trailer items. Returns a JSON array directly (not wrapped in Items).
 sub doGetLocalTrailers(request as object)
     itemId = request.itemId
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items/" + itemId + "/LocalTrailers")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items/" + UrlEncode.component(itemId) + "/LocalTrailers")
     result = Http.getJson(url)
     ' A dead server is a failure, not "no trailers": the hero trailer caches a
     ' miss for the whole session, so an empty success would hide a title's
@@ -1598,8 +1599,8 @@ end sub
 ' rest of the session.
 sub doGetThemeMedia(request as object)
     itemId = request.itemId
-    url = Http.apiUrl("/Items/" + itemId + "/ThemeMedia")
-    url += "?UserId=" + requestUserId()
+    url = Http.apiUrl("/Items/" + UrlEncode.component(itemId) + "/ThemeMedia")
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     ' The theme belongs to the series folder and the caller always asks about a
     ' series, so a season/episode must never borrow one from further up.
     url += "&InheritFromParent=false"
@@ -1632,7 +1633,7 @@ function themeStreamUrl(themeItemId as string) as string
     ' No Static=true: the server then guarantees an mp3 body, which is what the
     ' Audio node is told to expect. A direct-play source already in mp3 is
     ' still remuxed rather than re-encoded, so this costs nothing.
-    return Http.apiUrl("/Audio/" + themeItemId + "/stream.mp3") + "?api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
+    return Http.apiUrl("/Audio/" + UrlEncode.component(themeItemId) + "/stream.mp3") + "?api_key=" + Http.token() + "&DeviceId=" + UrlEncode.component(m.global.deviceId)
 end function
 
 ' Media source details for the detail screen's codec/resolution badges
@@ -1641,8 +1642,8 @@ sub doGetPlaybackInfo(request as object)
     #if DEBUG
         print "[API] Getting playback info: " + itemId
     #end if
-    url = Http.apiUrl("/Items/" + itemId + "/PlaybackInfo")
-    url += "?UserId=" + requestUserId()
+    url = Http.apiUrl("/Items/" + UrlEncode.component(itemId) + "/PlaybackInfo")
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     result = Http.getJson(url)
     if result <> invalid and result.MediaSources <> invalid and result.MediaSources.count() > 0
         m.top.response = { success: true, action: "getPlaybackInfo", mediaSource: result.MediaSources[0], itemId: itemId }
@@ -1656,8 +1657,8 @@ sub doGetSeasons(request as object)
     #if DEBUG
         print "[API] Getting seasons for: " + seriesId
     #end if
-    url = Http.apiUrl("/Shows/" + seriesId + "/Seasons")
-    url += "?UserId=" + requestUserId()
+    url = Http.apiUrl("/Shows/" + UrlEncode.component(seriesId) + "/Seasons")
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     url += "&Fields=Overview,PrimaryImageAspectRatio"
     ' UserData (Played / UnplayedItemCount) drives the season options menu's
     ' Mark Season Watched vs Unwatched label.
@@ -1679,11 +1680,11 @@ sub doGetEpisodes(request as object)
     #if DEBUG
         print "[API] Getting episodes for series: " + seriesId
     #end if
-    url = Http.apiUrl("/Shows/" + seriesId + "/Episodes")
-    url += "?UserId=" + requestUserId()
+    url = Http.apiUrl("/Shows/" + UrlEncode.component(seriesId) + "/Episodes")
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,ImageTags,UserData,MediaStreams"
     url += "&EnableImageTypes=Primary,Thumb"
-    if seasonId <> "" then url += "&SeasonId=" + seasonId
+    if seasonId <> "" then url += "&SeasonId=" + UrlEncode.component(seasonId)
     result = Http.getJson(url)
     if result <> invalid and result.Items <> invalid
         m.top.response = { success: true, action: "getEpisodes", items: result.Items, seriesId: seriesId, seasonId: seasonId, context: request.context }
@@ -1699,7 +1700,7 @@ sub doSearch(request as object)
     #if DEBUG
         print "[API] Searching: " + query
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
     url += "?SearchTerm=" + Http.escape(query)
     url += "&Limit=" + str(limit).Trim()
     ' ProviderIds: Search's Seerr row leaves out what this row already shows,
@@ -1857,12 +1858,12 @@ sub doGetPlaybackStream(request as object)
         if request.maxWidth <> invalid then maxWidth = request.maxWidth
     end if
 
-    url = Http.apiUrl("/Items/" + itemId + "/PlaybackInfo?UserId=" + requestUserId())
+    url = Http.apiUrl("/Items/" + UrlEncode.component(itemId) + "/PlaybackInfo?UserId=" + UrlEncode.component(requestUserId()))
     ' Jellyfin IGNORES SubtitleStreamIndex/AudioStreamIndex in the POST body
     ' (verified against 10.x) — they only take effect as query parameters,
     ' and ONLY when MediaSourceId pins the source (else user defaults win).
     ' -1 explicitly disables subtitles (blocks default/forced auto-burn).
-    url += "&MediaSourceId=" + itemId
+    url += "&MediaSourceId=" + UrlEncode.component(itemId)
     if request.subtitleStreamIndex <> invalid then url += "&SubtitleStreamIndex=" + str(request.subtitleStreamIndex).Trim()
     if request.audioStreamIndex <> invalid then url += "&AudioStreamIndex=" + str(request.audioStreamIndex).Trim()
     body = {
@@ -1933,7 +1934,7 @@ sub doGetPlaybackStream(request as object)
     else
         msId = ""
         if ms.Id <> invalid then msId = ms.Id
-        streamUrl = Http.apiUrl("/Videos/" + itemId + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + msId + "&api_key=" + Http.token() + "&DeviceId=" + m.global.deviceId
+        streamUrl = Http.apiUrl("/Videos/" + UrlEncode.component(itemId) + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + UrlEncode.component(msId) + "&api_key=" + Http.token() + "&DeviceId=" + UrlEncode.component(m.global.deviceId)
         streamFormat = "mp4"
         ' Static=true = original file untouched -> Direct Play (not a remux)
         playMethod = "DirectPlay"
@@ -2056,7 +2057,7 @@ sub doGetPlaybackStream(request as object)
     ' The hero trailer has no scrubber, so it skips the round trip.
     trickplay = invalid
     if request.skipTrickplay = invalid or request.skipTrickplay <> true
-        tpResult = Http.getJson(Http.apiUrl("/Items") + "?Ids=" + itemId + "&Fields=Trickplay")
+        tpResult = Http.getJson(Http.apiUrl("/Items") + "?Ids=" + UrlEncode.component(itemId) + "&Fields=Trickplay")
         if tpResult <> invalid and tpResult.Items <> invalid and tpResult.Items.count() > 0
             trickplay = tpResult.Items[0].Trickplay
         end if
@@ -2187,16 +2188,16 @@ sub doGetSiblingEpisodes(request as object)
     ' Up Next screen.
     fields = "&Fields=Overview,UserData,ImageTags,ParentBackdropImageTags,Path,Chapters,CommunityRating,OfficialRating"
     if request.seriesId <> invalid and request.seriesId <> ""
-        url = Http.apiUrl("/Shows/" + request.seriesId + "/Episodes")
-        url += "?UserId=" + requestUserId()
+        url = Http.apiUrl("/Shows/" + UrlEncode.component(request.seriesId) + "/Episodes")
+        url += "?UserId=" + UrlEncode.component(requestUserId())
         ' StartItemId skips the series up to the finished episode, so a long
         ' run (a daily show, a YouTube channel) is not fetched whole with
         ' every episode's chapters just to find the next few.
-        if request.startItemId <> invalid and request.startItemId <> "" then url += "&StartItemId=" + request.startItemId
+        if request.startItemId <> invalid and request.startItemId <> "" then url += "&StartItemId=" + UrlEncode.component(request.startItemId)
         url += "&Limit=" + str(UP_NEXT_SERIES_LIMIT).Trim()
     else
-        url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
-        url += "?ParentId=" + request.parentId
+        url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+        url += "?ParentId=" + UrlEncode.component(request.parentId)
         url += "&IncludeItemTypes=Episode&SortBy=IndexNumber&SortOrder=Ascending&Recursive=true&Limit=" + str(UP_NEXT_SEASON_LIMIT).Trim()
     end if
     url += fields
@@ -2278,9 +2279,9 @@ sub doRemoveFromContinueWatching(request as object)
         ' tried only if a future server drops the old one.
         body = { PlaybackPositionTicks: 0 }
         meta = {}
-        ok = (Http.postJson(Http.apiUrl("/Users/" + requestUserId() + "/Items/" + plan.itemId + "/UserData"), body, meta) <> invalid)
+        ok = (Http.postJson(Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items/" + UrlEncode.component(plan.itemId) + "/UserData"), body, meta) <> invalid)
         if not ok and meta.statusCode = 404
-            ok = (Http.postJson(Http.apiUrl("/UserItems/" + plan.itemId + "/UserData?userId=" + requestUserId()), body) <> invalid)
+            ok = (Http.postJson(Http.apiUrl("/UserItems/" + UrlEncode.component(plan.itemId) + "/UserData?userId=" + UrlEncode.component(requestUserId())), body) <> invalid)
         end if
         response.success = ok
     end if
@@ -2300,7 +2301,7 @@ sub doMarkFavorite(request as object)
     #if DEBUG
         print "[API] Marking favorite: " + itemId
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/FavoriteItems/" + itemId)
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/FavoriteItems/" + UrlEncode.component(itemId))
     ok = (Http.postJson(url, invalid) <> invalid)
     m.top.response = { success: ok, action: "markFavorite", itemId: itemId }
 end sub
@@ -2310,7 +2311,7 @@ sub doRemoveFavorite(request as object)
     #if DEBUG
         print "[API] Removing favorite: " + itemId
     #end if
-    url = Http.apiUrl("/Users/" + requestUserId() + "/FavoriteItems/" + itemId)
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/FavoriteItems/" + UrlEncode.component(itemId))
     ok = isOkStatus(Http.deleteRequest(url))
     m.top.response = { success: ok, action: "removeFavorite", itemId: itemId }
 end sub
@@ -2368,11 +2369,11 @@ end function
 ' isPlayed like the query they precede. Zero for a season or a series without
 ' specials.
 function specialsCount(parentId as string, isPlayed as dynamic) as integer
-    seasons = Http.getJson(Http.apiUrl("/Shows/" + parentId + "/Seasons") + "?UserId=" + requestUserId())
+    seasons = Http.getJson(Http.apiUrl("/Shows/" + UrlEncode.component(parentId) + "/Seasons") + "?UserId=" + UrlEncode.component(requestUserId()))
     if seasons = invalid or seasons.Items = invalid then return 0
     for each season in seasons.Items
         if season.IndexNumber <> invalid and season.IndexNumber = 0
-            url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + season.Id + "&IncludeItemTypes=Episode&Recursive=true&Limit=0"
+            url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items") + "?ParentId=" + UrlEncode.component(season.Id) + "&IncludeItemTypes=Episode&Recursive=true&Limit=0"
             if isPlayed <> invalid
                 if isPlayed then url += "&IsPlayed=true" else url += "&IsPlayed=false"
             end if
@@ -2388,7 +2389,7 @@ end function
 ' numbered in season 0 (/Items filters on ParentIndexNumber). Only for a
 ' series id: doGetItems may pass a season, which specialsCount answers 0 for.
 function seriesSpecialsCount(seriesId as string, isPlayed as dynamic) as integer
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + seriesId
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items") + "?ParentId=" + UrlEncode.component(seriesId)
     url += "&Recursive=true&IncludeItemTypes=Episode&ParentIndexNumber=0&Limit=0&EnableImages=false&EnableUserData=false"
     if isPlayed <> invalid
         if isPlayed then url += "&IsPlayed=true" else url += "&IsPlayed=false"
@@ -2405,7 +2406,7 @@ function firstRegularEpisode(seriesId as string, unplayedOnly as boolean, status
     isPlayed = invalid
     if unplayedOnly then isPlayed = false
     skip = seriesSpecialsCount(seriesId, isPlayed)
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + seriesId
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items") + "?ParentId=" + UrlEncode.component(seriesId)
     url += "&Recursive=true&IncludeItemTypes=Episode&SortBy=ParentIndexNumber,IndexNumber&Limit=1"
     url += "&StartIndex=" + skip.toStr()
     if unplayedOnly then url += "&IsPlayed=false"
@@ -2422,7 +2423,7 @@ end function
 
 ' Most recently finished episodes, newest first, for ContinueWatching dates.
 function recentlyPlayedEpisodesUrl(limit as integer) as string
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
     url += "?Recursive=true&IncludeItemTypes=Episode&Filters=IsPlayed"
     url += "&SortBy=DatePlayed&SortOrder=Descending&Limit=" + str(limit).Trim()
     url += "&EnableUserData=true&EnableImages=false"
@@ -2432,9 +2433,9 @@ end function
 ' /Shows/NextUp for the whole Next Up row, or for one series ("" = all).
 function nextUpUrl(limit as integer, seriesId as string) as string
     url = Http.apiUrl("/Shows/NextUp")
-    url += "?UserId=" + requestUserId()
+    url += "?UserId=" + UrlEncode.component(requestUserId())
     url += "&Limit=" + str(limit).Trim()
-    if seriesId <> "" then url += "&SeriesId=" + seriesId
+    if seriesId <> "" then url += "&SeriesId=" + UrlEncode.component(seriesId)
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
     url += "&EnableRewatching=false&DisableFirstEpisode=false"
@@ -2447,8 +2448,8 @@ end function
 sub doGetShuffleShowEpisode(request as object)
     ctx = ""
     if request.context <> invalid then ctx = request.context
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items")
-    url += "?ParentId=" + request.parentId
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+    url += "?ParentId=" + UrlEncode.component(request.parentId)
     url += "&Recursive=true&IncludeItemTypes=Series&SortBy=Random&Limit=1"
     result = Http.getJson(url)
     if result = invalid or result.Items = invalid
@@ -2504,7 +2505,7 @@ function seriesNextEpisode(seriesId as string, status as object) as dynamic
     if restart <> invalid then return restart
 
     ' A specials-only show (firstRegularEpisode skipped past all of them).
-    url = Http.apiUrl("/Users/" + requestUserId() + "/Items") + "?ParentId=" + seriesId
+    url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items") + "?ParentId=" + UrlEncode.component(seriesId)
     url += "&Recursive=true&IncludeItemTypes=Episode&SortBy=ParentIndexNumber,IndexNumber&Limit=1"
     url += "&Fields=Overview,PrimaryImageAspectRatio,CommunityRating,OfficialRating,Genres,UserData,ParentBackdropImageTags,Path,MediaStreams"
     url += "&EnableImageTypes=Primary,Backdrop,Thumb"
@@ -2523,7 +2524,7 @@ end function
 ' every channel-management entry point. serverId is echoed so MainScene can
 ' drop a late answer about a server it has already switched away from.
 sub doGetCurrentUser(request as object)
-    result = Http.getJson(Http.apiUrl("/Users/" + requestUserId()))
+    result = Http.getJson(Http.apiUrl("/Users/" + UrlEncode.component(requestUserId())))
     ok = (result <> invalid and type(result) = "roAssociativeArray")
     isAdmin = false
     if ok and result.Policy <> invalid and result.Policy.IsAdministrator <> invalid then isAdmin = (result.Policy.IsAdministrator = true)
@@ -2608,7 +2609,7 @@ sub doChannelsLoad(request as object)
     response.channels = list.data
 
     if itemId <> ""
-        membership = ChannelManagement.call("GET", "/VirtualChannels/Manage/Membership?itemId=" + itemId)
+        membership = ChannelManagement.call("GET", "/VirtualChannels/Manage/Membership?itemId=" + UrlEncode.component(itemId))
         if not membership.ok or type(membership.data) <> "roArray"
             response.error = ChannelManagement.errorMessage(membership, true)
             response.channels = []
@@ -2650,16 +2651,16 @@ sub doChannelsMutate(request as object)
         body = {}
         if request.name <> invalid then body.Name = request.name
         if request.logo <> invalid then body.Logo = request.logo
-        result = ChannelManagement.call("PATCH", "/VirtualChannels/Manage/" + channelId, body)
+        result = ChannelManagement.call("PATCH", "/VirtualChannels/Manage/" + UrlEncode.component(channelId), body)
     else if op = "delete"
-        result = ChannelManagement.call("DELETE", "/VirtualChannels/Manage/" + channelId)
+        result = ChannelManagement.call("DELETE", "/VirtualChannels/Manage/" + UrlEncode.component(channelId))
     else if op = "add"
         body = { ItemId: request.itemId }
         ' Omitted rather than null: the server picks the channel's default.
         if daypartIndex >= 0 then body.DaypartIndex = daypartIndex
-        result = ChannelManagement.call("POST", "/VirtualChannels/Manage/" + channelId + "/Items", body)
+        result = ChannelManagement.call("POST", "/VirtualChannels/Manage/" + UrlEncode.component(channelId) + "/Items", body)
     else if op = "remove"
-        path = "/VirtualChannels/Manage/" + channelId + "/Items/" + request.itemId
+        path = "/VirtualChannels/Manage/" + UrlEncode.component(channelId) + "/Items/" + UrlEncode.component(request.itemId)
         if daypartIndex >= 0 then path += "?daypartIndex=" + daypartIndex.toStr()
         result = ChannelManagement.call("DELETE", path)
     end if
@@ -2682,7 +2683,7 @@ sub doChannelsMutate(request as object)
     refreshItemId = ""
     if request.refreshItemId <> invalid then refreshItemId = request.refreshItemId
     if refreshItemId <> ""
-        membership = ChannelManagement.call("GET", "/VirtualChannels/Manage/Membership?itemId=" + refreshItemId)
+        membership = ChannelManagement.call("GET", "/VirtualChannels/Manage/Membership?itemId=" + UrlEncode.component(refreshItemId))
         if membership.ok and type(membership.data) = "roArray" then response.memberships = membership.data
     end if
     m.top.response = response

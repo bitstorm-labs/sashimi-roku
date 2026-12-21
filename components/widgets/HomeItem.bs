@@ -1,5 +1,6 @@
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/RatingChip.bs"
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
@@ -243,21 +244,13 @@ end sub
 ' quality chip's right margin; sits just above the full-width progress bar.
 sub applyRatingBadge()
     content = m.top.itemContent
-    rating = 0.0
-    if content <> invalid and content.doesExist("communityRating") and content.communityRating <> invalid then rating = content.communityRating
-    ' For episode-of-a-series cards (Recently Added TV), the card shows the
-    ' SERIES poster/title, so it must show the SERIES' overall rating — not the
-    ' episode's — unless the user opted into episode-level ratings. seriesRating
-    ' is only plumbed onto episode cards (>= 0 = series rating, may be 0 = hidden).
-    if content <> invalid and not m.global.useEpisodeRatings and content.doesExist("seriesRating") and content.seriesRating <> invalid
-        rating = content.seriesRating
-    end if
+    rating = RatingChip.value(content, m.global.useEpisodeRatings = true)
     show = (rating > 0 and not m.isCircular and not m.isLandscape and m.global.showReviewRatings = true)
     m.ratingMask.visible = show
     m.tmdbLogo.visible = show
     m.ratingLabel.visible = show
     if show
-        m.ratingLabel.text = formatRating(rating)
+        m.ratingLabel.text = RatingChip.text(rating)
         bx = 8
         by = m.posterHeight - 32 - 8
         m.ratingMask.translation = [bx, by]
@@ -265,14 +258,6 @@ sub applyRatingBadge()
         m.ratingLabel.translation = [bx + 8 + 34 + 4, by]
     end if
 end sub
-
-' 0-10 float to one decimal ("8.0", "7.5") without locale surprises.
-function formatRating(r as float) as string
-    r10 = Int(r * 10 + 0.5)
-    whole = r10 \ 10
-    frac = r10 mod 10
-    return whole.toStr() + "." + frac.toStr()
-end function
 
 sub onItemContentChanged()
     if m.initialized = invalid then return

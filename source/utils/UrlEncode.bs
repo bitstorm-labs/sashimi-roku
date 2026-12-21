@@ -20,6 +20,19 @@ namespace UrlEncode
         return out
     end function
 
+    ' A comma-separated list (Ids, SortBy, IncludeItemTypes): each part
+    ' escaped, the commas between them kept, as Jellyfin splits on them.
+    function list(text as dynamic) as string
+        if text = invalid or GetInterface(text, "ifString") = invalid then return ""
+        out = ""
+        parts = text.Split(",")
+        for i = 0 to parts.Count() - 1
+            if i > 0 then out += ","
+            out += component(parts[i])
+        end for
+        return out
+    end function
+
     ' One code point as %XX per UTF-8 byte.
     function bytes(c as integer) as string
         if c < 128 then return hex(c)

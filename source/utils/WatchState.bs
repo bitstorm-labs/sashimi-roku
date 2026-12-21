@@ -1,3 +1,4 @@
+import "pkg:/source/utils/UrlEncode.bs"
 ' Watched-state plumbing shared by the detail screens and the API task. Pure
 ' functions only, so tests/WatchStateTests.brs can run them off-device.
 namespace WatchState
@@ -8,8 +9,8 @@ namespace WatchState
     ' every episode in it). Modern first, legacy second.
     function playedPaths(userId as string, itemId as string) as object
         return [
-            "/UserPlayedItems/" + itemId + "?userId=" + userId,
-            "/Users/" + userId + "/PlayedItems/" + itemId
+            "/UserPlayedItems/" + UrlEncode.component(itemId) + "?userId=" + UrlEncode.component(userId),
+            "/Users/" + UrlEncode.component(userId) + "/PlayedItems/" + UrlEncode.component(itemId)
         ]
     end function
 
