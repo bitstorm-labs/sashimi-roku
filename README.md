@@ -236,7 +236,7 @@ password.
 | **Server Plugins** | — | Jellyfin only. Which of the plugins Sashimi uses (Sashimi Lists, Channels, Continue Watching, Theme Songs, skip-segment providers) the server has, and what each powers. Administrators also see each plugin's version and status (Active, Restart needed, Failed to load...); everyone else sees Detected / Not detected where the plugin has a route to check. Refresh asks again. |
 | **Server Dashboard** | — | Jellyfin administrators only. See Features. |
 | **Home & Side Menu** | — | LEFT/RIGHT reorder, OK shows/hides on Home, * shows/hides in the side menu, Back saves. Visit Home once first so your libraries are known. |
-| **Maximum Bitrate** | Auto | Auto, or cap at 4K (80 Mbps), 1080p (20), 720p (8), 480p (4), 720p (2), 480p (1) or 360p (720 kbps). From 20 Mbps down each also caps resolution. Auto measures your connection and adapts; see Playback. |
+| **Maximum Bitrate** | Auto | Auto, or cap at 4K (120 or 80 Mbps), 1080p (40 or 20), 720p (8), 480p (4), 720p (2), 480p (1) or 360p (720 kbps). From 20 Mbps down each also caps resolution. Auto measures your connection and adapts; see Playback. |
 | **Always Play Original** | Off | Requests direct play and disables the adaptive HLS and bitrate-step-down fallbacks. |
 | **Auto-Play Next Episode** | On | |
 | **Auto-Skip Intro** | Off | Needs intro/credit markers on the server (Intro Skipper). |
