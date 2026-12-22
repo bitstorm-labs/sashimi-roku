@@ -8,7 +8,7 @@
     "deploy": "node scripts/sideload.js",
     "dev": "npm run package && npm run deploy",
     "lint": "bsc --create-package=false",
-    "test": "bsc --create-package=false && node tests/run.js && node tests/colors.js && node tests/shadowing.js && node tests/licenses.js && node tests/apiPaths.js && node tests/glyphs.js && node tests/i18n.js && node tests/manifest.js && node tests/tasks.js && node tests/globalObservers.js && node tests/curlcfg.js"
+    "test": "bsc --create-package=false && node tests/run.js && node tests/colors.js && node tests/shadowing.js && node tests/licenses.js && node tests/apiPaths.js && node tests/glyphs.js && node tests/i18n.js && node tests/manifest.js && node tests/tasks.js && node tests/globalObservers.js && node tests/curlcfg.js && node tests/playerRestarts.js"
   },
   "devDependencies": {
     "@rokucommunity/brs": "^0.47.6",

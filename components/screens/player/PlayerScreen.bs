@@ -238,10 +238,7 @@ sub init()
     m.segments = []
     m.curSegment = invalid
     m.skipVisible = false
-    m.forceTranscode = false
-    ' A copied-video stream failed to start: re-encode from now on, so a
-    ' retry never asks for the same remux (PlayerSession.errorRetry).
-    m.noVideoCopy = false
+    resetRetries()
     m.streamFormat = ""
     ' Auto-skip guard: each segment is auto-skipped at most once per playback
     ' (keyed by segType+startSec) so a user who seeks back into it isn't yanked
@@ -283,6 +280,18 @@ end sub
 
 ' ---------- Stream lifecycle ----------
 
+' What a rejected or silent file made this player ask for. It belongs to one
+' item: kept, a single bad file transcodes everything played after it (the
+' rest of a binge, every later programme on a channel).
+sub resetRetries()
+    m.forceTranscode = false
+    ' A copied-video stream failed to start: re-encode from now on, so a
+    ' retry never asks for the same remux (PlayerSession.errorRetry).
+    m.noVideoCopy = false
+    m.silentRetry = false   ' restarted because the file played without sound
+    m.silentTicks = 0
+end sub
+
 sub onItemDataChanged()
     data = m.top.itemData
     if data = invalid then return
@@ -298,6 +307,7 @@ sub onItemDataChanged()
     ' would be reported as this one's stop position.
     m.lastPosition = 0
     m.videoAspect = 0.0       ' the new item's shape arrives with its stream
+    resetRetries()
     m.stepDownBps = 0         ' fresh item starts at full quality
     m.pendingNotice = ""
     m.rebufferTimes = []
@@ -353,7 +363,8 @@ sub requestStream(item as object)
     ' Force Direct Play: ask the server for a direct-play/direct-stream source
     ' and never proactively transcode. The adaptive fallbacks (HLS retry /
     ' bitrate step-down) are also disabled while this is on (see onVideoState).
-    if AppSettings.forceDirectPlay() then req.forceDirectPlay = true
+    ' A file that played silent has to be converted, whatever the setting.
+    if AppSettings.forceDirectPlay() and not m.silentRetry then req.forceDirectPlay = true
     req.subtitleStreamIndex = m.curSubIdx
     if m.curAudIdx >= 0 then req.audioStreamIndex = m.curAudIdx
     ' A pending step-down caps below the user/settings choice; an Auto
@@ -415,7 +426,7 @@ function stepDown(linkIsSlow as boolean) as boolean
     ' Always Play Original opts out of every transcode fallback -- unless the
     ' stream is ALREADY transcoding (burn-in subtitles override the setting),
     ' where there is no direct-play purity left to protect.
-    if AppSettings.forceDirectPlay() and m.playMethod <> "Transcode" then return false
+    if playsOriginalOnly() then return false
     if m.item = invalid then return false
     nextBps = StreamQuality.nextStepDownBps(currentRateBps())
     if nextBps = 0 then return false
@@ -436,16 +447,13 @@ function stepDown(linkIsSlow as boolean) as boolean
         ceiling = Int(nextBps / 0.85) + 1
         if m.global.measuredBitrate <= 0 or m.global.measuredBitrate > ceiling then m.global.measuredBitrate = ceiling
     end if
-    m.pendingStartSecs = retryStartSecs()
+    startSecs = retryStartSecs()
     m.pendingNotice = tr("Quality lowered for your connection") + " " + Chr(183) + " " + StreamQuality.label(nextBps)
     m.rebufferTimes = []
-    m.statusLabel.visible = true
-    m.statusLabel.text = tr("Lowering quality for your connection...")
     #if DEBUG
-        print "[Player] step down -> "; nextBps; " from "; currentRateBps(); " at "; m.pendingStartSecs; "s linkIsSlow="; linkIsSlow
+        print "[Player] step down -> "; nextBps; " from "; currentRateBps(); " at "; startSecs; "s linkIsSlow="; linkIsSlow
     #end if
-    m.video.control = "stop"
-    requestStream(m.item)
+    restartFrom(startSecs, tr("Lowering quality for your connection..."))
     return true
 end function
 
@@ -623,11 +631,7 @@ sub retryPlayback()
         exitPlayer()
         return
     end if
-    m.video.control = "stop"
-    m.pendingStartSecs = retryStartSecs()
-    m.statusLabel.visible = true
-    m.statusLabel.text = tr("Loading...")
-    requestStream(m.item)
+    restartFrom(retryStartSecs(), tr("Loading..."))
 end sub
 
 sub exitPlayer()
@@ -686,12 +690,25 @@ end sub
 ' Stop and re-negotiate (track/quality change), resuming at current position.
 sub restartStream(status = "" as string)
     if status = "" then status = tr("Loading...")
-    m.pendingStartSecs = Int(m.video.position)
+    restartFrom(Int(m.video.position), status)
+end sub
+
+' Replace the stream that is playing. The start point goes first: stopping
+' the node fires its fields, and until pendingStartSecs is set a position of
+' 0 is taken for the real one. The node is stopped before asking, or the old
+' stream plays on meanwhile and its error or end is handled as the new one's.
+sub restartFrom(startSecs as integer, status as string)
+    m.pendingStartSecs = startSecs
     m.video.control = "stop"
     m.statusLabel.visible = true
     m.statusLabel.text = status
     requestStream(m.item)
 end sub
+
+' Always Play Original is on and the file itself is playing.
+function playsOriginalOnly() as boolean
+    return PlayerSession.originalOnly(AppSettings.forceDirectPlay(), m.playMethod, m.silentRetry)
+end function
 
 sub onApiResponse()
     m.reqBusy = false
@@ -925,7 +942,13 @@ sub onStreamReady(r as object)
         if startSecs > 0 then content.PlayStart = startSecs
     end if
 
+    m.silentTicks = 0
     m.video.content = content
+    ' After the content: set before it, Roku drops the track and picks its
+    ' own. Every time, since the node keeps the last file's.
+    audioTrack = ""
+    if r.audioTrack <> invalid then audioTrack = r.audioTrack
+    m.video.audioTrack = audioTrack
     m.video.control = "play"
     ' Any HLS is a server session to end (a Plex remux is "DirectStream"
     ' over HLS; on Jellyfin HLS is always "Transcode").
@@ -1156,7 +1179,7 @@ sub onVideoState()
         ' is ALREADY transcoding (burn-in subtitles override the setting in
         ' JellyfinApi), keep the fallbacks — there's no direct-play purity
         ' left to protect.
-        directPlayOnly = AppSettings.forceDirectPlay() and m.playMethod <> "Transcode"
+        directPlayOnly = playsOriginalOnly()
         retry = PlayerSession.errorRetry({
             directPlayOnly: directPlayOnly
             forced: m.forceTranscode
@@ -1233,9 +1256,38 @@ end sub
 sub onPosition()
     m.lastPosition = PlayerSession.trackedPosition(m.video.position, m.pendingStartSecs, m.awaitStartSecs)
     m.awaitStartSecs = PlayerSession.awaitAfter(m.video.position, m.awaitStartSecs)
+    if restartedForSound() then return
     if m.osdVisible and not m.seeking then updateScrubber()
     checkSegment(m.video.position)
 end sub
+
+' A file whose audio this Roku or its TV can't play runs on in silence with
+' no error (PlayerSession.silentFile). Seen for a few position updates in a
+' row, it is restarted from the same spot as a transcode; the video is still
+' copied, so only the sound is converted.
+function restartedForSound() as boolean
+    silent = m.video.state = "playing" and m.awaitStartSecs < 0 and PlayerSession.silentFile({
+        playMethod: m.playMethod
+        streamFormat: m.streamFormat
+        audioTracks: m.audTracks
+        audioFormat: m.video.audioFormat
+        forced: m.forceTranscode
+    })
+    if not silent
+        m.silentTicks = 0
+        return false
+    end if
+    m.silentTicks = m.silentTicks + 1
+    if m.silentTicks < 3 then return false
+    #if DEBUG
+        print "[Player] no playable audio in the file - restarting as a transcode"
+    #end if
+    m.silentTicks = 0
+    m.silentRetry = true
+    m.forceTranscode = true
+    restartFrom(retryStartSecs(), tr("Loading..."))
+    return true
+end function
 
 ' Intro Skipper: show a skip pill while inside a segment; OK jumps past it
 sub checkSegment(posSecs as dynamic)
@@ -2464,12 +2516,11 @@ sub playEpisode(nextEp as object)
     m.lastPosition = 0
     m.top.playAction = "play"
     m.item = nextEp
-    ' Leaving forceTranscode or a step-down cap set means one bad episode
+    ' Leaving the retries or a step-down cap set means one bad episode
     ' silently pins the whole binge to a re-encoded, bitrate-capped stream;
     ' leaving the chapters set makes the Chapters menu seek to the previous
     ' episode's timestamps.
-    m.forceTranscode = false
-    m.noVideoCopy = false
+    resetRetries()
     m.stepDownBps = 0
     m.pendingNotice = ""
     m.rebufferTimes = []

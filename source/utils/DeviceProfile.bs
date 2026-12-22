@@ -10,7 +10,8 @@ namespace DeviceProfile
     ' (h264, hevc when decodable), everything else transcodes to HLS ts: h264, or
     ' an HEVC source's video copied as-is when only its audio/container changes.
     ' Dolby codecs are offered only when the device says it can play them, so the
-    ' server converts them to AAC otherwise (StreamQuality.audioProfile).
+    ' server converts them to AAC otherwise (StreamQuality.audioProfile), and DTS
+    ' only when the TV or receiver takes it (StreamQuality.dtsToOutput).
     function build(streamingBitrate as integer, deviceCaps as object, maxWidth = 0 as integer) as object
         sound = StreamQuality.audioProfile(deviceCaps)
         video = "h264"
@@ -29,13 +30,16 @@ namespace DeviceProfile
         ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
         if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
 
+        directPlay = [{ Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }]
+        ' A DTS track whose TV or receiver takes it, in the one container
+        ' it comes in.
+        if sound.dts then directPlay.push({ Container: "mkv", Type: "Video", VideoCodec: video, AudioCodec: "dts" })
+
         return {
             MaxStreamingBitrate: streamingBitrate
             MaxStaticBitrate: 100000000
             MusicStreamingTranscodingBitrate: 384000
-            DirectPlayProfiles: [
-                { Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }
-            ]
+            DirectPlayProfiles: directPlay
             TranscodingProfiles: [
                 { Container: "ts", Type: "Video", VideoCodec: StreamQuality.transcodeVideoCodecs(deviceCaps.hevc), AudioCodec: sound.stream, Protocol: "hls", Context: "Streaming", MaxAudioChannels: sound.channels, MinSegments: "2", BreakOnNonKeyFrames: true }
             ]

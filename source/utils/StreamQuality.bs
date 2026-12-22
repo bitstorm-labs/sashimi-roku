@@ -598,15 +598,68 @@ namespace StreamQuality
         end if
         direct = "aac,mp3"
         if dolby.Count() > 0 then direct += "," + dolby.Join(",")
-        ' DTS and TrueHD are never offered. CanDecodeAudio can say yes for
-        ' DTS on a device whose TV or soundbar cannot take it, and the file
-        ' would direct-play silent. Until reading the HDMI output's own
-        ' support is proven on hardware, the server converts them.
         profiles = []
         if not surroundAac
             profiles.push({ Type: "VideoAudio", Codec: "aac", Conditions: [{ Condition: "LessThanEqual", Property: "AudioChannels", Value: "2", IsRequired: true }] })
         end if
-        return { direct: direct, stream: stream, channels: channels, profiles: profiles }
+        ' DTS only where the output takes it (dtsToOutput), and never in the
+        ' transcode: a direct play or nothing. TrueHD is not offered even
+        ' where CanDecodeAudio says yes to "mat" (Roku's name for it): its
+        ' media spec lists no TrueHD, and other clients report such a file
+        ' buffering forever on a Roku whose soundbar takes it.
+        dts = deviceCaps.dts = true
+        if dts then profiles.push(dtsProfile())
+        return { direct: direct, stream: stream, channels: channels, profiles: profiles, dts: dts }
+    end function
+
+    ' Whether a DTS track can go out untouched. No Roku plays DTS itself, it
+    ' only passes it to a TV or receiver, and when nothing there takes it the
+    ' file still "plays": picture, no sound and no error to retry from (seen
+    ' on the dev Roku). So both reports must agree, and anything missing or
+    ' unreadable is a no, which leaves the conversion to the server.
+    '   passthrough: CanDecodeAudio({ Codec: "dts", ChCnt: 6, PassThru: 1 }),
+    '     whether the connected device takes 5.1 DTS
+    '   decoders: GetAudioDecodeInfo(), the connected device's own list off
+    '     HDMI, "<channels>:<SAD1>:<SAD2>:<PassThru>:" by codec name
+    '   surround: the Roku's audio output is 5.1 or more
+    function dtsToOutput(passthrough as dynamic, decoders as dynamic, surround as boolean) as boolean
+        if not surround then return false
+        if type(passthrough) <> "roAssociativeArray" or type(decoders) <> "roAssociativeArray" then return false
+        answer = passthrough.result
+        if type(answer) <> "Boolean" and type(answer) <> "roBoolean" then return false
+        if not answer then return false
+        for each name in decoders
+            if LCase(name) = "dts"
+                entry = decoders[name]
+                if type(entry) <> "String" and type(entry) <> "roString" then return false
+                return Val(entry.Split(":")[0]) >= 6
+            end if
+        end for
+        return false
+    end function
+
+    ' DTS tracks to leave whole: up to 5.1, the most Roku documents passing
+    ' through (7.1 exists only in DTS-HD), and the kinds that carry the DTS
+    ' core every receiver reads (not DTS Express). IsRequired: a track the
+    ' server knows too little about is converted.
+    function dtsProfile() as object
+        return { Type: "VideoAudio", Codec: "dts", Conditions: [
+            { Condition: "LessThanEqual", Property: "AudioChannels", Value: "6", IsRequired: true }
+            { Condition: "EqualsAny", Property: "AudioProfile", Value: "DTS|DTS-ES|DTS 96/24|DTS-HD HRA|DTS-HD MA", IsRequired: true }
+        ] }
+    end function
+
+    ' How the Video node is told to open a Jellyfin file it direct-plays:
+    ' { format, audioTrack }. An mkv with DTS (only offered as mkv) is opened
+    ' as one -- as "mp4" Roku refuses it -- and on the track the server chose
+    ' (audioTrack is the mkv's track number, the stream index + 1), since
+    ' Roku otherwise picks a track by its own language setting. Every other
+    ' file keeps "mp4" and Roku's own pick ("").
+    function staticOpen(container as dynamic, audioStream as dynamic) as object
+        if staticExtension(container) = "mkv" and type(audioStream) = "roAssociativeArray" and audioStream.Codec <> invalid and LCase(audioStream.Codec) = "dts"
+            return { format: "mkv", audioTrack: (audioStream.Index + 1).ToStr() }
+        end if
+        return { format: "mp4", audioTrack: "" }
     end function
 
 end namespace

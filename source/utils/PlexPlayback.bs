@@ -28,6 +28,9 @@ namespace PlexPlayback
     '     seconds of audio, then stalled).
     '     Offered as is, an HEVC or 4K file on an HD-only or non-HEVC Roku
     '     direct-played, failed and only then fell back to a transcode.
+    ' DTS ("dca" to Plex) direct-plays from an mkv, up to 5.1, only when the
+    ' TV or receiver takes it (StreamQuality.dtsToOutput); it is never a
+    ' transcode target.
     ' Dolby only when the device decodes it: a stick on a TV without Dolby
     ' can neither play nor pass it through, as on Jellyfin.
     ' Subtitles are not in the profile: a chosen one is burned in
@@ -38,10 +41,12 @@ namespace PlexPlayback
         video = ["h264"]
         uhd = false
         aac6 = false
+        dts = false
         if type(device) = "roAssociativeArray"
             if device.ac3 = true then dolby.push("ac3")
             if device.eac3 = true then dolby.push("eac3")
             if device.hevc = true then video.push("hevc")
+            dts = device.dts = true
             uhd = device.uhd = true
             ' As StreamQuality.audioProfile: six-channel AAC needs a decoder
             ' AND a 5.1 output; on a stereo output it stays two channels.
@@ -52,6 +57,10 @@ namespace PlexPlayback
         parts = []
         if dolby.Count() > 0 then parts.push("append-transcode-target-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=" + dolby.Join(",") + ")")
         parts.push("add-direct-play-profile(type=videoProfile&container=mp4,mkv,mov&videoCodec=" + video.Join(",") + "&audioCodec=" + audio + ")")
+        if dts
+            parts.push("add-direct-play-profile(type=videoProfile&container=mkv&videoCodec=" + video.Join(",") + "&audioCodec=dca)")
+            parts.push("add-limitation(scope=videoAudioCodec&scopeName=dca&type=upperBound&name=audio.channels&value=6)")
+        end if
         if not uhd
             for each codec in video
                 parts.push("add-limitation(scope=videoCodec&scopeName=" + codec + "&type=upperBound&name=video.width&value=1920)")
@@ -202,6 +211,7 @@ namespace PlexPlayback
             capBps: 0
             sourceBitrate: srcBitrate
             videoCopied: true
+            audioTrack: "" ' the Video node's track id; "" = Roku's own pick
             trickplay: invalid
         }
         if isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then out.capBps = Int(o.maxBitrateKbps) * 1000
@@ -211,6 +221,7 @@ namespace PlexPlayback
             out.playMethod = "DirectPlay"
             out.streamFormat = "mp4"
             if LCase(PlexMap.txt(src.Container)) = "mkv" then out.streamFormat = "mkv"
+            out.audioTrack = directAudioTrack(md, o, out.defaultAudioIndex)
         else
             out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
             media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
@@ -401,6 +412,28 @@ namespace PlexPlayback
             end if
         end for
         return first
+    end function
+
+    ' The Video node's id for the DTS track a direct-played mkv should start
+    ' on: the one asked for, else the server's. It is the mkv's track number,
+    ' the stream's place in the file (Plex's `index`, from 0) + 1, not Plex's
+    ' stream id. "" (Roku's own pick) for any other track, as on Jellyfin
+    ' (StreamQuality.staticOpen), or when the place is unknown.
+    function directAudioTrack(md as dynamic, o as object, defaultId as integer) as string
+        want = defaultId
+        if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
+        media = rawMedia(md, o)
+        if LCase(PlexMap.txt(media.container)) <> "mkv" then return ""
+        for each part in PlexMap.list(media.Part)
+            if type(part) <> "roAssociativeArray" then continue for
+            for each s in PlexMap.list(part.Stream)
+                if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and intOf(s.id) = want
+                    if LCase(PlexMap.txt(s.codec)) <> "dca" or not isNumber(s.index) then return ""
+                    return (Int(s.index) + 1).ToStr()
+                end if
+            end for
+        end for
+        return ""
     end function
 
     ' The picture's display shape: Plex's Media.aspectRatio (display, so an

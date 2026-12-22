@@ -17,8 +17,9 @@ npm run dev       # package + sideload (needs ROKU_DEV_TARGET / ROKU_DEV_PASSWOR
 `npm test` transpiles and then runs `tests/*Tests.brs` off-device with the
 `@rokucommunity/brs` interpreter (`tests/run.js`). It covers **pure logic only**
 — today `source/utils/StreamQuality.bs` (quality tiers, step-down ladder, probe
-arithmetic, the device profile's audio codecs and channel cap (never DTS or
-TrueHD: CanDecodeAudio can say yes with a sink that can't take them), its H.264 bit depth / profile / level (5.1, else 4.2, else 4.1)
+arithmetic, the device profile's audio codecs and channel cap (DTS
+only when `dtsToOutput` finds both the Roku's passthrough answer and the
+HDMI sink's own list say 5.1 DTS; TrueHD, which Roku calls "mat", never), its H.264 bit depth / profile / level (5.1, else 4.2, else 4.1)
 conditions, its HEVC VideoRangeType list and HLS video codecs, the static
 stream url's extension, and adaptive Auto: the Wi-Fi ceiling, remembered
 link readings standing in for a probe that got none, the step-back-up
@@ -152,7 +153,7 @@ migration; `settingsSyncSeeded` lets a key added later seed once) and
 already closed still acts on (only the watch-state writes; never anything
 that would start the Video node again off-screen) and which position it
 remembers while a restart is pending (`trackedPosition`: the resume point,
-never the stopped node's 0), and the player's other pure decisions: its
+never the stopped node's 0), when a direct-played file is running without sound and must be transcoded (`silentFile`: Roku raises no error for it), and the player's other pure decisions: its
 request queue (one waiting progress report, the newest; stream requests and
 encode stops ahead of the rest), a stream answer superseded by a newer
 request (not played, its encode stopped) and the trickplay resolution whose
@@ -231,6 +232,10 @@ viewer chose it (`Seerr.signInRefusal`). `tests/manifest.js` (part of
 sashimi.zip, and the release job, which ships that exact tested zip rather
 than rebuilding the tag, adds `--tag`) fails unless the manifest says
 `bs_const=DEBUG=false` and its version matches package.json and the tag.
+`tests/playerRestarts.js` reads PlayerScreen for the shape of a stream
+restart: every one goes through `restartFrom` (start point, stop the node, then
+ask), each new item calls `resetRetries`, and `audioTrack` is set after the
+content (Roku drops it when set before).
 `npm run deploy` is `scripts/sideload.js` (the dev password stays in the
 environment, off any command line); `scripts/package-signed.sh` quotes its
 passwords for curl's config with `scripts/curlcfg.sh` (`tests/curlcfg.js`

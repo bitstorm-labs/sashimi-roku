@@ -1953,6 +1953,7 @@ sub doGetPlaybackStream(request as object)
     streamUrl = ""
     streamFormat = "mp4"
     playMethod = "DirectStream"
+    audioTrack = "" ' the Video node's track id; "" = Roku's own pick
 
     if ms.TranscodingUrl <> invalid and ms.TranscodingUrl <> ""
         streamUrl = resolveServerPath(ms.TranscodingUrl)
@@ -1966,7 +1967,9 @@ sub doGetPlaybackStream(request as object)
         msId = ""
         if ms.Id <> invalid then msId = ms.Id
         streamUrl = Http.apiUrl("/Videos/" + UrlEncode.component(itemId) + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + UrlEncode.component(msId) + "&api_key=" + Http.token() + "&DeviceId=" + UrlEncode.component(m.global.deviceId)
-        streamFormat = "mp4"
+        opened = StreamQuality.staticOpen(ms.Container, playedAudio(ms, request.audioStreamIndex))
+        streamFormat = opened.format
+        audioTrack = opened.audioTrack
         ' Static=true = original file untouched -> Direct Play (not a remux)
         playMethod = "DirectPlay"
     end if
@@ -2101,6 +2104,7 @@ sub doGetPlaybackStream(request as object)
         trickplay: trickplay
         url: streamUrl
         streamFormat: streamFormat
+        audioTrack: audioTrack
         playSessionId: playSessionId
         playMethod: playMethod
         runTimeTicks: runTimeTicks
@@ -2124,6 +2128,17 @@ sub doGetPlaybackStream(request as object)
         videoCopied: videoCopied
     }
 end sub
+
+' The audio stream the server plays: the one asked for, else its default.
+function playedAudio(ms as object, asked as dynamic) as dynamic
+    index = asked
+    if index = invalid then index = ms.DefaultAudioStreamIndex
+    if index = invalid or ms.MediaStreams = invalid then return invalid
+    for each s in ms.MediaStreams
+        if s.Type = "Audio" and s.Index = index then return s
+    end for
+    return invalid
+end function
 
 ' Extract an integer query-string parameter (e.g. VideoBitrate) from a URL.
 ' Returns 0 when absent.
@@ -2167,7 +2182,7 @@ end function
 ' re-encode alike, since the audio was copied each time).
 function rokuCapabilities() as object
     di = CreateObject("roDeviceInfo")
-    deviceCaps = { ac3: false, eac3: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
+    deviceCaps = { ac3: false, eac3: false, dts: false, aac6: false, hevc: false, h264Level: 41, surround: false, uhd: false, dolbyVision: false }
     if di = invalid then return deviceCaps
     deviceCaps.ac3 = canDecode(di.CanDecodeAudio({ Codec: "ac3" }))
     deviceCaps.eac3 = canDecode(di.CanDecodeAudio({ Codec: "eac3" }))
@@ -2181,11 +2196,19 @@ function rokuCapabilities() as object
     deviceCaps.hevc = canDecode(di.CanDecodeVideo({ Codec: "hevc" }))
     channels = LCase(di.GetAudioOutputChannel())
     deviceCaps.surround = Instr(1, channels, "5.1") > 0 or Instr(1, channels, "7.1") > 0
+    ' DTS has to be taken by the TV or receiver, not the Roku. Its own list
+    ' comes from a call Roku has deprecated: only asked for when the first
+    ' answer is yes, and without it the answer is no.
+    passDts = di.CanDecodeAudio({ Codec: "dts", ChCnt: 6, PassThru: 1 })
+    if canDecode(passDts) and FindMemberFunction(di, "GetAudioDecodeInfo") <> invalid
+        deviceCaps.dts = StreamQuality.dtsToOutput(passDts, di.GetAudioDecodeInfo(), deviceCaps.surround)
+    end if
     deviceCaps.uhd = Instr(1, di.GetVideoMode(), "2160") > 0
     ' The attached display, read over HDMI on a stick or soundbar.
     display = di.GetDisplayProperties()
     deviceCaps.dolbyVision = (display <> invalid and display.DolbyVision <> invalid and display.DolbyVision = true)
     #if DEBUG
+        print "[Caps] audio ac3="; deviceCaps.ac3; " eac3="; deviceCaps.eac3; " dts="; deviceCaps.dts; " aac6="; deviceCaps.aac6; " surround="; deviceCaps.surround
         if display <> invalid then print "[Caps] display hdr10="; display.Hdr10; " hlg="; display.HLG; " dv="; display.DolbyVision; " conn="; di.GetConnectionType()
     #end if
     return deviceCaps
