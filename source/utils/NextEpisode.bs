@@ -35,7 +35,7 @@ namespace NextEpisode
 
         keyed = []
         for each ep in items
-            if ep <> invalid and ep.IndexNumber <> invalid and not (ep.Id <> invalid and current.Id <> invalid and ep.Id = current.Id)
+            if isPlayable(ep) and ep.IndexNumber <> invalid and not (ep.Id <> invalid and current.Id <> invalid and ep.Id = current.Id)
                 s = seasonOf(ep, current)
                 ' Specials sit outside the run: a viewer binging season 2
                 ' should not be handed a behind-the-scenes extra.
@@ -236,6 +236,254 @@ namespace NextEpisode
         if segEndSec = invalid or durationSecs = invalid then return false
         if durationSecs <= 0 then return false
         return segEndSec >= durationSecs - 30
+    end function
+
+    ' ---- Previous / Next Episode and the Episodes menu, during playback ----
+
+    ' Episodes read at a time from the season playing, which is also the most
+    ' the Episodes menu lists: a YouTube channel's year can hold thousands.
+    const SEASON_PAGE = 500
+    ' Read from the near end of a neighbouring season: past its first few
+    ' missing or special episodes.
+    const EDGE_PAGE = 50
+    ' Neighbouring seasons looked into for one with something to play.
+    const SEASONS_TRIED = 2
+
+    ' A missing or unaired episode is listed by Jellyfin for users who show
+    ' them, with no file behind it.
+    function isPlayable(ep as dynamic) as boolean
+        if ep = invalid then return false
+        return ep.LocationType = invalid or ep.LocationType <> "Virtual"
+    end function
+
+    ' The episode just before `current`, by the same rules as queueAfter, or
+    ' invalid.
+    function lastBefore(items as dynamic, current as dynamic) as dynamic
+        best = invalid
+        bestSeason = 0
+        if items = invalid or current = invalid or current.IndexNumber = invalid then return invalid
+        curSeason = seasonOf(current, current)
+        if curSeason < 0 then return invalid
+        for each ep in items
+            if isPlayable(ep) and ep.IndexNumber <> invalid and not (ep.Id <> invalid and current.Id <> invalid and ep.Id = current.Id)
+                s = seasonOf(ep, current)
+                if s >= 0 and not (s = 0 and curSeason <> 0) and before(s, ep.IndexNumber, curSeason, current.IndexNumber)
+                    ' Strictly after the best so far: of two versions of one
+                    ' episode the server's first stays.
+                    if best = invalid or before(bestSeason, best.IndexNumber, s, ep.IndexNumber)
+                        best = ep
+                        bestSeason = s
+                    end if
+                end if
+            end if
+        end for
+        return best
+    end function
+
+    ' The episodes of `current`'s own season for the Episodes menu, in
+    ' episode order; unnumbered ones follow, in the server's order. Of two
+    ' versions of one episode the first is listed, or the one playing.
+    function seasonList(items as dynamic, current as dynamic) as object
+        out = []
+        if items = invalid or current = invalid then return out
+        curSeason = seasonOf(current, current)
+        unnumbered = []
+        for each ep in items
+            if isPlayable(ep) and (sameId(ep, current) or curSeason < 0 or seasonOf(ep, current) = curSeason)
+                if ep.IndexNumber = invalid
+                    unnumbered.push(ep)
+                else
+                    ' From the end: the server's answer is nearly always in
+                    ' order already, so this is one step an episode.
+                    at = out.count()
+                    while at > 0 and out[at - 1].IndexNumber > ep.IndexNumber
+                        at = at - 1
+                    end while
+                    if at > 0 and out[at - 1].IndexNumber = ep.IndexNumber and out[at - 1].Name = ep.Name
+                        if sameId(ep, current) then out[at - 1] = ep
+                    else
+                        out.push(ep)
+                        for i = out.count() - 1 to at + 1 step -1
+                            out[i] = out[i - 1]
+                        end for
+                        out[at] = ep
+                    end if
+                end if
+            end if
+        end for
+        out.append(unnumbered)
+        return out
+    end function
+
+    function sameId(a as dynamic, b as dynamic) as boolean
+        if a = invalid or b = invalid or a.Id = invalid or b.Id = invalid then return false
+        return a.Id = b.Id
+    end function
+
+    ' Where `id` is in a list, or -1.
+    function indexIn(list as dynamic, id as dynamic) as integer
+        if list = invalid or id = invalid then return -1
+        for i = 0 to list.count() - 1
+            if list[i].Id = id then return i
+        end for
+        return -1
+    end function
+
+    ' Where `current` is in a season's items: itself, else another version of
+    ' the same episode, or -1.
+    function placeIn(items as object, current as object) as integer
+        at = indexIn(items, current.Id)
+        if at >= 0 or current.IndexNumber = invalid then return at
+        for i = 0 to items.count() - 1
+            if items[i].IndexNumber <> invalid and items[i].IndexNumber = current.IndexNumber and seasonOf(items[i], current) = seasonOf(current, current) then return i
+        end for
+        return -1
+    end function
+
+    ' The other seasons to look into for the previous (dir -1) or next (+1)
+    ' episode, nearest first. The specials are never a neighbour of a
+    ' numbered season.
+    function otherSeasons(seasons as dynamic, curSeason as dynamic, dir as integer) as object
+        out = []
+        if seasons = invalid or curSeason = invalid then return out
+        for each candidate in seasons
+            n = candidate.IndexNumber
+            if n <> invalid and n > 0 and ((dir > 0 and n > curSeason) or (dir < 0 and n < curSeason))
+                at = out.count()
+                while at > 0 and ((dir > 0 and out[at - 1].IndexNumber > n) or (dir < 0 and out[at - 1].IndexNumber < n))
+                    at = at - 1
+                end while
+                out.push(candidate)
+                for i = out.count() - 1 to at + 1 step -1
+                    out[i] = out[i - 1]
+                end for
+                out[at] = candidate
+            end if
+        end for
+        while out.count() > SEASONS_TRIED
+            out.pop()
+        end while
+        return out
+    end function
+
+    ' What the player's Previous / Next buttons and Episodes menu show around
+    ' the episode playing: { ok, season: [{ Id, Name, IndexNumber,
+    ' IndexNumberEnd }], previousId, nextId }. ok false: something could not
+    ' be read, so a missing neighbour may still exist (ask again later).
+    '
+    ' The server's half (Jellyfin's or Plex's), each invalid when unread:
+    '   readPage(request, seasonId, start, limit)  { items, total }, in order
+    '   locate(request, seasonId, total)           the current one's place, or -1
+    '   readSeasons(request)                       the show's seasons
+    ' No read is longer than SEASON_PAGE, and other seasons are only read at
+    ' the edge of this one. Runs on the task thread.
+    function around(request as object, readPage as function, locate as function, readSeasons as function) as object
+        current = request.current
+        out = { ok: false, season: [], previousId: "", nextId: "" }
+        seasonId = ""
+        if current.SeasonId <> invalid then seasonId = current.SeasonId
+        start = 0
+        page = readPage(request, seasonId, start, SEASON_PAGE)
+        if page = invalid then return out
+        at = placeIn(page.items, current)
+        if page.total > SEASON_PAGE and (at < 0 or at > SEASON_PAGE - EDGE_PAGE)
+            ' A season longer than a page, with the current one past it or too
+            ' near its end to see what follows: read the page around it.
+            if at < 0 then at = locate(request, seasonId, page.total)
+            if at = invalid then return out
+            if at >= 0
+                start = at - Int(SEASON_PAGE / 2)
+                if start > page.total - SEASON_PAGE then start = page.total - SEASON_PAGE
+                if start < 0 then start = 0
+                page = readPage(request, seasonId, start, SEASON_PAGE)
+                if page = invalid then return out
+            end if
+        end if
+        items = page.items
+        out.ok = true
+        ' Not in what was read, so nothing in it is known to be next to it.
+        if placeIn(items, current) < 0 then return out
+
+        for each ep in seasonList(items, current)
+            out.season.push({ Id: ep.Id, Name: ep.Name, IndexNumber: ep.IndexNumber, IndexNumberEnd: ep.IndexNumberEnd })
+        end for
+        prevEp = lastBefore(items, current)
+        nextEp = firstAfter(items, current)
+
+        ' Seasons are compared by number, so without one this one is all.
+        canCross = current.IndexNumber <> invalid and current.ParentIndexNumber <> invalid and request.seriesId <> invalid and request.seriesId <> ""
+        needPrev = canCross and prevEp = invalid and start = 0
+        needNext = canCross and nextEp = invalid and start + items.count() >= page.total
+        if needPrev or needNext
+            seasons = readSeasons(request)
+            if seasons = invalid then out.ok = false
+            if needPrev
+                for each candidate in otherSeasons(seasons, current.ParentIndexNumber, -1)
+                    more = readPage(request, candidate.Id, 0, EDGE_PAGE)
+                    ' Its last episodes, which a long one has on another page.
+                    if more <> invalid and more.total > EDGE_PAGE then more = readPage(request, candidate.Id, more.total - EDGE_PAGE, EDGE_PAGE)
+                    if more = invalid
+                        out.ok = false
+                        exit for
+                    end if
+                    prevEp = lastBefore(more.items, current)
+                    if prevEp <> invalid then exit for
+                end for
+            end if
+            if needNext
+                for each candidate in otherSeasons(seasons, current.ParentIndexNumber, 1)
+                    more = readPage(request, candidate.Id, 0, EDGE_PAGE)
+                    if more = invalid
+                        out.ok = false
+                        exit for
+                    end if
+                    nextEp = firstAfter(more.items, current)
+                    if nextEp <> invalid then exit for
+                end for
+            end if
+        end if
+        if prevEp <> invalid then out.previousId = prevEp.Id
+        if nextEp <> invalid then out.nextId = nextEp.Id
+        return out
+    end function
+
+    ' What Up Next would offer first.
+    function firstAfter(items as dynamic, current as dynamic) as dynamic
+        queue = queueAfter(items, current)
+        if queue.count() = 0 then return invalid
+        return queue[0]
+    end function
+
+    ' The same answer after moving to another episode of the season, so the
+    ' buttons stay put while the server is asked again. invalid when the
+    ' episode is not in it.
+    function movedTo(near as dynamic, id as dynamic) as dynamic
+        if near = invalid then return invalid
+        at = indexIn(near.season, id)
+        if at < 0 then return invalid
+        out = { ok: near.ok, season: near.season, previousId: "", nextId: "" }
+        if at > 0 then out.previousId = near.season[at - 1].Id
+        if at < near.season.count() - 1 then out.nextId = near.season[at + 1].Id
+        return out
+    end function
+
+    ' "5. Title", or the title alone for a video numbered by date (YouTube)
+    ' or not at all.
+    function menuLabel(ep as object, plainTitles as boolean) as string
+        name = ""
+        if ep.Name <> invalid then name = ep.Name
+        if plainTitles or ep.IndexNumber = invalid then return name
+        n = ep.IndexNumber.toStr()
+        if ep.IndexNumberEnd <> invalid and ep.IndexNumberEnd > ep.IndexNumber then n = n + "-" + ep.IndexNumberEnd.toStr()
+        if name = "" then return n
+        return n + ". " + name
+    end function
+
+    ' The Episodes menu's title: "Season 2", "Specials", or "Episodes".
+    function menuTitle(seasonNumber as dynamic) as string
+        if seasonNumber = invalid then return tr("Episodes")
+        if seasonNumber = 0 then return tr("Specials")
+        return tr("Season %1").Replace("%1", seasonNumber.toStr())
     end function
 
 end namespace

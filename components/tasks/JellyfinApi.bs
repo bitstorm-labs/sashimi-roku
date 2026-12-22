@@ -23,6 +23,7 @@ import "pkg:/source/utils/Quality.bs"
 import "pkg:/source/utils/TaskGuard.bs"
 import "pkg:/source/utils/Redact.bs"
 import "pkg:/source/utils/Exif.bs"
+import "pkg:/source/utils/NextEpisode.bs"
 
 ' Newest-video lookup for a YouTube row (doGetNewestChannelVideos): enough
 ' recent episodes to reach every channel on the row in one call.
@@ -2256,6 +2257,14 @@ end sub
 ' into the next season; without one it falls back to the season's siblings.
 ' NextEpisode.queueAfter orders and filters either answer.
 sub doGetSiblingEpisodes(request as object)
+    ' During playback: both neighbours and the season's list (the player's
+    ' Previous / Next buttons and Episodes menu), without the fields only the
+    ' Up Next screen draws.
+    if request.current <> invalid
+        near = NextEpisode.around(request, readSeasonPage, locateInSeason, readSeriesSeasons)
+        m.top.response = { success: near.ok, action: "getSiblingEpisodes", context: request.context, near: near }
+        return
+    end if
     ' Chapters: auto-play-next hands these straight to the player, which has no
     ' second fetch to fall back on — without them the next episode inherits the
     ' previous one's chapter marks. Overview, ratings and image tags fill the
@@ -2294,6 +2303,49 @@ sub doGetSiblingEpisodes(request as object)
         m.top.response = { success: false, action: "getSiblingEpisodes", items: [] }
     end if
 end sub
+
+' The server's half of NextEpisode.around: bare episodes, a page at a time.
+function readSeasonPage(request as object, seasonId as string, start as integer, limit as integer) as dynamic
+    return seasonAnswer(request, seasonId, "&StartIndex=" + str(start).Trim() + "&Limit=" + str(limit).Trim())
+end function
+
+' Where the current episode is in its season: StartItemId skips up to it, and
+' the count that comes back is of what is left.
+function locateInSeason(request as object, seasonId as string, total as integer) as dynamic
+    answer = seasonAnswer(request, seasonId, "&StartItemId=" + UrlEncode.component(request.current.Id) + "&Limit=1")
+    if answer = invalid then return invalid
+    if answer.items.count() = 0 or answer.items[0].Id <> request.current.Id then return -1
+    return total - answer.total
+end function
+
+function seasonAnswer(request as object, seasonId as string, paging as string) as dynamic
+    if request.seriesId <> invalid and request.seriesId <> ""
+        url = Http.apiUrl("/Shows/" + UrlEncode.component(request.seriesId) + "/Episodes")
+        url += "?UserId=" + UrlEncode.component(requestUserId())
+        if seasonId <> ""
+            url += "&SeasonId=" + UrlEncode.component(seasonId)
+        else if request.current.ParentIndexNumber <> invalid
+            url += "&Season=" + str(request.current.ParentIndexNumber).Trim()
+        end if
+    else
+        url = Http.apiUrl("/Users/" + UrlEncode.component(requestUserId()) + "/Items")
+        url += "?ParentId=" + UrlEncode.component(seasonId)
+        url += "&IncludeItemTypes=Episode&SortBy=IndexNumber&SortOrder=Ascending&Recursive=true"
+    end if
+    answer = Http.getJson(url + paging + "&EnableImages=false&EnableUserData=false")
+    if answer = invalid or answer.Items = invalid then return invalid
+    total = answer.Items.count()
+    if answer.TotalRecordCount <> invalid and answer.TotalRecordCount > total then total = answer.TotalRecordCount
+    return { items: answer.Items, total: total }
+end function
+
+function readSeriesSeasons(request as object) as dynamic
+    url = Http.apiUrl("/Shows/" + UrlEncode.component(request.seriesId) + "/Seasons")
+    url += "?UserId=" + UrlEncode.component(requestUserId()) + "&EnableImages=false&EnableUserData=false"
+    answer = Http.getJson(url)
+    if answer = invalid then return invalid
+    return answer.Items
+end function
 
 ' The four watch-state writes below used to report success: true no matter what
 ' the server said, so a dead server still toasted "Updated" over a row that had

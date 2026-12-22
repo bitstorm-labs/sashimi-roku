@@ -128,6 +128,8 @@ sub init()
 
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
+    m.nearTask = m.top.findNode("nearTask")
+    m.nearTask.observeFieldScoped("response", "onNearLoaded")
     m.video.observeFieldScoped("state", "onVideoState")
     m.video.observeFieldScoped("position", "onPosition")
     m.video.observeFieldScoped("duration", "onDuration")
@@ -181,12 +183,22 @@ sub init()
     m.videoAspect = 0.0       ' display aspect of the current stream; 0 = unknown
     m.siblingsRetried = false ' one retry per next-episode lookup (reset in onPlaybackEnded)
     m.nextUpPending = false   ' that lookup is in flight
+    ' Previous / Next Episode and the Episodes menu (NextEpisode.around): the
+    ' answer for the episode playing (invalid: none yet, or not an episode),
+    ' and the episode a button or the menu is switching to while its details
+    ' load ("" when none).
+    m.near = invalid
+    m.switchTo = ""
+    resetNear()
 
     ' OSD virtual-highlight state
     m.osdVisible = false
     m.zone = "scrub"          ' scrub | buttons | menu
     m.buttons = []            ' [{kind, bg, lbl}]
     m.btnIdx = 0
+    ' Marked when the highlighted button left the row and Pause got the
+    ' highlight: an OK on its way to that button must not pause.
+    m.btnGone = invalid
     m.menuKind = ""
     m.menuItems = []          ' [{label, value}]
     m.menuIdx = 0
@@ -309,6 +321,9 @@ sub onItemDataChanged()
     ' Per-item, like the flags above: a stale lastPosition from the previous item
     ' would be reported as this one's stop position.
     m.lastPosition = 0
+    m.near = invalid
+    m.switchTo = ""
+    resetNear()
     m.videoAspect = 0.0       ' the new item's shape arrives with its stream
     resetRetries()
     m.stepDownBps = 0         ' fresh item starts at full quality
@@ -331,6 +346,7 @@ sub onItemDataChanged()
     end if
     hideUpNext()
     requestStream(data)
+    requestNear()
     ' Every programme a channel plays — the first, each roll-over and each
     ' flip — announces the station.
     if isChannelMode() then enqueue({ action: "getGuide", hours: 4 })
@@ -619,6 +635,7 @@ end sub
 sub showPlaybackError(title as string, message as string)
     if m.errorDialogUp then return
     m.errorDialogUp = true
+    m.switchTo = ""
     m.bufferTimer.control = "stop"
     m.progressTimer.control = "stop"
     hideOsd()
@@ -712,9 +729,23 @@ end sub
 
 ' Stop and re-negotiate (track/quality change), resuming at current position.
 sub restartStream(status = "" as string)
+    ' Ended: Up Next has the screen, and a caption or quality change must not
+    ' start the finished video again under it.
+    if m.nextUpPending or m.nextUp <> invalid then return
     if status = "" then status = tr("Loading...")
-    restartFrom(Int(m.video.position), status)
+    restartFrom(restartSecs(), status)
 end sub
+
+' Where the viewer is, for a restart. The node's position is the last item's
+' until this one plays (the next episode, still loading), and 0 at first for
+' a stream opened partway: taken for the viewer's place, it was reported as
+' that and replaced the bookmark.
+function restartSecs() as integer
+    if m.pendingStartSecs >= 0 then return m.pendingStartSecs
+    if not m.startedReported then return retryStartSecs()
+    if m.awaitStartSecs > 0 then return m.awaitStartSecs
+    return Int(m.video.position)
+end function
 
 ' Replace the stream that is playing. The start point goes first: stopping
 ' the node fires its fields, and until pendingStartSecs is set a position of
@@ -752,6 +783,8 @@ sub onApiResponse()
         onChannelRolledOver(r)
     else if r.action = "getGuide"
         onStationGuide(r)
+    else if r.action = "getItem" and r.context = "switchEpisode"
+        onSwitchItem(r)
     else if r.action = "getItem" and r.context = "channelRoll"
         onChannelNextItem(r)
     else if r.action = "reportStopped" or r.action = "markPlayed"
@@ -962,7 +995,13 @@ sub onStreamReady(r as object)
         if startSecs > 0 then content.PlayStart = startSecs
     else if m.top.playAction <> "play"
         startSecs = resumeSeconds()
-        if startSecs > 0 then content.PlayStart = startSecs
+        if startSecs > 0
+            content.PlayStart = startSecs
+            ' As after a restart: until the node reads past 0 the viewer is at
+            ' that point, or leaving at once would reset the bookmark to 0.
+            m.awaitStartSecs = startSecs
+            m.lastPosition = startSecs
+        end if
     end if
 
     m.silentTicks = 0
@@ -1499,6 +1538,7 @@ end sub
 
 sub showOsd()
     hideStationBanner()
+    requestNear()   ' again, if the last try failed
     buildChapterTicks()
     updateScrubber()
     updateClock()
@@ -1566,18 +1606,25 @@ end sub
 ' ---------- Buttons (virtual highlight) ----------
 
 sub buildButtons()
+    ' The highlight stays on its button, not on its place in the row: Previous
+    ' and Next come and go with the episode.
+    held = "playpause"
+    if m.btnIdx >= 0 and m.btnIdx < m.buttons.count() then held = m.buttons[m.btnIdx].kind
     while m.osdBtnRow.getChildCount() > 0
         m.osdBtnRow.removeChildIndex(0)
     end while
     m.buttons = []
 
     defs = []
+    if canSwitch("previous") then defs.push({ kind: "previous", label: tr("Previous Episode"), icon: "previous" })
     if m.isPaused
         defs.push({ kind: "playpause", label: tr("Play"), icon: "play" })
     else
         defs.push({ kind: "playpause", label: tr("Pause"), icon: "pause" })
     end if
+    if canSwitch("next") then defs.push({ kind: "next", label: tr("Next Episode"), icon: "next" })
     defs.push({ kind: "restart", label: tr("Start Over"), icon: "restart" })
+    if canSwitch("list") then defs.push({ kind: "episodes", label: tr("Episodes"), icon: "episodes" })
     defs.push({ kind: "subs", label: tr("Subtitles"), icon: "subs" })
     if m.audTracks.count() > 1 then defs.push({ kind: "audio", label: tr("Audio"), icon: "audio" })
     if m.chapters.count() > 1 then defs.push({ kind: "chapters", label: tr("Chapters"), icon: "chapters" })
@@ -1621,9 +1668,20 @@ sub buildButtons()
     m.osdBtnName.horizAlign = "center"
     m.osdBtnRow.appendChild(m.osdBtnName)
 
-    if m.btnIdx >= m.buttons.count() then m.btnIdx = 0
+    m.btnIdx = buttonIndex(held)
+    if m.btnIdx < 0
+        m.btnIdx = buttonIndex("playpause")
+        if m.zone = "buttons" then m.btnGone = CreateObject("roTimespan")
+    end if
     restyleButtons()
 end sub
+
+function buttonIndex(kind as string) as integer
+    for i = 0 to m.buttons.count() - 1
+        if m.buttons[i].kind = kind then return i
+    end for
+    return -1
+end function
 
 sub restyleButtons()
     ' Zone affordance: while scrubbing the knob shows and the buttons dim;
@@ -1637,7 +1695,8 @@ sub restyleButtons()
     named = false
     for i = 0 to m.buttons.count() - 1
         b = m.buttons[i]
-        if m.zone = "buttons" and i = m.btnIdx
+        ' Still lit, without its name, while its menu is open over the row.
+        if m.zone <> "scrub" and i = m.btnIdx
             ' A touch larger than its neighbours, as tvOS lifts focus.
             b.bg.width = OSD_BTN_SIZE + 8
             b.bg.height = OSD_BTN_SIZE + 8
@@ -1650,7 +1709,7 @@ sub restyleButtons()
             nameW = Measure.clamp(Measure.width(b.label, m.osdBtnName.font), 0, 240, 480)
             m.osdBtnName.width = nameW
             m.osdBtnName.translation = [b.x + Int(OSD_BTN_SIZE / 2) - Int(nameW / 2), OSD_BTN_SIZE + 10]
-            named = true
+            named = (m.zone = "buttons")
         else
             b.bg.width = OSD_BTN_SIZE
             b.bg.height = OSD_BTN_SIZE
@@ -1681,9 +1740,19 @@ end sub
 
 sub activateButton()
     if m.btnIdx < 0 or m.btnIdx >= m.buttons.count() then return
+    if m.btnGone <> invalid and m.btnGone.TotalMilliseconds() < 1500 then return
+    m.btnGone = invalid
     kind = m.buttons[m.btnIdx].kind
+    ' Previous, Next and Episodes stay in the row while the episodes around a
+    ' new one are looked up (nearHeld), and do nothing until that has answered.
     if kind = "playpause"
         togglePlayPause()
+    else if kind = "previous"
+        if m.near <> invalid then switchEpisode(m.near.previousId)
+    else if kind = "next"
+        if m.near <> invalid then switchEpisode(m.near.nextId)
+    else if kind = "episodes"
+        if m.near <> invalid then openMenu("episodes")
     else if kind = "restart"
         m.seeking = false
         seekTo(0)
@@ -1723,6 +1792,15 @@ sub openMenu(kind as string)
             if m.audTracks[i].index = m.curAudIdx then current = m.menuItems.count() - 1
         end for
         if m.curAudIdx = -1 then current = 0
+    else if kind = "episodes"
+        m.osdMenuTitle.text = NextEpisode.menuTitle(m.item.ParentIndexNumber)
+        plainTitles = YT.isItem(m.item)
+        for i = 0 to m.near.season.count() - 1
+            ep = m.near.season[i]
+            ' The id goes along: the season is read again behind an open menu.
+            m.menuItems.push({ label: NextEpisode.menuLabel(ep, plainTitles), value: i, id: ep.Id })
+            if ep.Id = m.item.Id then current = i
+        end for
     else if kind = "channelOptions"
         ' A channel's held-OK menu: the choices the OSD would offer.
         m.osdMenuTitle.text = tr("Options")
@@ -1763,6 +1841,12 @@ sub openMenu(kind as string)
     m.menuIdx = current
     m.menuScroll = 0
     if m.menuIdx >= m.menuMaxRows then m.menuScroll = m.menuIdx - m.menuMaxRows + 1
+    ' The episodes on both sides of the current one, not only those before it.
+    if kind = "episodes" and m.menuItems.count() > m.menuMaxRows
+        m.menuScroll = m.menuIdx - 3
+        if m.menuScroll < 0 then m.menuScroll = 0
+        if m.menuScroll > m.menuItems.count() - m.menuMaxRows then m.menuScroll = m.menuItems.count() - m.menuMaxRows
+    end if
     buildMenuRows()
     m.osdMenu.visible = true
     m.zone = "menu"
@@ -1794,7 +1878,7 @@ sub buildMenuRows()
         cell.appendChild(bg)
 
         lbl = CreateObject("roSGNode", "Label")
-        lbl.text = menuRowText(i)
+        lbl.text = m.menuItems[i].label
         lbl.width = 480
         lbl.height = 50
         lbl.translation = [16, 0]
@@ -1805,8 +1889,22 @@ sub buildMenuRows()
         lbl.font = f
         cell.appendChild(lbl)
 
+        ' The current choice's bullet is its own label: as part of the text a
+        ' long title's ellipsis cut it off.
+        mark = invalid
+        if isCurrentRow(i)
+            lbl.width = Measure.clamp(Measure.width(lbl.text, f), 0, 1, 440)
+            mark = CreateObject("roSGNode", "Label")
+            mark.text = Chr(8226)
+            mark.height = 50
+            mark.translation = [16 + lbl.width + 21, 0]
+            mark.vertAlign = "center"
+            mark.font = f
+            cell.appendChild(mark)
+        end if
+
         m.osdMenuRows.appendChild(cell)
-        m.menuRowNodes.push({ bg: bg, lbl: lbl })
+        m.menuRowNodes.push({ bg: bg, lbl: lbl, mark: mark })
     end for
 
     ' Size + position the panel just above the button row, at its right end
@@ -1823,11 +1921,9 @@ sub buildMenuRows()
     restyleMenu()
 end sub
 
-function menuRowText(i as integer) as string
-    item = m.menuItems[i]
-    t = item.label
-    if isCurrentValue(item.value) then t = t + "   " + Chr(8226)
-    return t
+function isCurrentRow(i as integer) as boolean
+    if m.menuKind = "episodes" then return m.menuItems[i].id = m.item.Id
+    return isCurrentValue(m.menuItems[i].value)
 end function
 
 function isCurrentValue(value as integer) as boolean
@@ -1852,6 +1948,7 @@ sub restyleMenu()
             r.bg.uri = ""
             r.lbl.color = "#FFFFFF"
         end if
+        if r.mark <> invalid then r.mark.color = r.lbl.color
     end for
 end sub
 
@@ -1868,6 +1965,9 @@ sub applyMenuSelection()
             openMenu("viewMode")
         end if
         return
+    else if m.menuKind = "episodes"
+        id = m.menuItems[m.menuIdx].id
+        if id <> m.item.Id then switchEpisode(id)
     else if m.menuKind = "viewMode"
         selectViewMode(value)
     else if m.menuKind = "chapters"
@@ -2455,6 +2555,7 @@ sub reportStopped(positionTicks as longinteger)
 end sub
 
 sub onPlaybackEnded()
+    m.switchTo = ""
     endTicks = PlayerSession.endTicks(m.runTimeTicks, currentTicks())
     m.bufferTimer.control = "stop"
     reportStopped(endTicks)
@@ -2535,15 +2636,138 @@ sub onSiblingsLoaded(r as object)
     showNextUp(queue, true)
 end sub
 
+' ---------- Previous / Next Episode and the Episodes menu ----------
+
+' Give up on one of the lookup's reads after this long.
+const NEAR_TIMEOUT_MS = 8000
+
+' Nothing asked yet for this item, and no button held in the row for it.
+sub resetNear()
+    m.nearTries = 0
+    m.nearBusy = false
+    m.nearHeld = {}
+end sub
+
+' Ask which episodes are around the one playing: once per episode, and once
+' more when the controls open if that failed.
+sub requestNear()
+    if m.closed or isChannelMode() or not NextEpisode.offersNext(m.item, false) then return
+    if m.nearBusy or m.nearTries >= 2 then return
+    if m.nearTries = 1 and m.near <> invalid and m.near.ok then return
+    m.nearTries = m.nearTries + 1
+    m.nearBusy = true
+    req = { action: "getSiblingEpisodes", context: m.item.Id, timeoutMs: NEAR_TIMEOUT_MS, current: {
+        Id: m.item.Id
+        SeasonId: m.item.SeasonId
+        ParentIndexNumber: m.item.ParentIndexNumber
+        IndexNumber: m.item.IndexNumber
+        IndexNumberEnd: m.item.IndexNumberEnd
+    } }
+    if m.item.SeriesId <> invalid then req.seriesId = m.item.SeriesId
+    ' Started here: a film or a channel never needs the thread.
+    if m.nearTask.control <> "RUN" then m.nearTask.control = "RUN"
+    m.nearTask.request = req
+end sub
+
+sub onNearLoaded()
+    r = m.nearTask.response
+    if r = invalid or m.closed or m.item = invalid then return
+    ' For the episode before a switch, or one the player has moved on from.
+    if r.context <> m.item.Id then return
+    m.nearBusy = false
+    m.nearHeld = {}
+    near = r.near
+    if near <> invalid and (near.ok or near.season.count() > 0)
+        m.near = near
+    else if m.near <> invalid
+        ' This season unread: keep what the last episode's lookup said.
+        m.near.ok = false
+    end if
+    buildButtons()
+end sub
+
+' Whether "previous", "next" or "list" (the Episodes menu) has a button: it
+' leads somewhere, or did before the switch and the new answer isn't in yet.
+function canSwitch(what as string) as boolean
+    if isChannelMode() then return false
+    if m.nearHeld[what] = true then return true
+    if m.near = invalid then return false
+    if what = "previous" then return m.near.previousId <> ""
+    if what = "next" then return m.near.nextId <> ""
+    return m.near.season.count() > 1
+end function
+
+' Go to another episode by hand. The one playing goes on until the server has
+' answered with the new one's details: its place is read then, not from the
+' season's list, which is as old as this episode. A second press meanwhile,
+' or while a stream is being asked for, is the same press. An episode that has
+' ended is Up Next's: its screen is up or about to be.
+sub switchEpisode(id as string)
+    if m.nextUpPending or m.nextUp <> invalid then return
+    if id = "" or m.switchTo <> "" or m.streamReqs > 0 then return
+    m.switchTo = id
+    m.statusLabel.visible = true
+    m.statusLabel.text = tr("Loading...")
+    enqueue({ action: "getItem", itemId: id, context: "switchEpisode" })
+end sub
+
+sub onSwitchItem(r as object)
+    ' The episode ended or failed meanwhile, and that is on screen now.
+    if m.switchTo = "" then return
+    ' Nor is it an answer to an earlier press that was dropped that way.
+    if r.item <> invalid and r.item.Id <> m.switchTo then return
+    m.switchTo = ""
+    if not r.success or r.item = invalid
+        m.statusLabel.visible = false
+        m.global.toastMessage = { message: tr("Could not load item."), duration: 4 }
+        return
+    end if
+    leaveEpisode()
+    playEpisode(r.item, "resume")
+end sub
+
+' Leave the playing episode partway: its place is reported and nothing is
+' marked watched (the server's own near-the-end rule still applies).
+sub leaveEpisode()
+    ' Read before the node is stopped, which can put its position to 0.
+    ticks = PlayerSession.stopTicks(m.lastPosition)
+    m.seekTimer.control = "stop"
+    m.seeking = false
+    m.progressTimer.control = "stop"
+    m.video.control = "stop"
+    m.isPaused = false
+    ' Ended on its own as well: the new stream's request goes ahead of the
+    ' stop report in the queue, and the server would encode both at once.
+    stopLiveEncode()
+    if PlayerSession.closeAction(m.startedReported) = "reportStop" then reportStopped(ticks)
+    hideTrickplay()
+    hideSkipPill()
+    m.curSegment = invalid
+    m.segments = []
+    if m.zone = "menu"
+        closeMenu()
+        m.zone = "buttons"
+    end if
+end sub
+
 ' Hand the player over to another episode of the same series. Everything
 ' per-ITEM has to reset here, not just the track indexes -- this path bypasses
-' onItemDataChanged.
-sub playEpisode(nextEp as object)
+' onItemDataChanged. Up Next's starts from the beginning ("play"); one picked
+' by hand where the viewer left it ("resume").
+sub playEpisode(nextEp as object, playAction = "play" as string)
+    heldButtons = { previous: canSwitch("previous"), next: canSwitch("next"), list: canSwitch("list") }
     m.stoppedReported = false
     m.startedReported = false
     m.lastPosition = 0
-    m.top.playAction = "play"
+    m.top.playAction = playAction
+    ' The screens stamp a YouTube library's items; the server's answer has none.
+    if m.item._forceYouTube = true then nextEp._forceYouTube = true
     m.item = nextEp
+    ' The buttons stay as they are placed until the lookup for this one has
+    ' answered; in the same season they work meanwhile too.
+    resetNear()
+    m.nearHeld = heldButtons
+    m.near = NextEpisode.movedTo(m.near, nextEp.Id)
     ' Leaving the retries or a step-down cap set means one bad episode
     ' silently pins the whole binge to a re-encoded, bitrate-capped stream;
     ' leaving the chapters set makes the Chapters menu seek to the previous
@@ -2566,15 +2790,18 @@ sub playEpisode(nextEp as object)
     m.curAudIdx = -1
     m.subPrefApplied = false
     populateInfoBar()
+    buildButtons()
     m.statusLabel.visible = true
     m.statusLabel.text = tr("Loading...")
     requestStream(nextEp)
+    requestNear()
 end sub
 
 ' ---------- Up Next screen (end of an episode) ----------
 
 sub showNextUp(queue as object, lookupOk as boolean)
     m.nextUpPending = false
+    m.switchTo = ""
     m.bufferTimer.control = "stop"
     m.statusLabel.visible = false
     hideSkipPill()
@@ -2790,6 +3017,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     ' Buttons zone: left/right move, OK activates, up returns to scrubbing
     if m.zone = "buttons"
+        if key <> "OK" then m.btnGone = invalid
         if key = "left"
             if m.btnIdx > 0 then m.btnIdx = m.btnIdx - 1
             restyleButtons()
@@ -2848,6 +3076,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     ' Up climbs to the controls (buttons sit above the scrubber); Down hides
     if key = "up"
+        m.btnGone = invalid   ' the viewer sees where the highlight is now
         if m.osdVisible
             m.zone = "buttons"
             restyleButtons()

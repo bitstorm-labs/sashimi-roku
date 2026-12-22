@@ -26,7 +26,11 @@ link readings standing in for a probe that got none, the step-back-up
 decision) and `source/utils/Confirm.bs` (destructive-confirmation button
 order: `StandardMessageDialog` focuses its first button, so Cancel goes first)
 and `source/utils/NextEpisode.bs` (the end-of-episode Up Next screen: next
-episode across seasons, countdown/Skip/Cancel state machine, screen text)
+episode across seasons, countdown/Skip/Cancel state machine, screen text;
+and during playback `around`: the previous and next episode and the season's
+list for the player's Previous / Next buttons and Episodes menu, a season read
+in pages of 500 at most and the other seasons only at the edge of this one; the
+player asks on a task of its own, `nearTask`, so nothing waits behind it)
 and `source/utils/HeroTrailer.bs` (the detail-screen hero trailer: whose
 trailer a screen plays, movies to their end vs the series' 10-40 s clip,
 the fade point, once-per-visit ownership, when a trailer that follows
@@ -262,8 +266,9 @@ the registry, a describable device, a clock that only moves when something
 waits, Task nodes and a field-only Video node. Its suites run the real code end
 to end: `JellyfinStreamTests` and `PlexStreamTests` (every PlaybackInfo / decision
 request a stream takes, second asks included, and the answer the player gets),
-`PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key)
-and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
+`PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key),
+`EpisodeSwitchTests` (Previous / Next Episode and the Episodes menu, on both
+servers) and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
 the Plex address race). A test scripts answers with `rig.on(method, urlPart,
 [...])`, lets the tasks work with `rig.run()` and reads what went out with
 `rig.sent(urlPart)`. Only `JellyfinApi` tasks run; timers fire when a test sets

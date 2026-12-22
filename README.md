@@ -130,6 +130,9 @@ dashboard.
   for intros and credits, both off by default.
 - **Up Next.** At the end of an episode a card counts down to the next one, with
   Skip and Cancel. Auto-play next episode is on by default.
+- **Previous, Next and Episodes** in the player's controls: move to another
+  episode, over season ends too, or pick one from the season's list. Each
+  episode keeps its place.
 - **Adaptive quality.** In **Auto**, Sashimi measures your connection and picks
   a bitrate, holds Wi-Fi to a lower ceiling, remembers the link between
   sessions, and steps back up when it can. A stream that stalls steps down from

@@ -1860,6 +1860,10 @@
         <translation>新規リスト</translation>
     </message>
     <message>
+        <source>Next Episode</source>
+        <translation>次のエピソード</translation>
+    </message>
+    <message>
         <source>Next episode unavailable. Try again later, or replay.</source>
         <translation>次のエピソードは利用できません。後でもう一度お試しいただくか、もう一度再生してください。</translation>
     </message>
@@ -2334,6 +2338,10 @@
     <message>
         <source>Press Select to try again, or Back to leave.</source>
         <translation>「選択」で再試行、「戻る」で終了します。</translation>
+    </message>
+    <message>
+        <source>Previous Episode</source>
+        <translation>前のエピソード</translation>
     </message>
     <message>
         <source>Prime-time viewer</source>

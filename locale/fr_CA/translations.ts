@@ -1860,6 +1860,10 @@
         <translation>Nouvelle liste</translation>
     </message>
     <message>
+        <source>Next Episode</source>
+        <translation>Épisode suivant</translation>
+    </message>
+    <message>
         <source>Next episode unavailable. Try again later, or replay.</source>
         <translation>Épisode suivant indisponible. Réessayez plus tard ou relancez la lecture.</translation>
     </message>
@@ -2334,6 +2338,10 @@
     <message>
         <source>Press Select to try again, or Back to leave.</source>
         <translation>Appuyez sur Sélectionner pour réessayer, ou sur Retour pour quitter.</translation>
+    </message>
+    <message>
+        <source>Previous Episode</source>
+        <translation>Épisode précédent</translation>
     </message>
     <message>
         <source>Prime-time viewer</source>
