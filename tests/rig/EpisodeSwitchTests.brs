@@ -14,6 +14,14 @@ sub main()
     testFailures(t)
     testStaleLookup(t)
     testEndsMeanwhile(t)
+    testPressedAfterTheEnd(t)
+    testPickWhileLoading(t)
+    testPickBeforeResumeShows(t)
+    testLookupBlocksNothing(t)
+    testLookupRetries(t)
+    testPastTheSeasonsEnd(t)
+    testSeriesEnd(t)
+    testLongPlexSeason(t)
     testMenu(t)
     testLongSeason(t)
     testMenuHoldsControls(t)
@@ -137,6 +145,10 @@ end function
 function ticksOf(req as object) as dynamic
     return ParseJson(req.body).PositionTicks
 end function
+
+sub nearAnswers(player as object, id as string, near as object)
+    player.findNode("nearTask").response = { success: true, action: "getSiblingEpisodes", context: id, near: near }
+end sub
 
 sub testNext(t as object)
     rig = jellyfin()
@@ -322,7 +334,7 @@ end sub
 sub testStaleLookup(t as object)
     rig = jellyfin()
     player = open(rig, ep("b2", 2, 2))
-    rig.call(player, "onNearLoaded", [{ success: true, itemId: "a1", near: { ok: true, season: [], previousId: "", nextId: "" } }])
+    nearAnswers(player, "a1", { ok: true, season: [], previousId: "", nextId: "" })
     eq(t, "stale: ignored", row(rig, player)[0], "Previous Episode")
 end sub
 
@@ -337,6 +349,144 @@ sub testEndsMeanwhile(t as object)
     rig.run()
     eq(t, "ended: Up Next, and no jump back", [player.findNode("nextUp").visible, rig.sent("/PlaybackInfo").Count()], [true, 1])
     eq(t, "ended: that one is watched", rig.sent("PlayedItems/b2").Count(), 1)
+end sub
+
+' Pressed once the episode has ended, while Up Next is looked up: Up Next's.
+sub testPressedAfterTheEnd(t as object)
+    rig = jellyfin()
+    rig.on("GET", "StartItemId=b2", [{ body: { "Items": [ep("b2", 2, 2), ep("b4", 2, 4)] } }])
+    player = open(rig, ep("b2", 2, 2))
+    playing(rig, player, 1195)
+    player.findNode("video").state = "finished"
+    pressButton(t, rig, player, "Previous Episode")
+    rig.run()
+    eq(t, "after the end: Up Next alone", [player.findNode("nextUp").visible, player.findNode("osdTitle").text, rig.sent("/PlaybackInfo").Count()], [true, "S2:E2 · Part b2", 1])
+
+    ' Nor does a caption change start the finished video again under it.
+    rig.call(player, "applyCaptionsMode", ["On"])
+    rig.run()
+    eq(t, "Up Next: nothing starts under it", rig.sent("/PlaybackInfo").Count(), 1)
+end sub
+
+' A pick made while the new episode loads: the node still reads the old one's.
+sub testPickWhileLoading(t as object)
+    rig = jellyfin()
+    player = open(rig, ep("b2", 2, 2))
+    playing(rig, player, 700)
+    pressButton(t, rig, player, "Next Episode")
+    rig.run()
+    v = player.findNode("video")
+    v.position = 700
+    pressButton(t, rig, player, "Audio")
+    rig.press(player, "down")
+    rig.press(player, "OK")
+    rig.run()
+    eq(t, "pick while loading: the new one's place", [player.findNode("osdTitle").text, v.content.PlayStart], ["S2:E4 · Part b4", 300])
+
+    ' One with no place of its own starts at the beginning.
+    rig = jellyfin()
+    player = open(rig, ep("b1", 2, 1))
+    playing(rig, player, 700)
+    pressButton(t, rig, player, "Next Episode")
+    rig.run()
+    player.findNode("video").position = 700
+    rig.call(player, "restartStream", [""])
+    rig.run()
+    eq(t, "pick while loading: from the start", player.findNode("video").content.PlayStart, 0)
+end sub
+
+' A resumed video, before the node has said where it is and just after.
+sub testPickBeforeResumeShows(t as object)
+    for each state in ["buffering", "playing"]
+        rig = jellyfin()
+        item = ep("b4", 2, 4)
+        item["UserData"] = { "PlaybackPositionTicks": 3000000000& }
+        player = CreateObject("roSGNode", "PlayerScreen")
+        player.playAction = "resume"
+        player.itemData = item
+        rig.run()
+        v = player.findNode("video")
+        v.state = state
+        v.position = 0
+        rig.run()
+        rig.call(player, "restartStream", [""])
+        rig.run()
+        eq(t, "resumed, " + state + ": a pick keeps the place", v.content.PlayStart, 300)
+        ' And a second one before that stream plays.
+        rig.call(player, "restartStream", [""])
+        rig.call(player, "restartStream", [""])
+        rig.run()
+        eq(t, "resumed, " + state + ": so does a double pick", v.content.PlayStart, 300)
+    end for
+end sub
+
+' The lookup under way: a report goes to the server's task at once.
+sub testLookupBlocksNothing(t as object)
+    rig = jellyfin()
+    rig.on("GET", "SeasonId=two", [{ code: 500 }])
+    player = open(rig, ep("b2", 2, 2))
+    rig.press(player, "up")
+    player.findNode("video").state = "playing"
+    eq(t, "lookup: the start report does not wait for it", player.findNode("apiTask").request.action, "reportStart")
+
+    ' A server that never answers it is given up on soon.
+    rig = jellyfin()
+    rig.on("GET", "SeasonId=two", [{ never: true }])
+    clock = CreateObject("roTimespan")
+    player = open(rig, ep("b2", 2, 2))
+    eq(t, "lookup: a short wait", clock.TotalSeconds() < 10, true)
+end sub
+
+sub testLookupRetries(t as object)
+    rig = jellyfin()
+    rig.on("GET", "SeasonId=two", [{ code: 500 }])
+    player = open(rig, ep("b2", 2, 2))
+    for i = 1 to 5
+        rig.press(player, "right")
+        rig.run()
+    end for
+    eq(t, "lookup: tried once more, then left", rig.sent("SeasonId=two").Count(), 2)
+end sub
+
+' Next pressed again and again over a season's end never lands on Pause.
+sub testPastTheSeasonsEnd(t as object)
+    rig = jellyfin()
+    player = open(rig, ep("a1", 1, 1))
+    playing(rig, player, 20)
+    pressButton(t, rig, player, "Next Episode")
+    v = player.findNode("video")
+    rig.call(player, "onSwitchItem", [{ success: true, item: ep("a2", 1, 2) }])
+    eq(t, "season's end: Next stays while it is looked up", highlighted(player), "Next Episode")
+    rig.press(player, "OK")
+    eq(t, "season's end: and does nothing yet", v.control, "stop")
+    rig.run()
+    playing(rig, player, 5)
+    rig.press(player, "OK")
+    rig.call(player, "onSwitchItem", [{ success: true, item: ep("b1", 2, 1) }])
+    eq(t, "next season: the row stays whole", highlighted(player), "Next Episode")
+    rig.press(player, "OK")
+    eq(t, "next season: nothing paused", v.control, "stop")
+    rig.run()
+    eq(t, "next season: there", [player.findNode("osdTitle").text, highlighted(player), v.control], ["S2:E1 · Part b1", "Next Episode", "play"])
+end sub
+
+' At the last episode Next goes for good; a press already on its way to it
+' doesn't pause, a later one on Pause does.
+sub testSeriesEnd(t as object)
+    rig = jellyfin()
+    player = open(rig, ep("b2", 2, 2))
+    playing(rig, player, 20)
+    pressButton(t, rig, player, "Next Episode")
+    rig.run()
+    v = player.findNode("video")
+    eq(t, "series' end: on Pause", highlighted(player), "Pause")
+    v.state = "playing"
+    rig.press(player, "OK")
+    eq(t, "series' end: a late press is not a pause", v.control, "play")
+    rig.press(player, "right")
+    rig.press(player, "left")
+    rig.press(player, "OK")
+    eq(t, "series' end: a meant one is", v.control, "pause")
 end sub
 
 sub testMenu(t as object)
@@ -396,7 +546,7 @@ sub testMenuHoldsControls(t as object)
     player.findNode("osdTimer").fire = true
     eq(t, "controls: stay with the menu open", [player.findNode("osdMenu").visible, player.findNode("osdTimer").control], [true, "start"])
     ' The season is read again behind it.
-    rig.call(player, "onNearLoaded", [{ success: true, itemId: "b2", near: { ok: true, season: [{ Id: "b2", Name: "Part b2", IndexNumber: 2 }], previousId: "", nextId: "" } }])
+    nearAnswers(player, "b2", { ok: true, season: [{ Id: "b2", Name: "Part b2", IndexNumber: 2 }], previousId: "", nextId: "" })
     rig.press(player, "down")
     rig.press(player, "OK")
     rig.run()
@@ -472,4 +622,22 @@ sub testPlexNext(t as object)
     eq(t, "plex: not scrobbled", rig.sent("/:/scrobble").Count(), 0)
     pressButton(t, rig, player, "Episodes")
     eq(t, "plex: its season", menuRows(player), [">1. Part 201*", "2. Part 202"])
+end sub
+
+' Plex can't say where an episode is in its season: found by halving.
+sub testLongPlexSeason(t as object)
+    rig = newRig()
+    rig.global().addFields({ serverUrl: "https://plex.test", serverKind: "plex", authToken: "ptok", userId: "p1", deviceId: "dev1", plexUnreachable: false })
+    rig.store("seerr", "plexClientId", "client1")
+    rig.on("GET", "", [{ code: 404 }])
+    rig.on("GET", "/library/metadata/21/children?", [{ body: { "MediaContainer": { "totalSize": 1024, "Metadata": [plexEp("p1", 1, 1)] } } }])
+    for i = 0 to 1023
+        n = (i + 1).toStr()
+        rig.on("GET", "X-Plex-Container-Size=1&X-Plex-Container-Start=" + i.toStr(), [{ body: { "MediaContainer": { "totalSize": 1024, "Metadata": [{ "ratingKey": "p" + n, "type": "episode", "index": i + 1, "parentIndex": 1 }] } } }])
+    end for
+    rig.on("GET", "X-Plex-Container-Size=500&X-Plex-Container-Start=524", [{ body: { "MediaContainer": { "totalSize": 1024
+        "Metadata": [plexEp("p899", 1, 899), plexEp("p900", 1, 900), plexEp("p901", 1, 901)] } } }])
+    r = ask(t, rig, { action: "getSiblingEpisodes", context: "p900", seriesId: "10", current: { Id: "p900", SeasonId: "21", ParentIndexNumber: 1, IndexNumber: 900 } })
+    eq(t, "plex, long season: its neighbours", [r.near.ok, r.near.previousId, r.near.nextId], [true, "p899", "p901"])
+    eq(t, "plex, long season: no more than a dozen reads", rig.sent("/children").Count() <= 12, true)
 end sub

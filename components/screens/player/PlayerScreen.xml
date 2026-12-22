@@ -188,6 +188,9 @@
         </Group>
 
         <JellyfinApi id="apiTask" />
+        <!-- The episodes around the one playing: several reads, on a thread of
+             their own so no report or stream request ever waits for them. -->
+        <JellyfinApi id="nearTask" />
         <!-- Trick-play thumbnail (cert 4.7). Roku's built-in trick play needs a
              BIF file and Jellyfin serves none, only JPEG tile sheets -- so the
              frame is drawn here: clippingRect is sized to ONE tile, and the

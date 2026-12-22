@@ -240,12 +240,14 @@ namespace NextEpisode
 
     ' ---- Previous / Next Episode and the Episodes menu, during playback ----
 
-    ' How many rows the Episodes menu is given at most, around the current
-    ' one: a YouTube channel's year can hold thousands, and the answer is
-    ' copied onto the render thread.
-    const MENU_LIMIT = 500
+    ' Episodes read at a time from the season playing, which is also the most
+    ' the Episodes menu lists: a YouTube channel's year can hold thousands.
+    const SEASON_PAGE = 500
+    ' Read from the near end of a neighbouring season: past its first few
+    ' missing or special episodes.
+    const EDGE_PAGE = 50
     ' Neighbouring seasons looked into for one with something to play.
-    const SEASONS_TRIED = 4
+    const SEASONS_TRIED = 2
 
     ' A missing or unaired episode is listed by Jellyfin for users who show
     ' them, with no file behind it.
@@ -327,19 +329,6 @@ namespace NextEpisode
         return -1
     end function
 
-    ' At most `limit` of the list, with the item at `at` near the middle.
-    function windowed(list as object, at as integer, limit as integer) as object
-        if list.count() <= limit then return list
-        first = at - Int(limit / 2)
-        if first > list.count() - limit then first = list.count() - limit
-        if first < 0 then first = 0
-        out = []
-        for i = first to first + limit - 1
-            out.push(list[i])
-        end for
-        return out
-    end function
-
     ' The other seasons to look into for the previous (dir -1) or next (+1)
     ' episode, nearest first. The specials are never a neighbour of a
     ' numbered season.
@@ -371,19 +360,37 @@ namespace NextEpisode
     ' IndexNumberEnd }], previousId, nextId }. ok false: something could not
     ' be read, so a missing neighbour may still exist (ask again later).
     '
-    ' readSeason(request, seasonId) and readSeasons(request) are the server's
-    ' half (Jellyfin's or Plex's), each an item list or invalid. The other
-    ' seasons are only read at the edge of this one. Runs on the task thread.
-    function around(request as object, readSeason as function, readSeasons as function) as object
+    ' The server's half (Jellyfin's or Plex's), each invalid when unread:
+    '   readPage(request, seasonId, start, limit)  { items, total }, in order
+    '   locate(request, seasonId, total)           the current one's place, or -1
+    '   readSeasons(request)                       the show's seasons
+    ' No read is longer than SEASON_PAGE, and other seasons are only read at
+    ' the edge of this one. Runs on the task thread.
+    function around(request as object, readPage as function, locate as function, readSeasons as function) as object
         current = request.current
         out = { ok: false, season: [], previousId: "", nextId: "" }
         seasonId = ""
         if current.SeasonId <> invalid then seasonId = current.SeasonId
-        items = readSeason(request, seasonId)
-        if items = invalid then return out
+        start = 0
+        page = readPage(request, seasonId, start, SEASON_PAGE)
+        if page = invalid then return out
+        at = indexIn(page.items, current.Id)
+        if page.total > SEASON_PAGE and (at < 0 or at > SEASON_PAGE - EDGE_PAGE)
+            ' A season longer than a page, with the current one past it or too
+            ' near its end to see what follows: read the page around it.
+            if at < 0 then at = locate(request, seasonId, page.total)
+            if at = invalid then return out
+            if at >= 0
+                start = at - Int(SEASON_PAGE / 2)
+                if start > page.total - SEASON_PAGE then start = page.total - SEASON_PAGE
+                if start < 0 then start = 0
+                page = readPage(request, seasonId, start, SEASON_PAGE)
+                if page = invalid then return out
+            end if
+        end if
+        items = page.items
 
-        list = seasonList(items, current)
-        for each ep in windowed(list, indexIn(list, current.Id), MENU_LIMIT)
+        for each ep in seasonList(items, current)
             out.season.push({ Id: ep.Id, Name: ep.Name, IndexNumber: ep.IndexNumber, IndexNumberEnd: ep.IndexNumberEnd })
         end for
         prevEp = lastBefore(items, current)
@@ -392,28 +399,32 @@ namespace NextEpisode
 
         ' Seasons are compared by number, so without one this one is all.
         canCross = current.IndexNumber <> invalid and current.ParentIndexNumber <> invalid and request.seriesId <> invalid and request.seriesId <> ""
-        if canCross and (prevEp = invalid or nextEp = invalid)
+        needPrev = canCross and prevEp = invalid and start = 0
+        needNext = canCross and nextEp = invalid and start + items.count() >= page.total
+        if needPrev or needNext
             seasons = readSeasons(request)
             if seasons = invalid then out.ok = false
-            if prevEp = invalid
+            if needPrev
                 for each candidate in otherSeasons(seasons, current.ParentIndexNumber, -1)
-                    more = readSeason(request, candidate.Id)
+                    more = readPage(request, candidate.Id, 0, EDGE_PAGE)
+                    ' Its last episodes, which a long one has on another page.
+                    if more <> invalid and more.total > EDGE_PAGE then more = readPage(request, candidate.Id, more.total - EDGE_PAGE, EDGE_PAGE)
                     if more = invalid
                         out.ok = false
                         exit for
                     end if
-                    prevEp = lastBefore(more, current)
+                    prevEp = lastBefore(more.items, current)
                     if prevEp <> invalid then exit for
                 end for
             end if
-            if nextEp = invalid
+            if needNext
                 for each candidate in otherSeasons(seasons, current.ParentIndexNumber, 1)
-                    more = readSeason(request, candidate.Id)
+                    more = readPage(request, candidate.Id, 0, EDGE_PAGE)
                     if more = invalid
                         out.ok = false
                         exit for
                     end if
-                    nextEp = firstAfter(more, current)
+                    nextEp = firstAfter(more.items, current)
                     if nextEp <> invalid then exit for
                 end for
             end if

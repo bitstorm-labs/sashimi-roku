@@ -128,6 +128,8 @@ sub init()
 
     m.apiTask.observeFieldScoped("response", "onApiResponse")
     m.apiTask.control = "RUN"
+    m.nearTask = m.top.findNode("nearTask")
+    m.nearTask.observeFieldScoped("response", "onNearLoaded")
     m.video.observeFieldScoped("state", "onVideoState")
     m.video.observeFieldScoped("position", "onPosition")
     m.video.observeFieldScoped("duration", "onDuration")
@@ -183,21 +185,20 @@ sub init()
     m.nextUpPending = false   ' that lookup is in flight
     ' Previous / Next Episode and the Episodes menu (NextEpisode.around): the
     ' answer for the episode playing (invalid: none yet, or not an episode),
-    ' the item it was last asked for, and the episode a button or the menu is
-    ' switching to while its details load ("" when none).
+    ' and the episode a button or the menu is switching to while its details
+    ' load ("" when none).
     m.near = invalid
-    m.nearAskedFor = ""
     m.switchTo = ""
+    resetNear()
 
     ' OSD virtual-highlight state
     m.osdVisible = false
     m.zone = "scrub"          ' scrub | buttons | menu
     m.buttons = []            ' [{kind, bg, lbl}]
     m.btnIdx = 0
-    ' The highlighted button that just left the row. Next goes for a moment at
-    ' a season's last episode, until the season after it is read: back in the
-    ' row, it has the highlight again unless the viewer has moved it.
-    m.btnGone = ""
+    ' Marked when the highlighted button left the row and Pause got the
+    ' highlight: an OK on its way to that button must not pause.
+    m.btnGone = invalid
     m.menuKind = ""
     m.menuItems = []          ' [{label, value}]
     m.menuIdx = 0
@@ -321,8 +322,8 @@ sub onItemDataChanged()
     ' would be reported as this one's stop position.
     m.lastPosition = 0
     m.near = invalid
-    m.nearAskedFor = ""
     m.switchTo = ""
+    resetNear()
     m.videoAspect = 0.0       ' the new item's shape arrives with its stream
     resetRetries()
     m.stepDownBps = 0         ' fresh item starts at full quality
@@ -345,6 +346,7 @@ sub onItemDataChanged()
     end if
     hideUpNext()
     requestStream(data)
+    requestNear()
     ' Every programme a channel plays — the first, each roll-over and each
     ' flip — announces the station.
     if isChannelMode() then enqueue({ action: "getGuide", hours: 4 })
@@ -727,9 +729,23 @@ end sub
 
 ' Stop and re-negotiate (track/quality change), resuming at current position.
 sub restartStream(status = "" as string)
+    ' Ended: Up Next has the screen, and a caption or quality change must not
+    ' start the finished video again under it.
+    if m.nextUpPending or m.nextUp <> invalid then return
     if status = "" then status = tr("Loading...")
-    restartFrom(Int(m.video.position), status)
+    restartFrom(restartSecs(), status)
 end sub
+
+' Where the viewer is, for a restart. The node's position is the last item's
+' until this one plays (the next episode, still loading), and 0 at first for
+' a stream opened partway: taken for the viewer's place, it was reported as
+' that and replaced the bookmark.
+function restartSecs() as integer
+    if m.pendingStartSecs >= 0 then return m.pendingStartSecs
+    if not m.startedReported then return retryStartSecs()
+    if m.awaitStartSecs > 0 then return m.awaitStartSecs
+    return Int(m.video.position)
+end function
 
 ' Replace the stream that is playing. The start point goes first: stopping
 ' the node fires its fields, and until pendingStartSecs is set a position of
@@ -757,8 +773,6 @@ sub onApiResponse()
     if r.action = "getPlaybackStream"
         if m.streamReqs > 0 then m.streamReqs = m.streamReqs - 1
         onStreamReady(r)
-    else if r.action = "getSiblingEpisodes" and r.near <> invalid
-        onNearLoaded(r)
     else if r.action = "getSiblingEpisodes"
         onSiblingsLoaded(r)
     else if r.action = "getIntroSegments"
@@ -1018,7 +1032,6 @@ sub onStreamReady(r as object)
     if SkipPill.wantsSegments(m.item.Type) and not isChannelMode()
         enqueue({ action: "getIntroSegments", itemId: m.item.Id })
     end if
-    requestNear()
 end sub
 
 ' Subtitle stream to start with, or -1 for none. WHETHER subtitles are on
@@ -1597,7 +1610,6 @@ sub buildButtons()
     ' and Next come and go with the episode.
     held = "playpause"
     if m.btnIdx >= 0 and m.btnIdx < m.buttons.count() then held = m.buttons[m.btnIdx].kind
-    if m.btnGone <> "" then held = m.btnGone
     while m.osdBtnRow.getChildCount() > 0
         m.osdBtnRow.removeChildIndex(0)
     end while
@@ -1656,11 +1668,10 @@ sub buildButtons()
     m.osdBtnName.horizAlign = "center"
     m.osdBtnRow.appendChild(m.osdBtnName)
 
-    m.btnGone = ""
     m.btnIdx = buttonIndex(held)
     if m.btnIdx < 0
         m.btnIdx = buttonIndex("playpause")
-        m.btnGone = held
+        m.btnGone = CreateObject("roTimespan")
     end if
     restyleButtons()
 end sub
@@ -1729,15 +1740,19 @@ end sub
 
 sub activateButton()
     if m.btnIdx < 0 or m.btnIdx >= m.buttons.count() then return
+    if m.btnGone <> invalid and m.btnGone.TotalMilliseconds() < 1500 then return
+    m.btnGone = invalid
     kind = m.buttons[m.btnIdx].kind
+    ' Previous, Next and Episodes stay in the row while the episodes around a
+    ' new one are looked up (nearHeld), and do nothing until that has answered.
     if kind = "playpause"
         togglePlayPause()
     else if kind = "previous"
-        switchEpisode(m.near.previousId)
+        if m.near <> invalid then switchEpisode(m.near.previousId)
     else if kind = "next"
-        switchEpisode(m.near.nextId)
+        if m.near <> invalid then switchEpisode(m.near.nextId)
     else if kind = "episodes"
-        openMenu("episodes")
+        if m.near <> invalid then openMenu("episodes")
     else if kind = "restart"
         m.seeking = false
         seekTo(0)
@@ -2623,13 +2638,25 @@ end sub
 
 ' ---------- Previous / Next Episode and the Episodes menu ----------
 
-' Ask which episodes are around the one playing, once per episode (again when
-' the controls open after a failed try).
+' Give up on one of the lookup's reads after this long.
+const NEAR_TIMEOUT_MS = 8000
+
+' Nothing asked yet for this item, and no button held in the row for it.
+sub resetNear()
+    m.nearTries = 0
+    m.nearBusy = false
+    m.nearHeld = {}
+end sub
+
+' Ask which episodes are around the one playing: once per episode, and once
+' more when the controls open if that failed.
 sub requestNear()
     if m.closed or isChannelMode() or not NextEpisode.offersNext(m.item, false) then return
-    if m.nearAskedFor = m.item.Id then return
-    m.nearAskedFor = m.item.Id
-    req = { action: "getSiblingEpisodes", current: {
+    if m.nearBusy or m.nearTries >= 2 then return
+    if m.nearTries = 1 and m.near <> invalid and m.near.ok then return
+    m.nearTries = m.nearTries + 1
+    m.nearBusy = true
+    req = { action: "getSiblingEpisodes", context: m.item.Id, timeoutMs: NEAR_TIMEOUT_MS, current: {
         Id: m.item.Id
         SeasonId: m.item.SeasonId
         ParentIndexNumber: m.item.ParentIndexNumber
@@ -2637,23 +2664,34 @@ sub requestNear()
         IndexNumberEnd: m.item.IndexNumberEnd
     } }
     if m.item.SeriesId <> invalid then req.seriesId = m.item.SeriesId
-    enqueue(req)
+    ' Started here: a film or a channel never needs the thread.
+    if m.nearTask.control <> "RUN" then m.nearTask.control = "RUN"
+    m.nearTask.request = req
 end sub
 
-sub onNearLoaded(r as object)
+sub onNearLoaded()
+    r = m.nearTask.response
+    if r = invalid or m.closed or m.item = invalid then return
     ' For the episode before a switch, or one the player has moved on from.
-    if r.itemId <> m.item.Id then return
-    if not r.success then m.nearAskedFor = ""
-    ' A failed read of this season keeps what the last episode's said.
-    if r.success or r.near.season.count() > 0 then m.near = r.near
+    if r.context <> m.item.Id then return
+    m.nearBusy = false
+    m.nearHeld = {}
+    near = r.near
+    if near <> invalid and (near.ok or near.season.count() > 0)
+        m.near = near
+    else if m.near <> invalid
+        ' This season unread: keep what the last episode's lookup said.
+        m.near.ok = false
+    end if
     buildButtons()
-    m.btnGone = ""
 end sub
 
-' Whether "previous", "next" or "list" (the Episodes menu) has anything to
-' offer; its button is left out of the row otherwise.
+' Whether "previous", "next" or "list" (the Episodes menu) has a button: it
+' leads somewhere, or did before the switch and the new answer isn't in yet.
 function canSwitch(what as string) as boolean
-    if m.near = invalid or isChannelMode() then return false
+    if isChannelMode() then return false
+    if m.nearHeld[what] = true then return true
+    if m.near = invalid then return false
     if what = "previous" then return m.near.previousId <> ""
     if what = "next" then return m.near.nextId <> ""
     return m.near.season.count() > 1
@@ -2662,8 +2700,10 @@ end function
 ' Go to another episode by hand. The one playing goes on until the server has
 ' answered with the new one's details: its place is read then, not from the
 ' season's list, which is as old as this episode. A second press meanwhile,
-' or while a stream is being asked for, is the same press.
+' or while a stream is being asked for, is the same press. An episode that has
+' ended is Up Next's: its screen is up or about to be.
 sub switchEpisode(id as string)
+    if m.nextUpPending or m.nextUp <> invalid then return
     if id = "" or m.switchTo <> "" or m.streamReqs > 0 then return
     m.switchTo = id
     m.statusLabel.visible = true
@@ -2715,6 +2755,7 @@ end sub
 ' onItemDataChanged. Up Next's starts from the beginning ("play"); one picked
 ' by hand where the viewer left it ("resume").
 sub playEpisode(nextEp as object, playAction = "play" as string)
+    heldButtons = { previous: canSwitch("previous"), next: canSwitch("next"), list: canSwitch("list") }
     m.stoppedReported = false
     m.startedReported = false
     m.lastPosition = 0
@@ -2722,9 +2763,11 @@ sub playEpisode(nextEp as object, playAction = "play" as string)
     ' The screens stamp a YouTube library's items; the server's answer has none.
     if m.item._forceYouTube = true then nextEp._forceYouTube = true
     m.item = nextEp
-    ' Same season: the buttons stay as they are placed while it is read again.
+    ' The buttons stay as they are placed until the lookup for this one has
+    ' answered; in the same season they work meanwhile too.
+    resetNear()
+    m.nearHeld = heldButtons
     m.near = NextEpisode.movedTo(m.near, nextEp.Id)
-    m.nearAskedFor = ""
     ' Leaving the retries or a step-down cap set means one bad episode
     ' silently pins the whole binge to a re-encoded, bitrate-capped stream;
     ' leaving the chapters set makes the Chapters menu seek to the previous
@@ -2751,12 +2794,14 @@ sub playEpisode(nextEp as object, playAction = "play" as string)
     m.statusLabel.visible = true
     m.statusLabel.text = tr("Loading...")
     requestStream(nextEp)
+    requestNear()
 end sub
 
 ' ---------- Up Next screen (end of an episode) ----------
 
 sub showNextUp(queue as object, lookupOk as boolean)
     m.nextUpPending = false
+    m.switchTo = ""
     m.bufferTimer.control = "stop"
     m.statusLabel.visible = false
     hideSkipPill()
@@ -2972,7 +3017,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     ' Buttons zone: left/right move, OK activates, up returns to scrubbing
     if m.zone = "buttons"
-        m.btnGone = ""
+        if key <> "OK" then m.btnGone = invalid
         if key = "left"
             if m.btnIdx > 0 then m.btnIdx = m.btnIdx - 1
             restyleButtons()

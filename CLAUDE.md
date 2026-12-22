@@ -28,8 +28,9 @@ order: `StandardMessageDialog` focuses its first button, so Cancel goes first)
 and `source/utils/NextEpisode.bs` (the end-of-episode Up Next screen: next
 episode across seasons, countdown/Skip/Cancel state machine, screen text;
 and during playback `around`: the previous and next episode and the season's
-list for the player's Previous / Next buttons and Episodes menu, the other
-seasons read only at the edge of this one)
+list for the player's Previous / Next buttons and Episodes menu, a season read
+in pages of 500 at most and the other seasons only at the edge of this one; the
+player asks on a task of its own, `nearTask`, so nothing waits behind it)
 and `source/utils/HeroTrailer.bs` (the detail-screen hero trailer: whose
 trailer a screen plays, movies to their end vs the series' 10-40 s clip,
 the fade point, once-per-visit ownership, when a trailer that follows

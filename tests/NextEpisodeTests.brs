@@ -19,6 +19,7 @@ sub main()
     testLastBefore(t)
     testSeasonList(t)
     testAround(t)
+    testLongSeasons(t)
     testMovedTo(t)
     testMenuText(t)
 
@@ -302,22 +303,25 @@ sub testSeasonList(t as object)
     eq(t, "season: one row an episode", ids(NextEpisode_seasonList([hd, uhd, ep("e2", 1, 2)], ep("e2", 1, 2))), "e1,e2")
     eq(t, "season: the version playing", ids(NextEpisode_seasonList([hd, uhd, ep("e2", 1, 2)], uhd)), "e1-4k,e2")
 
-    long = []
-    for i = 1 to 700
-        long.push(ep("e" + i.toStr(), 1, i))
-    end for
-    rows = NextEpisode_windowed(long, 650, 500)
-    eq(t, "long season: capped, up to its end", rows[0].Id + " " + rows[499].Id + " " + rows.count().toStr(), "e201 e700 500")
-    rows = NextEpisode_windowed(long, 349, 500)
-    eq(t, "long season: around the current one", rows[0].Id, "e100")
-    eq(t, "long season: from its start", NextEpisode_windowed(long, 3, 500)[0].Id, "e1")
-    eq(t, "short season: whole", NextEpisode_windowed([hd], 0, 500).count(), 1)
 end sub
 
-' A server for around(): answers[seasonId], and what it was asked in `asked`.
-function readSeason(request as object, seasonId as string) as dynamic
-    request.asked.push(seasonId)
-    return request.answers[seasonId]
+' A server for around(): answers[seasonId], and what it was asked in `asked`
+' ("season start+limit").
+function readPage(request as object, seasonId as string, start as integer, limit as integer) as dynamic
+    request.asked.push(seasonId + " " + start.toStr() + "+" + limit.toStr())
+    all = request.answers[seasonId]
+    if all = invalid then return invalid
+    items = []
+    for i = start to start + limit - 1
+        if i < all.count() then items.push(all[i])
+    end for
+    return { items: items, total: all.count() }
+end function
+
+function locate(request as object, seasonId as string, total as integer) as dynamic
+    request.asked.push("locate")
+    if request.lost = true then return invalid
+    return NextEpisode_indexIn(request.answers[seasonId], request.current.Id)
 end function
 
 function readSeasons(request as object) as dynamic
@@ -357,40 +361,80 @@ end function
 
 sub testAround(t as object)
     r = lookup(ep("s2e2", 2, 2))
-    near = NextEpisode_around(r, readSeason, readSeasons)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
     eq(t, "around: mid-season", told(near), "s2e1<s2e1,s2e2,s2e3>s2e3")
-    eq(t, "around: mid-season reads only that season", askedFor(r), "season2")
+    eq(t, "around: mid-season reads only that season", askedFor(r), "season2 0+500")
     eq(t, "around: whole", near.ok, true)
 
     r = lookup(ep("s2e1", 2, 1))
-    eq(t, "around: a premiere goes back a season", told(NextEpisode_around(r, readSeason, readSeasons)), "s1e2<s2e1,s2e2,s2e3>s2e2")
-    eq(t, "around: reads that one", askedFor(r), "season2 seasons season1")
+    eq(t, "around: a premiere goes back a season", told(NextEpisode_around(r, readPage, locate, readSeasons)), "s1e2<s2e1,s2e2,s2e3>s2e2")
+    eq(t, "around: reads that one", askedFor(r), "season2 0+500 seasons season1 0+50")
 
     r = lookup(ep("s2e3", 2, 3))
-    eq(t, "around: a finale passes a season with nothing to play", told(NextEpisode_around(r, readSeason, readSeasons)), "s2e2<s2e1,s2e2,s2e3>s4e1")
+    eq(t, "around: a finale passes a season with nothing to play", told(NextEpisode_around(r, readPage, locate, readSeasons)), "s2e2<s2e1,s2e2,s2e3>s4e1")
 
-    eq(t, "around: nothing before the first", told(NextEpisode_around(lookup(ep("s1e1", 1, 1)), readSeason, readSeasons)), "<s1e1,s1e2>s1e2")
-    eq(t, "around: nothing after the last", told(NextEpisode_around(lookup(ep("s4e1", 4, 1)), readSeason, readSeasons)), "s2e3<s4e1>")
+    eq(t, "around: nothing before the first", told(NextEpisode_around(lookup(ep("s1e1", 1, 1)), readPage, locate, readSeasons)), "<s1e1,s1e2>s1e2")
+    eq(t, "around: nothing after the last", told(NextEpisode_around(lookup(ep("s4e1", 4, 1)), readPage, locate, readSeasons)), "s2e3<s4e1>")
 
     r = lookup(ep("s2e2", 2, 2))
     r.answers.season2 = invalid
-    near = NextEpisode_around(r, readSeason, readSeasons)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
     eq(t, "around: season unread", near.ok, false)
     eq(t, "around: and nothing offered", told(near), "<>")
 
     ' One half failed: the other is still offered, and it is asked again.
     r = lookup(ep("s2e1", 2, 1))
     r.answers.season1 = invalid
-    near = NextEpisode_around(r, readSeason, readSeasons)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
     eq(t, "around: half", told(near), "<s2e1,s2e2,s2e3>s2e2")
     eq(t, "around: half is not whole", near.ok, false)
     r = lookup(ep("s2e1", 2, 1))
     r.seasons = invalid
-    eq(t, "around: seasons unread", NextEpisode_around(r, readSeason, readSeasons).ok, false)
+    eq(t, "around: seasons unread", NextEpisode_around(r, readPage, locate, readSeasons).ok, false)
+end sub
+
+function many(season as integer, count as integer) as object
+    out = []
+    for i = 1 to count
+        out.push(ep("e" + i.toStr(), season, i))
+    end for
+    return out
+end function
+
+' A year of a daily channel: never read whole.
+sub testLongSeasons(t as object)
+    r = lookup(ep("e1000", 2, 1000))
+    r.answers.season2 = many(2, 1300)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
+    eq(t, "long: found past the first page", near.previousId + " " + near.nextId, "e999 e1001")
+    eq(t, "long: two pages and a look", askedFor(r), "season2 0+500 locate season2 749+500")
+    eq(t, "long: the list is that page", near.season[0].Id + " " + near.season[near.season.count() - 1].Id, "e750 e1249")
+
+    r = lookup(ep("e500", 2, 500))
+    r.answers.season2 = many(2, 1300)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
+    eq(t, "long: the page's last has a next one", near.nextId, "e501")
+
+    r = lookup(ep("e1300", 2, 1300))
+    r.answers.season2 = many(2, 1300)
+    r.answers.season3 = [ep("s3e1", 3, 1)]
+    eq(t, "long: its finale goes on to the next season", NextEpisode_around(r, readPage, locate, readSeasons).nextId, "s3e1")
+
+    ' The season before: its end, not its first page.
+    r = lookup(ep("s3e1", 3, 1))
+    r.answers.season3 = [ep("s3e1", 3, 1), ep("s3e2", 3, 2)]
+    r.answers.season2 = many(2, 1300)
+    eq(t, "long: back to its finale", NextEpisode_around(r, readPage, locate, readSeasons).previousId, "e1300")
+    eq(t, "long: read from its end", askedFor(r), "season3 0+500 seasons season2 0+50 season2 1250+50")
+
+    r = lookup(ep("e1000", 2, 1000))
+    r.answers.season2 = many(2, 1300)
+    r.lost = true
+    eq(t, "long: not found out", NextEpisode_around(r, readPage, locate, readSeasons).ok, false)
 end sub
 
 sub testMovedTo(t as object)
-    near = NextEpisode_around(lookup(ep("s2e1", 2, 1)), readSeason, readSeasons)
+    near = NextEpisode_around(lookup(ep("s2e1", 2, 1)), readPage, locate, readSeasons)
     eq(t, "moved: along the season", told(NextEpisode_movedTo(near, "s2e2")), "s2e1<s2e1,s2e2,s2e3>s2e3")
     eq(t, "moved: to its end, unknown yet", told(NextEpisode_movedTo(near, "s2e3")), "s2e2<s2e1,s2e2,s2e3>")
     eq(t, "moved: to another season", NextEpisode_movedTo(near, "s1e2") = invalid, true)

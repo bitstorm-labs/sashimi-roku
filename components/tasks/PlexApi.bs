@@ -590,8 +590,8 @@ namespace PlexApi
         ' During playback: both neighbours and the season's list (the player's
         ' Previous / Next buttons and Episodes menu).
         if request.current <> invalid
-            near = NextEpisode.around(request, plexReadSeasonEpisodes, plexReadSeriesSeasons)
-            return { success: near.ok, action: "getSiblingEpisodes", itemId: request.current.Id, near: near }
+            near = NextEpisode.around(request, plexReadSeasonPage, plexLocateInSeason, plexReadSeriesSeasons)
+            return { success: near.ok, action: "getSiblingEpisodes", context: request.context, near: near }
         end if
         failed = { success: false, action: "getSiblingEpisodes", items: [] }
         seriesId = PlexMap.txt(opt(request, "seriesId", ""))
@@ -646,10 +646,38 @@ namespace PlexApi
         return { success: true, action: "getSiblingEpisodes", items: out }
     end function
 
-    ' The server's half of NextEpisode.around: an item list, or invalid.
-    function plexReadSeasonEpisodes(request as object, seasonId as string) as dynamic
-        if seasonId <> "" then return itemsAt("/library/metadata/" + seasonId + "/children", invalid)
-        return itemsAt("/library/metadata/" + PlexMap.txt(request.seriesId) + "/allLeaves", invalid)
+    ' The server's half of NextEpisode.around: a page of a season's episodes.
+    function plexReadSeasonPage(request as object, seasonId as string, start as integer, limit as integer) as dynamic
+        path = "/library/metadata/" + PlexMap.txt(request.seriesId) + "/allLeaves"
+        if seasonId <> "" then path = "/library/metadata/" + seasonId + "/children"
+        c = PlexHttp.getJson(path, { "X-Plex-Container-Start": start.ToStr(), "X-Plex-Container-Size": limit.ToStr() })
+        if c = invalid then return invalid
+        found = PlexMap.items(c)
+        total = found.Items.Count()
+        if PlexMap.isNum(c.totalSize) and c.totalSize > total then total = Int(c.totalSize)
+        return { items: found.Items, total: total }
+    end function
+
+    ' Where the current episode is in its season. Plex has no way to ask, but
+    ' lists a season by number, so it is found by halving, one episode a read.
+    function plexLocateInSeason(request as object, seasonId as string, total as integer) as dynamic
+        n = request.current.IndexNumber
+        if n = invalid then return -1
+        low = 0
+        high = total - 1
+        while low < high
+            half = Int((low + high) / 2)
+            page = plexReadSeasonPage(request, seasonId, half, 1)
+            if page = invalid then return invalid
+            if page.items.Count() = 0 or page.items[0].IndexNumber = invalid then return -1
+            if page.items[0].IndexNumber = n then return half
+            if page.items[0].IndexNumber < n
+                low = half + 1
+            else
+                high = half
+            end if
+        end while
+        return low
     end function
 
     function plexReadSeriesSeasons(request as object) as dynamic
