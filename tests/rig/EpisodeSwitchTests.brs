@@ -487,6 +487,33 @@ sub testSeriesEnd(t as object)
     rig.press(player, "left")
     rig.press(player, "OK")
     eq(t, "series' end: a meant one is", v.control, "pause")
+
+    ' With the controls hidden there was no press on its way.
+    rig = jellyfin()
+    player = open(rig, ep("b2", 2, 2))
+    playing(rig, player, 20)
+    pressButton(t, rig, player, "Next Episode")
+    rig.press(player, "back")
+    rig.run()
+    v = player.findNode("video")
+    v.state = "playing"
+    rig.press(player, "up")
+    eq(t, "controls hidden: back on Pause", highlighted(player), "Pause")
+    rig.press(player, "OK")
+    eq(t, "controls hidden: Pause pauses", v.control, "pause")
+
+    ' Nor once they were left and opened again.
+    rig = jellyfin()
+    player = open(rig, ep("b2", 2, 2))
+    playing(rig, player, 20)
+    pressButton(t, rig, player, "Next Episode")
+    rig.run()
+    v = player.findNode("video")
+    v.state = "playing"
+    player.findNode("osdTimer").fire = true
+    rig.press(player, "up")
+    rig.press(player, "OK")
+    eq(t, "controls opened again: Pause pauses", v.control, "pause")
 end sub
 
 sub testMenu(t as object)

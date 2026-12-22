@@ -1671,7 +1671,7 @@ sub buildButtons()
     m.btnIdx = buttonIndex(held)
     if m.btnIdx < 0
         m.btnIdx = buttonIndex("playpause")
-        m.btnGone = CreateObject("roTimespan")
+        if m.zone = "buttons" then m.btnGone = CreateObject("roTimespan")
     end if
     restyleButtons()
 end sub
@@ -3076,6 +3076,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     ' Up climbs to the controls (buttons sit above the scrubber); Down hides
     if key = "up"
+        m.btnGone = invalid   ' the viewer sees where the highlight is now
         if m.osdVisible
             m.zone = "buttons"
             restyleButtons()

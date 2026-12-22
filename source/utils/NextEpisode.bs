@@ -329,6 +329,17 @@ namespace NextEpisode
         return -1
     end function
 
+    ' Where `current` is in a season's items: itself, else another version of
+    ' the same episode, or -1.
+    function placeIn(items as object, current as object) as integer
+        at = indexIn(items, current.Id)
+        if at >= 0 or current.IndexNumber = invalid then return at
+        for i = 0 to items.count() - 1
+            if items[i].IndexNumber <> invalid and items[i].IndexNumber = current.IndexNumber and seasonOf(items[i], current) = seasonOf(current, current) then return i
+        end for
+        return -1
+    end function
+
     ' The other seasons to look into for the previous (dir -1) or next (+1)
     ' episode, nearest first. The specials are never a neighbour of a
     ' numbered season.
@@ -374,7 +385,7 @@ namespace NextEpisode
         start = 0
         page = readPage(request, seasonId, start, SEASON_PAGE)
         if page = invalid then return out
-        at = indexIn(page.items, current.Id)
+        at = placeIn(page.items, current)
         if page.total > SEASON_PAGE and (at < 0 or at > SEASON_PAGE - EDGE_PAGE)
             ' A season longer than a page, with the current one past it or too
             ' near its end to see what follows: read the page around it.
@@ -389,13 +400,15 @@ namespace NextEpisode
             end if
         end if
         items = page.items
+        out.ok = true
+        ' Not in what was read, so nothing in it is known to be next to it.
+        if placeIn(items, current) < 0 then return out
 
         for each ep in seasonList(items, current)
             out.season.push({ Id: ep.Id, Name: ep.Name, IndexNumber: ep.IndexNumber, IndexNumberEnd: ep.IndexNumberEnd })
         end for
         prevEp = lastBefore(items, current)
         nextEp = firstAfter(items, current)
-        out.ok = true
 
         ' Seasons are compared by number, so without one this one is all.
         canCross = current.IndexNumber <> invalid and current.ParentIndexNumber <> invalid and request.seriesId <> invalid and request.seriesId <> ""

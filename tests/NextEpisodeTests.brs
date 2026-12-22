@@ -427,6 +427,18 @@ sub testLongSeasons(t as object)
     eq(t, "long: back to its finale", NextEpisode_around(r, readPage, locate, readSeasons).previousId, "e1300")
     eq(t, "long: read from its end", askedFor(r), "season3 0+500 seasons season2 0+50 season2 1250+50")
 
+    ' Not in its season's answer: the first page says nothing about it.
+    r = lookup(ep("gone", 2, 1400))
+    r.answers.season2 = many(2, 1300)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
+    eq(t, "long: not listed, no neighbours", told(near), "<>")
+    eq(t, "long: nor other seasons'", askedFor(r), "season2 0+500 locate")
+    ' Another version of it is.
+    r = lookup(ep("e40-4k", 2, 40))
+    r.answers.season2 = many(2, 1300)
+    near = NextEpisode_around(r, readPage, locate, readSeasons)
+    eq(t, "long: listed as another version", near.previousId + " " + near.nextId, "e39 e41")
+
     r = lookup(ep("e1000", 2, 1000))
     r.answers.season2 = many(2, 1300)
     r.lost = true
