@@ -59,8 +59,18 @@ sub testDirectPlay(t as object)
     full = DeviceProfile_build(0, fourK(), 0).DirectPlayProfiles[0]
     eq(t, "HEVC when decodable", full.VideoCodec, "h264,hevc")
     eq(t, "Dolby when the device says so", full.AudioCodec, "aac,mp3,ac3,eac3")
-    eq(t, "never DTS", Instr(1, full.AudioCodec, "dts") = 0, true)
-    eq(t, "never TrueHD", Instr(1, full.AudioCodec, "truehd") = 0, true)
+    eq(t, "no DTS unless the output takes it", Instr(1, FormatJson(DeviceProfile_build(0, fourK(), 0)), "dts") = 0, true)
+    caps = fourK()
+    caps.dts = true
+    p = DeviceProfile_build(0, caps, 0)
+    eq(t, "DTS is a second direct play", p.DirectPlayProfiles.count(), 2)
+    if p.DirectPlayProfiles.count() = 2
+        eq(t, "the first is unchanged", p.DirectPlayProfiles[0].AudioCodec, full.AudioCodec)
+        eq(t, "mkv only", p.DirectPlayProfiles[1].Container + "/" + p.DirectPlayProfiles[1].AudioCodec, "mkv/dts")
+    end if
+    eq(t, "with its limits", codecProfile(p, "VideoAudio", "dts") <> invalid, true)
+    eq(t, "never a transcode target", Instr(1, p.TranscodingProfiles[0].AudioCodec, "dts") = 0, true)
+    eq(t, "never TrueHD", Instr(1, LCase(FormatJson(p)), "truehd") = 0, true)
 end sub
 
 sub testTranscode(t as object)

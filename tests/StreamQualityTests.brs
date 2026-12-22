@@ -328,15 +328,53 @@ sub testAudioProfile(t as object)
     eq(t, "stereo channels", tv.channels, "2")
     eq(t, "stereo stream", tv.stream, "aac,ac3")
     eq(t, "stereo aac profile", tv.profiles.Count(), 1)
-    ' DTS and TrueHD stay with the server even where the device claims them:
-    ' CanDecodeAudio can say yes with a TV or soundbar that cannot take DTS,
-    ' and the file would play silent.
+    ' DTS where the output takes it: its own direct play, held to 5.1 and to
+    ' the kinds with a DTS core, never a transcode target. TrueHD never.
     dts = audioCaps(true, false, false, true)
     dts.dts = true
     dts.truehd = true
     d = StreamQuality_audioProfile(dts)
-    eq(t, "no dts or truehd direct", d.direct, "aac,mp3,ac3")
+    eq(t, "dts offered", d.dts, true)
+    eq(t, "the other codecs unchanged, no truehd", d.direct, "aac,mp3,ac3")
     eq(t, "no dts in the transcode", d.stream, "ac3,aac")
+    eq(t, "dts limits next to the aac cap", d.profiles.Count(), 2)
+    if d.profiles.Count() = 2
+        lim = d.profiles[1]
+        eq(t, "dts profile", lim.Type + " " + lim.Codec, "VideoAudio dts")
+        eq(t, "dts 5.1 at most", lim.Conditions[0].Property + " " + lim.Conditions[0].Value, "AudioChannels 6")
+        eq(t, "unknown channels are converted", lim.Conditions[0].IsRequired, true)
+        eq(t, "no DTS Express", Instr(1, lim.Conditions[1].Value, "Express"), 0)
+    end if
+    eq(t, "not offered otherwise", a.dts, false)
+
+    ' Both reports have to say yes.
+    yes = { result: true }
+    receiver = { "AC3": "6:80:0:1:", "DTS": "6:192:0:1:" }
+    eq(t, "receiver takes dts", StreamQuality_dtsToOutput(yes, receiver, true), true)
+    eq(t, "tv lists no dts", StreamQuality_dtsToOutput(yes, { "AC3": "6:80:0:1:" }, true), false)
+    eq(t, "stereo dts only", StreamQuality_dtsToOutput(yes, { "DTS": "2:192:0:1:" }, true), false)
+    eq(t, "roku says no", StreamQuality_dtsToOutput({ result: false }, receiver, true), false)
+    eq(t, "stereo output", StreamQuality_dtsToOutput(yes, receiver, false), false)
+    ' What the dev Roku's soundbar answers.
+    soundbar = { result: false, updated: "codec", codec: ["aac", "ac3", "eac3"] }
+    eq(t, "soundbar without dts", StreamQuality_dtsToOutput(soundbar, { "AC3": "6:0:0:0:", "DD+": "8:0:0:0:" }, true), false)
+    ' Empty or unknown reports: the server converts.
+    eq(t, "no answer", StreamQuality_dtsToOutput(invalid, receiver, true), false)
+    eq(t, "empty answer", StreamQuality_dtsToOutput({}, receiver, true), false)
+    eq(t, "no list", StreamQuality_dtsToOutput(yes, invalid, true), false)
+    eq(t, "empty list", StreamQuality_dtsToOutput(yes, {}, true), false)
+    eq(t, "unreadable entry", StreamQuality_dtsToOutput(yes, { "DTS": "" }, true), false)
+    eq(t, "entry is no string", StreamQuality_dtsToOutput(yes, { "DTS": invalid }, true), false)
+
+    ' Opening the file: DTS in mkv on the server's track, the rest as before.
+    o = StreamQuality_staticOpen("mkv", { Codec: "dts", Index: 2 })
+    eq(t, "dts mkv", o.format + " " + o.audioTrack, "mkv 3")
+    o = StreamQuality_staticOpen("mkv", { Codec: "ac3", Index: 1 })
+    eq(t, "ac3 mkv", o.format + "|" + o.audioTrack, "mp4|")
+    o = StreamQuality_staticOpen("mov,mp4", { Codec: "dts", Index: 1 })
+    eq(t, "dts mp4", o.format + "|" + o.audioTrack, "mp4|")
+    o = StreamQuality_staticOpen("mkv", invalid)
+    eq(t, "track unknown", o.format + "|" + o.audioTrack, "mp4|")
 
     ' H.264: 8-bit, the usual profiles, the device's level (Jellyfin's 41).
     h = StreamQuality_h264Conditions(41)

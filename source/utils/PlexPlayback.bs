@@ -28,6 +28,9 @@ namespace PlexPlayback
     '     seconds of audio, then stalled).
     '     Offered as is, an HEVC or 4K file on an HD-only or non-HEVC Roku
     '     direct-played, failed and only then fell back to a transcode.
+    ' DTS ("dca" to Plex) direct-plays from an mkv, up to 5.1, only when the
+    ' TV or receiver takes it (StreamQuality.dtsToOutput); it is never a
+    ' transcode target.
     ' Dolby only when the device decodes it: a stick on a TV without Dolby
     ' can neither play nor pass it through, as on Jellyfin.
     ' Subtitles are not in the profile: a chosen one is burned in
@@ -38,10 +41,12 @@ namespace PlexPlayback
         video = ["h264"]
         uhd = false
         aac6 = false
+        dts = false
         if type(device) = "roAssociativeArray"
             if device.ac3 = true then dolby.push("ac3")
             if device.eac3 = true then dolby.push("eac3")
             if device.hevc = true then video.push("hevc")
+            dts = device.dts = true
             uhd = device.uhd = true
             ' As StreamQuality.audioProfile: six-channel AAC needs a decoder
             ' AND a 5.1 output; on a stereo output it stays two channels.
@@ -52,6 +57,10 @@ namespace PlexPlayback
         parts = []
         if dolby.Count() > 0 then parts.push("append-transcode-target-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=" + dolby.Join(",") + ")")
         parts.push("add-direct-play-profile(type=videoProfile&container=mp4,mkv,mov&videoCodec=" + video.Join(",") + "&audioCodec=" + audio + ")")
+        if dts
+            parts.push("add-direct-play-profile(type=videoProfile&container=mkv&videoCodec=" + video.Join(",") + "&audioCodec=dca)")
+            parts.push("add-limitation(scope=videoAudioCodec&scopeName=dca&type=upperBound&name=audio.channels&value=6)")
+        end if
         if not uhd
             for each codec in video
                 parts.push("add-limitation(scope=videoCodec&scopeName=" + codec + "&type=upperBound&name=video.width&value=1920)")

@@ -13,6 +13,7 @@ sub main()
     testSupersededStreamAnswer(t)
     testTrickplayFitsTexture(t)
     testErrorRetry(t)
+    testSilentFile(t)
     testStopReports(t)
     testEndOfPlayback(t)
 
@@ -168,6 +169,30 @@ sub testErrorRetry(t as object)
     opted = failed("DirectPlay", "mkv", false, false)
     opted.directPlayOnly = true
     eq(t, "Always Play Original: dialog", retryOf(opted), "error false")
+end sub
+
+function playing(audioFormat as dynamic) as object
+    return { playMethod: "DirectPlay", streamFormat: "mkv", audioTracks: [{ index: 1 }], audioFormat: audioFormat, forced: false }
+end function
+
+' DTS with nothing to take it plays with no sound and no error.
+sub testSilentFile(t as object)
+    eq(t, "no playable audio", PlayerSession_silentFile(playing("none")), true)
+    eq(t, "ac3 plays", PlayerSession_silentFile(playing("ac3")), false)
+    eq(t, "dts passed through", PlayerSession_silentFile(playing("dts")), false)
+    eq(t, "not known yet", PlayerSession_silentFile(playing("")), false)
+    eq(t, "unknown is not none", PlayerSession_silentFile(playing("unknown")), false)
+    eq(t, "no reading", PlayerSession_silentFile(playing(invalid)), false)
+    noTracks = playing("none")
+    noTracks.audioTracks = []
+    eq(t, "a file without audio", PlayerSession_silentFile(noTracks), false)
+    retried = playing("none")
+    retried.forced = true
+    eq(t, "one retry only", PlayerSession_silentFile(retried), false)
+    hls = playing("none")
+    hls.playMethod = "DirectStream"
+    hls.streamFormat = "hls"
+    eq(t, "not a transcode", PlayerSession_silentFile(hls), false)
 end sub
 
 ' What closing the player tells the server. Back during "Loading..." has no

@@ -360,6 +360,13 @@ sub testProfileExtra(t as object)
     eq(t, "ac3 only target", ac3.Instr("audioCodec=ac3)") > 0, true)
     eq(t, "ac3 only direct", ac3.Instr("audioCodec=aac,mp3,ac3)") > 0, true)
 
+    ' DTS ("dca") only when the output takes it: direct play, never a target.
+    eq(t, "no dts by default", both.Instr("dca"), -1)
+    dts = PlexPlayback_profileExtra({ ac3: true, eac3: true, dts: true })
+    eq(t, "dts direct play from mkv", dts.Instr("add-direct-play-profile(type=videoProfile&container=mkv&videoCodec=h264&audioCodec=dca)") >= 0, true)
+    eq(t, "dts 5.1 at most", dts.Instr("add-limitation(scope=videoAudioCodec&scopeName=dca&type=upperBound&name=audio.channels&value=6)") >= 0, true)
+    eq(t, "hls target keeps only dolby", dts.Instr("protocol=hls&audioCodec=ac3,eac3)") >= 0, true)
+
     ' Gated by the device like the Jellyfin profile: hevc only when decoded,
     ' 1080p unless the output is 4K, 2-channel AAC unless six decode.
     hd = PlexPlayback_profileExtra({ hevc: false, uhd: false, aac6: false })

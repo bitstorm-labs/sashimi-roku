@@ -242,6 +242,8 @@ sub init()
     ' A copied-video stream failed to start: re-encode from now on, so a
     ' retry never asks for the same remux (PlayerSession.errorRetry).
     m.noVideoCopy = false
+    m.silentRetry = false   ' restarted because the file played without sound
+    m.silentTicks = 0
     m.streamFormat = ""
     ' Auto-skip guard: each segment is auto-skipped at most once per playback
     ' (keyed by segType+startSec) so a user who seeks back into it isn't yanked
@@ -353,7 +355,8 @@ sub requestStream(item as object)
     ' Force Direct Play: ask the server for a direct-play/direct-stream source
     ' and never proactively transcode. The adaptive fallbacks (HLS retry /
     ' bitrate step-down) are also disabled while this is on (see onVideoState).
-    if AppSettings.forceDirectPlay() then req.forceDirectPlay = true
+    ' A file that played silent has to be converted, whatever the setting.
+    if AppSettings.forceDirectPlay() and not m.silentRetry then req.forceDirectPlay = true
     req.subtitleStreamIndex = m.curSubIdx
     if m.curAudIdx >= 0 then req.audioStreamIndex = m.curAudIdx
     ' A pending step-down caps below the user/settings choice; an Auto
@@ -925,6 +928,11 @@ sub onStreamReady(r as object)
         if startSecs > 0 then content.PlayStart = startSecs
     end if
 
+    m.silentTicks = 0
+    ' Set every time: the node keeps the last file's track.
+    audioTrack = ""
+    if r.audioTrack <> invalid then audioTrack = r.audioTrack
+    m.video.audioTrack = audioTrack
     m.video.content = content
     m.video.control = "play"
     ' Any HLS is a server session to end (a Plex remux is "DirectStream"
@@ -1233,9 +1241,41 @@ end sub
 sub onPosition()
     m.lastPosition = PlayerSession.trackedPosition(m.video.position, m.pendingStartSecs, m.awaitStartSecs)
     m.awaitStartSecs = PlayerSession.awaitAfter(m.video.position, m.awaitStartSecs)
+    if restartedForSound() then return
     if m.osdVisible and not m.seeking then updateScrubber()
     checkSegment(m.video.position)
 end sub
+
+' A file whose audio this Roku or its TV can't play runs on in silence with
+' no error (PlayerSession.silentFile). Seen for a few position updates in a
+' row, it is restarted from the same spot as a transcode; the video is still
+' copied, so only the sound is converted.
+function restartedForSound() as boolean
+    silent = m.video.state = "playing" and m.awaitStartSecs < 0 and PlayerSession.silentFile({
+        playMethod: m.playMethod
+        streamFormat: m.streamFormat
+        audioTracks: m.audTracks
+        audioFormat: m.video.audioFormat
+        forced: m.forceTranscode
+    })
+    if not silent
+        m.silentTicks = 0
+        return false
+    end if
+    m.silentTicks = m.silentTicks + 1
+    if m.silentTicks < 3 then return false
+    #if DEBUG
+        print "[Player] no playable audio in the file - restarting as a transcode"
+    #end if
+    m.silentTicks = 0
+    m.silentRetry = true
+    m.forceTranscode = true
+    m.statusLabel.visible = true
+    m.statusLabel.text = tr("Loading...")
+    m.pendingStartSecs = retryStartSecs()
+    requestStream(m.item)
+    return true
+end function
 
 ' Intro Skipper: show a skip pill while inside a segment; OK jumps past it
 sub checkSegment(posSecs as dynamic)
@@ -2470,6 +2510,7 @@ sub playEpisode(nextEp as object)
     ' episode's timestamps.
     m.forceTranscode = false
     m.noVideoCopy = false
+    m.silentRetry = false
     m.stepDownBps = 0
     m.pendingNotice = ""
     m.rebufferTimes = []
