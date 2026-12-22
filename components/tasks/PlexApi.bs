@@ -4,6 +4,7 @@ import "pkg:/source/utils/PlexSearch.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/PlexPlayback.bs"
+import "pkg:/source/utils/NextEpisode.bs"
 
 ' The JellyfinApi task's answers when the active server is Plex: each handler
 ' returns the same response AA its Jellyfin twin sets, so screens do not
@@ -586,6 +587,12 @@ namespace PlexApi
     ' a series, the season in parentId. Failure is success:false so the
     ' player retries instead of concluding there is no next episode.
     function plexDoGetSiblingEpisodes(request as object) as object
+        ' During playback: both neighbours and the season's list (the player's
+        ' Previous / Next buttons and Episodes menu).
+        if request.current <> invalid
+            near = NextEpisode.around(request, plexReadSeasonEpisodes, plexReadSeriesSeasons)
+            return { success: near.ok, action: "getSiblingEpisodes", itemId: request.current.Id, near: near }
+        end if
         failed = { success: false, action: "getSiblingEpisodes", items: [] }
         seriesId = PlexMap.txt(opt(request, "seriesId", ""))
         startId = PlexMap.txt(opt(request, "startItemId", ""))
@@ -637,6 +644,16 @@ namespace PlexApi
             out.Pop()
         end while
         return { success: true, action: "getSiblingEpisodes", items: out }
+    end function
+
+    ' The server's half of NextEpisode.around: an item list, or invalid.
+    function plexReadSeasonEpisodes(request as object, seasonId as string) as dynamic
+        if seasonId <> "" then return itemsAt("/library/metadata/" + seasonId + "/children", invalid)
+        return itemsAt("/library/metadata/" + PlexMap.txt(request.seriesId) + "/allLeaves", invalid)
+    end function
+
+    function plexReadSeriesSeasons(request as object) as dynamic
+        return itemsAt("/library/metadata/" + PlexMap.txt(request.seriesId) + "/children", invalid)
     end function
 
     ' The episode a series' Play button starts, or invalid. The show's own

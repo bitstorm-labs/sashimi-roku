@@ -42,6 +42,35 @@ def pause():
     save(im, "osd_ic_pause.png")
 
 
+def skip_to(name, flip):
+    """Two triangles against a bar: next episode, or mirrored, previous."""
+    im, d = canvas()
+    for x in (8, 22):
+        d.polygon([(p(x), p(9)), (p(x), p(39)), (p(x + 15), p(24))], fill=W)
+    d.rounded_rectangle((p(37), p(9), p(41), p(39)), p(1), fill=W)
+    if flip:
+        im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    save(im, name)
+
+
+def next_episode():
+    skip_to("osd_ic_next.png", False)
+
+
+def previous_episode():
+    skip_to("osd_ic_previous.png", True)
+
+
+def episodes():
+    """A stack of cards, the front one with a play mark cut out of it."""
+    im, d = canvas()
+    d.rounded_rectangle((p(12), p(6), p(36), p(10)), p(2), fill=W)
+    d.rounded_rectangle((p(8), p(13), p(40), p(17)), p(2), fill=W)
+    d.rounded_rectangle((p(4), p(20), p(44), p(42)), p(4), fill=W)
+    d.polygon([(p(20), p(25)), (p(20), p(37)), (p(30), p(31))], fill=(0, 0, 0, 0))
+    save(im, "osd_ic_episodes.png")
+
+
 def restart():
     im, d = canvas()
     d.arc((p(10), p(10), p(38), p(38)), 215, 505, fill=W, width=p(4))
@@ -126,6 +155,6 @@ def scrim_bottom():
             im.putpixel((x, y), (0, 0, 0, a))
     im.save(os.path.join(OUT, "player_scrim_bottom.png"))
 
-for f in (play, pause, restart, subs, audio, chapters, quality, view_mode, scrub_capsule, scrim_bottom):
+for f in (play, pause, previous_episode, next_episode, episodes, restart, subs, audio, chapters, quality, view_mode, scrub_capsule, scrim_bottom):
     f()
 print("ok")
