@@ -291,6 +291,7 @@ sub resetRetries()
     m.silentRetry = false   ' restarted because the file played without sound
     m.silentTicks = 0
     m.stallWaits = 0        ' watchdog periods a slow-starting file was given
+    m.streamStarted = false ' this stream has played; startedReported is the item's
 end sub
 
 sub onItemDataChanged()
@@ -591,7 +592,7 @@ sub onBufferTimer()
     if state = "buffering"
         action = PlayerSession.stallAction({
             streamFormat: m.streamFormat
-            started: m.startedReported
+            started: m.streamStarted
             forced: m.forceTranscode
             originalOnly: playsOriginalOnly()
             waits: m.stallWaits
@@ -963,6 +964,7 @@ sub onStreamReady(r as object)
 
     m.silentTicks = 0
     m.stallWaits = 0
+    m.streamStarted = false
     m.video.suppressCaptions = PlayerSession.hidesFileSubtitles(m.playMethod, r.streamFormat, m.subTracks)
     m.video.content = content
     ' After the content: set before it, Roku drops the track and picks its
@@ -1117,6 +1119,7 @@ sub onVideoState()
     if m.closed then return
     state = m.video.state
     if state = "playing"
+        m.streamStarted = true
         ' Launch beacon for a deep link that went straight into playback.
         if m.global.launchMilestone <> "playback" then m.global.launchMilestone = "playback"
         m.statusLabel.visible = false

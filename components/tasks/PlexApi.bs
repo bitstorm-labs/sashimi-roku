@@ -825,15 +825,24 @@ namespace PlexApi
             forceTranscode: request.forceTranscode = true or request.allowVideoStreamCopy = false
             noVideoCopy: request.allowVideoStreamCopy = false
             forceDirectPlay: request.forceDirectPlay = true
+            ' A quality the viewer picked wins over Always Play Original.
+            pickedCap: request.maxBitrate <> invalid and request.maxBitrate > 0
             offsetMs: 0
             clientId: SeerrStore.plexClientId()
             audioCaps: rokuCapabilities()
         }
         if request.subtitleStreamIndex <> invalid then o.subtitleStreamId = request.subtitleStreamIndex
         if request.audioStreamIndex <> invalid then o.audioStreamId = request.audioStreamIndex
-        o.trackUnsure = PlexPlayback.trackUnsure(md, o)
+        o.asCopy = PlexPlayback.wantsCopy(md, o)
 
         r = PlexHttp.send("GET", "/video/:/transcode/universal/decision", PlexPlayback.decisionQuery(o))
+        ' No copy to be had (the transcoder is off or busy, or Plex would
+        ' re-encode the video): the file, as it played before.
+        if o.asCopy and not (r.ok and PlexPlayback.isCopy(r.data))
+            o.asCopy = false
+            o.sessionId = CreateObject("roDeviceInfo").GetRandomUUID()
+            r = PlexHttp.send("GET", "/video/:/transcode/universal/decision", PlexPlayback.decisionQuery(o))
+        end if
         if not r.ok or PlexPlayback.refused(r.data)
             failed.error = PlexPlayback.errorText(r.code, r.data)
             return failed

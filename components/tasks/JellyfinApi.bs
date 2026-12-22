@@ -9,6 +9,7 @@ import "pkg:/source/utils/Filmography.bs"
 import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/StreamQuality.bs"
 import "pkg:/source/utils/DeviceProfile.bs"
+import "pkg:/source/utils/PlaybackAsk.bs"
 import "pkg:/source/utils/Throughput.bs"
 import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
@@ -1939,12 +1940,13 @@ sub doGetPlaybackStream(request as object)
     ' the server would return zero sources and playback fails with a generic
     ' error. The explicit subtitle choice wins over the global setting.
     subtitleNeedsTranscode = (request.subtitleStreamIndex <> invalid and request.subtitleStreamIndex >= 0)
-    if originals and not subtitleNeedsTranscode
+    ' Nor for a quality the viewer picked, which a bigger file has to be
+    ' transcoded to.
+    if originals and not subtitleNeedsTranscode and maxBitrate <= 0
         body.EnableTranscoding = false
     end if
-    ' Always Play Original has no bitrate or size cap, as on Plex: the server
-    ' transcodes a file above the cap even with transcoding off.
-    uncapped = originals and body.EnableDirectPlay
+    ' The server transcodes a file above the cap even with transcoding off.
+    uncapped = PlaybackAsk.uncapped(originals, subtitleNeedsTranscode, not body.EnableDirectPlay, maxBitrate)
     if uncapped
         body.MaxStreamingBitrate = StreamQuality.originalsCapBps()
         body.DeviceProfile = DeviceProfile.build(StreamQuality.originalsCapBps(), deviceCaps, 0, true)
@@ -1952,7 +1954,8 @@ sub doGetPlaybackStream(request as object)
     result = Http.postJson(url, body)
     ' A picture this Roku can't play has to be re-encoded all the same, and
     ' that does keep to the cap.
-    if uncapped and reencodes(result)
+    if uncapped and PlaybackAsk.reencodes(result)
+        uncapped = false
         body.MaxStreamingBitrate = streamingBitrate
         body.DeviceProfile = DeviceProfile.build(streamingBitrate, deviceCaps, maxWidth, true)
         result = Http.postJson(url, body)
@@ -1965,12 +1968,12 @@ sub doGetPlaybackStream(request as object)
     ' A file Roku would play on a track of its own choosing: ask again for
     ' the server's copy of it with the right one, whatever the setting.
     ms = result.MediaSources[0]
-    if (ms.TranscodingUrl = invalid or ms.TranscodingUrl = "") and StreamQuality.mp4TrackUnsure(ms.Container, audioStreamCount(ms))
+    if PlaybackAsk.wantsCopy(ms)
         body.EnableDirectPlay = false
         body.EnableDirectStream = false
         body.EnableTranscoding = true
         remux = Http.postJson(url, body)
-        if remux <> invalid and remux.MediaSources <> invalid and remux.MediaSources.count() > 0 and remux.MediaSources[0].TranscodingUrl <> invalid
+        if PlaybackAsk.isCopy(remux)
             result = remux
             ms = result.MediaSources[0]
         end if
@@ -1981,6 +1984,8 @@ sub doGetPlaybackStream(request as object)
     streamUrl = ""
     streamFormat = "mp4"
     playMethod = "DirectStream"
+    ' How the Video node opens the file, if the file is what it gets.
+    opened = StreamQuality.staticOpen(ms.Container, PlaybackAsk.placeInFile(ms, PlaybackAsk.playedAudio(ms, request.audioStreamIndex)))
     audioTrack = "" ' the Video node's track id; "" = Roku's own pick
 
     if ms.TranscodingUrl <> invalid and ms.TranscodingUrl <> ""
@@ -1989,7 +1994,6 @@ sub doGetPlaybackStream(request as object)
         playMethod = "Transcode"
     else if ms.DirectStreamUrl <> invalid and ms.DirectStreamUrl <> ""
         streamUrl = resolveServerPath(ms.DirectStreamUrl)
-        opened = StreamQuality.staticOpen(ms.Container, playedAudio(ms, request.audioStreamIndex))
         streamFormat = opened.format
         audioTrack = opened.audioTrack
         playMethod = "DirectStream"
@@ -1997,7 +2001,6 @@ sub doGetPlaybackStream(request as object)
         msId = ""
         if ms.Id <> invalid then msId = ms.Id
         streamUrl = Http.apiUrl("/Videos/" + UrlEncode.component(itemId) + "/stream." + StreamQuality.staticExtension(ms.Container)) + "?Static=true&MediaSourceId=" + UrlEncode.component(msId) + "&api_key=" + Http.token() + "&DeviceId=" + UrlEncode.component(m.global.deviceId)
-        opened = StreamQuality.staticOpen(ms.Container, playedAudio(ms, request.audioStreamIndex))
         streamFormat = opened.format
         audioTrack = opened.audioTrack
         ' Static=true = original file untouched -> Direct Play (not a remux)
@@ -2150,7 +2153,7 @@ sub doGetPlaybackStream(request as object)
         bitrate: msBitrate
         ' The cap this stream was negotiated under (Auto resolved to a
         ' number), so the player can label it and step down from it.
-        capBps: streamingBitrate
+        capBps: PlaybackAsk.reportedCap(uncapped, streamingBitrate)
         ' What Auto's step-back-up compares against: the file's own rate,
         ' and the link kind its readings are remembered under.
         sourceBitrate: sourceBitrate
@@ -2158,35 +2161,6 @@ sub doGetPlaybackStream(request as object)
         videoCopied: videoCopied
     }
 end sub
-
-' The index of the audio stream the server plays: the one asked for, else its
-' default; invalid when the source lists no such stream.
-function playedAudio(ms as object, asked as dynamic) as dynamic
-    index = asked
-    if index = invalid then index = ms.DefaultAudioStreamIndex
-    if index = invalid or ms.MediaStreams = invalid then return invalid
-    for each s in ms.MediaStreams
-        if s.Type = "Audio" and s.Index = index then return s.Index
-    end for
-    return invalid
-end function
-
-' Whether a PlaybackInfo answer is a stream with the video re-encoded.
-function reencodes(result as dynamic) as boolean
-    if result = invalid or result.MediaSources = invalid or result.MediaSources.count() = 0 then return false
-    transcodingUrl = result.MediaSources[0].TranscodingUrl
-    if transcodingUrl = invalid or transcodingUrl = "" then return false
-    return StreamQuality.reencodesVideo(urlStringParam(transcodingUrl, "TranscodeReasons"))
-end function
-
-function audioStreamCount(ms as object) as integer
-    n = 0
-    if ms.MediaStreams = invalid then return n
-    for each s in ms.MediaStreams
-        if s.Type = "Audio" then n = n + 1
-    end for
-    return n
-end function
 
 ' Extract an integer query-string parameter (e.g. VideoBitrate) from a URL.
 ' Returns 0 when absent.

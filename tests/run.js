@@ -14,6 +14,7 @@ const brs = path.join(root, 'node_modules', '.bin', 'brs');
 // test file -> the transpiled module(s) it needs
 const suites = {
     'StreamQualityTests.brs': ['out/source/utils/StreamQuality.brs'],
+    'PlaybackAskTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/PlaybackAsk.brs'],
     'ConfirmTests.brs': ['out/source/utils/Confirm.brs'],
     'NextEpisodeTests.brs': ['out/source/utils/NextEpisode.brs'],
     'ContinueWatchingTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/ContinueWatching.brs'],

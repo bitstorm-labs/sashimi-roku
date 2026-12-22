@@ -14,7 +14,8 @@ sub main()
     testTimeline(t)
     testSegmentsWhole(t)
     testDirectAudioTrack(t)
-    testTrackUnsure(t)
+    testWantsCopy(t)
+    testUncapped(t)
     testProfileExtra(t)
     testProbePart(t)
     testParamCase(t)
@@ -362,22 +363,68 @@ sub testDirectAudioTrack(t as object)
     eq(t, "place unknown", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "")
 end sub
 
-' An mp4 with two languages plays on a track Roku picks: remuxed instead.
-sub testTrackUnsure(t as object)
+' An mkv starts slowly and an mp4 with two languages plays on a track Roku
+' picks: both come as the server's copy.
+sub testWantsCopy(t as object)
     md = movie()
-    eq(t, "mkv", PlexPlayback_trackUnsure(md, opts()), false)
-    md.Media[0].container = "mp4"
-    eq(t, "mp4, two audio tracks", PlexPlayback_trackUnsure(md, opts()), true)
+    eq(t, "mkv", PlexPlayback_wantsCopy(md, opts()), true)
     o = opts()
-    o.trackUnsure = true
     o.forceDirectPlay = true
+    eq(t, "mkv, Always Play Original", PlexPlayback_wantsCopy(md, o), false)
+    o = opts()
+    o.forceTranscode = true
+    eq(t, "forced anyway", PlexPlayback_wantsCopy(md, o), false)
+    o = opts()
+    o.subtitleStreamId = 1005
+    eq(t, "burned anyway", PlexPlayback_wantsCopy(md, o), false)
+    dts = movie()
+    dts.Media[0].Part[0].Stream[1].codec = "dca"
+    o = opts()
+    o.audioStreamId = 1002
+    eq(t, "dts the output can't take", PlexPlayback_wantsCopy(dts, o), true)
+    o.audioCaps = { dts: true }
+    eq(t, "dts it can", PlexPlayback_wantsCopy(dts, o), false)
+    o.audioStreamId = 1003
+    eq(t, "another track of that file", PlexPlayback_wantsCopy(dts, o), true)
+
+    md.Media[0].container = "mp4"
+    eq(t, "mp4, two audio tracks", PlexPlayback_wantsCopy(md, opts()), true)
+    o = opts()
+    o.forceDirectPlay = true
+    eq(t, "even Always Play Original", PlexPlayback_wantsCopy(md, o), true)
+    o.asCopy = true
     q = PlexPlayback_decisionQuery(o)
-    eq(t, "not direct, even Always Original", q.directPlay, "0")
+    eq(t, "not direct", q.directPlay, "0")
     eq(t, "the video is copied", q.directStream, "1")
-    eq(t, "no cap on an original", q.DoesExist("maxVideoBitrate"), false)
     eq(t, "hls whatever the decision", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).streamFormat, "hls")
+    md.Media[0].Part[0].Stream[0].DOVIPresent = true
+    md.Media[0].Part[0].Stream[0].DOVIProfile = 5
+    eq(t, "Dolby Vision Profile 5 stays", PlexPlayback_wantsCopy(md, opts()), false)
+    md.Media[0].Part[0].Stream[0].DOVIProfile = 8
+    eq(t, "Profile 8 has a base layer", PlexPlayback_wantsCopy(md, opts()), true)
     md.Media[0].Part[0].Stream.Delete(2)
-    eq(t, "mp4, one audio track", PlexPlayback_trackUnsure(md, opts()), false)
+    eq(t, "mp4, one audio track", PlexPlayback_wantsCopy(md, opts()), false)
+
+    ' A copy that isn't one falls back to the file.
+    eq(t, "copied", PlexPlayback_isCopy(transcodeDecision("copy")), true)
+    eq(t, "re-encoded", PlexPlayback_isCopy(transcodeDecision("transcode")), false)
+    no = transcodeDecision("copy")
+    no.MediaContainer.generalDecisionCode = 2000
+    eq(t, "refused", PlexPlayback_isCopy(no), false)
+    eq(t, "no answer", PlexPlayback_isCopy(invalid), false)
+end sub
+
+' Always Play Original drops Auto's cap, not one the viewer picked.
+sub testUncapped(t as object)
+    o = opts()
+    o.forceDirectPlay = true
+    eq(t, "original: no cap", PlexPlayback_decisionQuery(o).DoesExist("maxVideoBitrate"), false)
+    eq(t, "and none reported", PlexPlayback_streamResult(transcodeDecision("copy"), movie(), "https://h", "TOKEN", o).capBps, 0)
+    o.pickedCap = true
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "picked quality wins", q.maxVideoBitrate, "8000")
+    eq(t, "with its size", q.videoResolution, "1920x1080")
+    eq(t, "and is reported", PlexPlayback_streamResult(transcodeDecision("transcode"), movie(), "https://h", "TOKEN", o).capBps, 8000000)
 end sub
 
 sub testProfileExtra(t as object)
@@ -417,6 +464,7 @@ sub testProfileExtra(t as object)
     eq(t, "hd height cap", hd.Instr("scopeName=h264&type=upperBound&name=video.height&value=1080)") >= 0, true)
     eq(t, "stereo aac", hd.Instr("add-limitation(scope=videoAudioCodec&scopeName=aac&type=upperBound&name=audio.channels&value=2)") >= 0, true)
     uhd = PlexPlayback_profileExtra({ hevc: true, uhd: true, aac6: true, surround: true })
+    eq(t, "hevc is no hls target", uhd.Instr("&videoCodec=hevc)"), -1)
     eq(t, "hevc when decoded", uhd.Instr("videoCodec=h264,hevc&") > 0, true)
     eq(t, "4k: no size cap", uhd.Instr("video.width"), -1)
     eq(t, "aac6: no channel cap", uhd.Instr("audio.channels"), -1)

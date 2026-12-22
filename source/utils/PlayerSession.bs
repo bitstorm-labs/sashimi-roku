@@ -159,7 +159,9 @@ namespace PlayerSession
 
     ' What to do when a stream has loaded for another watchdog period (30 s)
     ' without playing. ctx: { streamFormat, started, forced, originalOnly,
-    ' waits (periods already allowed) }.
+    ' waits (periods already allowed) }. started is this stream's, not the
+    ' item's: an mkv reopened mid-item (another audio track, subtitles off,
+    ' Try Again) reads its index all over again.
     '   "stepDown"   the link can't carry it: a lower cap (or, when nothing is
     '                lower, the error)
     '   "transcode"  an mkv still reading its index (DeviceProfile.build): not

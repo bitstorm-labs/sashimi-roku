@@ -213,7 +213,7 @@ end function
 sub testStallAction(t as object)
     eq(t, "hls: the link", PlayerSession_stallAction(stalled("hls", false, false, 0)), "stepDown")
     eq(t, "mp4: the link", PlayerSession_stallAction(stalled("mp4", false, false, 0)), "stepDown")
-    eq(t, "mkv mid-play: the link", PlayerSession_stallAction(stalled("mkv", true, false, 0)), "stepDown")
+    eq(t, "mkv that has played: the link", PlayerSession_stallAction(stalled("mkv", true, false, 0)), "stepDown")
     eq(t, "mkv not started: the server's copy", PlayerSession_stallAction(stalled("mkv", false, false, 0)), "transcode")
     eq(t, "originals only: wait", PlayerSession_stallAction(stalled("mkv", false, true, 0)), "wait")
     eq(t, "and once more", PlayerSession_stallAction(stalled("mkv", false, true, 1)), "wait")
