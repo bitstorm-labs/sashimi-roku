@@ -1,5 +1,7 @@
-// PlayerScreen's stream restarts can't run off-device, but two mistakes in
-// them were invisible until a viewer hit them, so their shape is checked:
+// tests/rig/PlayerTests.brs runs PlayerScreen's stream restarts; this covers
+// the callers it doesn't drive (channels, Up Next, a new restart added later).
+// Two mistakes there were invisible until a viewer hit them, so the shape of
+// every one is checked:
 // a restart that left the old stream playing (its error or end was then
 // handled as the new stream's), and per-item retry flags carried into the
 // next item (one bad file transcoded everything after it).

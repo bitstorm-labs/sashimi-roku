@@ -25,9 +25,9 @@ namespace AppSettings
     ' The stored Maximum Bitrate on the shared ladder (StreamQuality.
     ' ladderMapping); a value off the ladder is written back once.
     function migrateMaxBitrate() as string
-        m = StreamQuality.ladderMapping(read("maxBitrateMbps", "0"))
-        if m.changed then write("maxBitrateMbps", m.value)
-        return m.value
+        stored = StreamQuality.ladderMapping(read("maxBitrateMbps", "0"))
+        if stored.changed then write("maxBitrateMbps", stored.value)
+        return stored.value
     end function
 
     function forceDirectPlay() as boolean
