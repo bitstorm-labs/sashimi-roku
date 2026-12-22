@@ -6,13 +6,18 @@ import "pkg:/source/utils/StreamQuality.bs"
 ' capabilities (rokuCapabilities).
 namespace DeviceProfile
 
-    ' Roku DeviceProfile built from the device's capabilities: direct-play mp4/mov/mkv
+    ' Roku DeviceProfile built from the device's capabilities: direct-play mp4/mov
     ' (h264, hevc when decodable), everything else transcodes to HLS ts: h264, or
     ' an HEVC source's video copied as-is when only its audio/container changes.
     ' Dolby codecs are offered only when the device says it can play them, so the
     ' server converts them to AAC otherwise (StreamQuality.audioProfile), and DTS
     ' only when the TV or receiver takes it (StreamQuality.dtsToOutput).
-    function build(streamingBitrate as integer, deviceCaps as object, maxWidth = 0 as integer) as object
+    ' An mkv is direct-played only when the viewer asked for originals: Roku
+    ' reads the file's whole index before the first frame, which took the dev
+    ' Roku 2 to 45 s and more (a median of 9 s, worst with many subtitle
+    ' tracks). The server's HLS copy of the same video and audio starts in a
+    ' few seconds.
+    function build(streamingBitrate as integer, deviceCaps as object, maxWidth = 0 as integer, originals = false as boolean) as object
         sound = StreamQuality.audioProfile(deviceCaps)
         video = "h264"
         if deviceCaps.hevc then video += ",hevc"
@@ -30,9 +35,11 @@ namespace DeviceProfile
         ' Dolby Vision with an HDR10/HLG/SDR base layer is copied, not re-encoded.
         if deviceCaps.hevc then codecProfiles.push(StreamQuality.videoRangeProfile(deviceCaps.dolbyVision = true))
 
-        directPlay = [{ Container: "mp4,m4v,mov,mkv", Type: "Video", VideoCodec: video, AudioCodec: sound.direct }]
-        ' A DTS track whose TV or receiver takes it, in the one container
-        ' it comes in.
+        containers = "mp4,m4v,mov"
+        if originals then containers += ",mkv"
+        directPlay = [{ Container: containers, Type: "Video", VideoCodec: video, AudioCodec: sound.direct }]
+        ' A DTS track whose TV or receiver takes it, in the one container it
+        ' comes in: worth the wait, since the HLS copy can't carry it.
         if sound.dts then directPlay.push({ Container: "mkv", Type: "Video", VideoCodec: video, AudioCodec: "dts" })
 
         return {

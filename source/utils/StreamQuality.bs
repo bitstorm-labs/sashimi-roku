@@ -486,6 +486,12 @@ namespace StreamQuality
         return cap
     end function
 
+    ' Whether the viewer chose the quality, in the player or in Settings. Not
+    ' readable off requestCapBps, which also carries Auto's own steps.
+    function viewerPicked(pickBps as integer, settingsBps as integer) as boolean
+        return pickBps > 0 or settingsBps > 0
+    end function
+
     function sustainedUpgrade(ctx as object) as integer
         if not ctx.isAuto or not ctx.isTranscoding then return -1
         if ctx.sourceBps <= 0 or ctx.activeCap <= 0 or ctx.sustainedBps <= 0 then return -1
@@ -649,17 +655,31 @@ namespace StreamQuality
         ] }
     end function
 
-    ' How the Video node is told to open a Jellyfin file it direct-plays:
-    ' { format, audioTrack }. An mkv with DTS (only offered as mkv) is opened
-    ' as one -- as "mp4" Roku refuses it -- and on the track the server chose
-    ' (audioTrack is the mkv's track number, the stream index + 1), since
-    ' Roku otherwise picks a track by its own language setting. Every other
-    ' file keeps "mp4" and Roku's own pick ("").
-    function staticOpen(container as dynamic, audioStream as dynamic) as object
-        if staticExtension(container) = "mkv" and type(audioStream) = "roAssociativeArray" and audioStream.Codec <> invalid and LCase(audioStream.Codec) = "dts"
-            return { format: "mkv", audioTrack: (audioStream.Index + 1).ToStr() }
-        end if
-        return { format: "mp4", audioTrack: "" }
+    ' The bitrate asked for with Always Play Original: above any file's.
+    function originalsCapBps() as integer
+        return 1000000000
+    end function
+
+    ' How the Video node opens a file it plays as it is: { format, audioTrack }.
+    '   format      "mkv", or "mp4", which covers m4v and mov too. Roku
+    '               refuses an mkv opened as mp4 (error -5).
+    '   audioTrack  the track to start on, else Roku picks by its own language
+    '               setting: in an mkv the track number, the stream's place in
+    '               the file (from 0) + 1. "" when that is unknown, and for
+    '               mp4, where Roku has no track list (see mp4TrackUnsure).
+    function staticOpen(container as dynamic, streamIndex as dynamic) as object
+        if staticExtension(container) <> "mkv" then return { format: "mp4", audioTrack: "" }
+        track = ""
+        if isNumber(streamIndex) and streamIndex >= 0 then track = (Int(streamIndex) + 1).ToStr()
+        return { format: "mkv", audioTrack: track }
+    end function
+
+    ' An mp4, m4v or mov with several audio tracks can't be played as it is:
+    ' Roku lists no tracks for it, ignores audioTrack and the file's default,
+    ' and plays the best codec it finds (measured: E-AC3, then AC3, then
+    ' AAC), whatever its language. The server has to send the right one.
+    function mp4TrackUnsure(container as dynamic, audioCount as integer) as boolean
+        return audioCount > 1 and staticExtension(container) <> "mkv"
     end function
 
 end namespace

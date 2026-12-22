@@ -1,4 +1,5 @@
 import "pkg:/source/utils/PlexMap.bs"
+import "pkg:/source/utils/StreamQuality.bs"
 
 ' Playback on a Plex server, as the getPlaybackStream answer the player
 ' already reads from the Jellyfin handler (doGetPlaybackStream). Pure: input
@@ -17,6 +18,9 @@ namespace PlexPlayback
     '     streaming hls"), so a replacement target was dropped and every 5.1
     '     source came out as two-channel MP3, far quieter than the original.
     '     With ac3 listed, a 5.1 track is copied (or made AC3) whole.
+    '     HEVC is left out on purpose. Appended, Plex does copy it, but the
+    '     one file tried never started on the dev Roku (75 s), and a re-encode
+    '     then comes out as HEVC as well.
     '   add-direct-play-profile: mp4/mkv/mov files with h264 (and hevc when
     '     the device decodes it) video and aac/mp3 (plus the decodable Dolby)
     '     audio play untouched (the built-in profile leaves out mkv and hevc
@@ -105,7 +109,7 @@ namespace PlexPlayback
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, noVideoCopy?,
     ' forceDirectPlay, subtitleStreamId?, audioStreamId?, offsetMs, clientId?,
-    ' audioCaps? }.
+    ' audioCaps?, asCopy?, pickedCap?, copyRefused? }.
     ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
     ' subtitles=none: with "burn" Plex burned the part's stored subtitle
     ' (the one this Roku had just picked, or another client's) whatever the
@@ -127,6 +131,8 @@ namespace PlexPlayback
         ' Always Play Original asks for the file, unless a burned subtitle
         ' needs the re-encode (the explicit choice wins, as on Jellyfin).
         if o.forceDirectPlay = true and not burn then directPlay = "1"
+        ' Not even then for a file better sent as a copy (wantsCopy).
+        if o.asCopy = true then directPlay = "0"
         offsetSec = 0
         if isNumber(o.offsetMs) and o.offsetMs > 0 then offsetSec = Int(o.offsetMs / 1000)
         q = {
@@ -157,7 +163,8 @@ namespace PlexPlayback
         ' against them, so a file above Auto's cap was converted anyway (on
         ' Jellyfin the setting turns transcoding off). The device's own
         ' limits are in the profile above. A burned subtitle keeps the cap.
-        original = o.forceDirectPlay = true and not burn
+        ' So does a quality the viewer picked.
+        original = uncapped(o)
         if original then q.Delete("videoResolution")
         if not original and isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then q.maxVideoBitrate = PlexMap.txt(Int(o.maxBitrateKbps))
         if isNumber(o.subtitleStreamId)
@@ -191,7 +198,7 @@ namespace PlexPlayback
         if runTimeTicks = 0 then runTimeTicks = PlexMap.ticks(PlexMap.aa(md).duration)
 
         burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
-        canDirect = o.forceTranscode <> true and not burn and PlexMap.txt(src.PlexPartKey) <> ""
+        canDirect = o.forceTranscode <> true and o.asCopy <> true and not burn and PlexMap.txt(src.PlexPartKey) <> ""
         out = {
             url: ""
             streamFormat: "hls"
@@ -212,26 +219,26 @@ namespace PlexPlayback
             sourceBitrate: srcBitrate
             videoCopied: true
             audioTrack: "" ' the Video node's track id; "" = Roku's own pick
+            noCopy: false ' the file, with no copy to switch to (stallAction)
             trickplay: invalid
         }
-        if isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then out.capBps = Int(o.maxBitrateKbps) * 1000
+        ' 0 without a cap, so Auto doesn't restart it to raise the quality.
+        if not uncapped(o) and isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then out.capBps = Int(o.maxBitrateKbps) * 1000
 
         if canDirect and PlexMap.numOf(dc.directPlayDecisionCode) = 1000
             out.url = base + src.PlexPartKey + "?X-Plex-Token=" + escape(token)
             out.playMethod = "DirectPlay"
-            out.streamFormat = "mp4"
-            if LCase(PlexMap.txt(src.Container)) = "mkv" then out.streamFormat = "mkv"
-            out.audioTrack = directAudioTrack(md, o, out.defaultAudioIndex)
+            opened = StreamQuality.staticOpen(src.Container, audioPlace(md, o, out.defaultAudioIndex))
+            out.streamFormat = opened.format
+            out.audioTrack = opened.audioTrack
+            out.noCopy = noCopy(md, o)
         else
             out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
             media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
             ' Video copied into the HLS (a remux): what the file has reaches
             ' the Roku, so segment times measure the link (videoCopied), and
             ' the viewer sees "Original".
-            copied = false
-            for each s in PlexMap.list(PlexMap.aa(firstOf(media.Part)).Stream)
-                if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 1 then copied = (PlexMap.txt(s.decision) = "copy")
-            end for
+            copied = videoCopied(decision)
             out.videoCopied = copied
             if copied then out.playMethod = "DirectStream"
             if PlexMap.isNum(media.bitrate) and media.bitrate > 0 then out.bitrate = Int(media.bitrate) * 1000
@@ -414,26 +421,101 @@ namespace PlexPlayback
         return first
     end function
 
-    ' The Video node's id for the DTS track a direct-played mkv should start
-    ' on: the one asked for, else the server's. It is the mkv's track number,
-    ' the stream's place in the file (Plex's `index`, from 0) + 1, not Plex's
-    ' stream id. "" (Roku's own pick) for any other track, as on Jellyfin
-    ' (StreamQuality.staticOpen), or when the place is unknown.
-    function directAudioTrack(md as dynamic, o as object, defaultId as integer) as string
+    ' Where in the file the audio track to play is (Plex's `index`, from 0):
+    ' the one asked for, else the server's. invalid when Plex doesn't say.
+    ' Not to be confused with the stream id the tracks are listed under.
+    function audioPlace(md as dynamic, o as object, defaultId as integer) as dynamic
         want = defaultId
         if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
-        media = rawMedia(md, o)
-        if LCase(PlexMap.txt(media.container)) <> "mkv" then return ""
-        for each part in PlexMap.list(media.Part)
+        for each part in PlexMap.list(rawMedia(md, o).Part)
             if type(part) <> "roAssociativeArray" then continue for
             for each s in PlexMap.list(part.Stream)
                 if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and intOf(s.id) = want
-                    if LCase(PlexMap.txt(s.codec)) <> "dca" or not isNumber(s.index) then return ""
-                    return (Int(s.index) + 1).ToStr()
+                    if isNumber(s.index) then return Int(s.index)
+                    return invalid
                 end if
             end for
         end for
-        return ""
+        return invalid
+    end function
+
+    ' Whether to have the server copy the file into HLS (the video untouched)
+    ' instead of sending it as it is; decisionQuery's asCopy.
+    '   an mkv: Roku reads its whole index before the first frame (measured on
+    '     a Plex server: 3 to 33 s and more, the copy 1 to 4 s). The file is
+    '     still sent for Always Play Original, and for DTS the output takes,
+    '     which the copy can't carry.
+    '   an mp4 with several audio tracks: Roku would choose the track
+    '     (StreamQuality.mp4TrackUnsure).
+    ' Plex copies only H.264: for HEVC it answers with a re-encode, and
+    ' PlexApi then asks for the file after all (isCopy).
+    ' Never Dolby Vision Profile 5 (as PlaybackAsk.wantsCopy on Jellyfin).
+    ' A stream that is re-encoded or forced anyway is left alone.
+    function wantsCopy(md as dynamic, o as object) as boolean
+        if o.forceTranscode = true or o.noVideoCopy = true then return false
+        if isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0 then return false
+        if isProfile5(md, o) then return false
+        src = sourceOf(md, o)
+        streams = PlexMap.list(src.MediaStreams)
+        if StreamQuality.staticExtension(src.Container) = "mkv"
+            if o.forceDirectPlay = true then return false
+            if PlexMap.aa(o.audioCaps).dts <> true then return true
+            want = defaultAudio(md, o, streams)
+            if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
+            for each s in streams
+                if s.Type = "Audio" and s.Index = want then return LCase(s.Codec) <> "dca"
+            end for
+            return true
+        end if
+        n = 0
+        for each s in streams
+            if s.Type = "Audio" then n = n + 1
+        end for
+        return StreamQuality.mp4TrackUnsure(src.Container, n)
+    end function
+
+    ' Whether a file sent as it is has no copy to switch to: Plex refused or
+    ' would have re-encoded it (copyRefused), it is Profile 5, or its video is
+    ' anything but H.264, the one codec Plex copies. The codec is checked too
+    ' because a DTS file is sent without asking for a copy.
+    function noCopy(md as dynamic, o as object) as boolean
+        if o.copyRefused = true or isProfile5(md, o) then return true
+        for each s in PlexMap.list(sourceOf(md, o).MediaStreams)
+            if s.Type = "Video" then return LCase(s.Codec) <> "h264"
+        end for
+        return false
+    end function
+
+    function isProfile5(md as dynamic, o as object) as boolean
+        for each part in PlexMap.list(rawMedia(md, o).Part)
+            if type(part) <> "roAssociativeArray" then continue for
+            for each s in PlexMap.list(part.Stream)
+                if type(s) = "roAssociativeArray" and s.DOVIPresent = true and PlexMap.numOf(s.DOVIProfile) = 5 then return true
+            end for
+        end for
+        return false
+    end function
+
+    ' Whether a decision plays the item with its video copied.
+    function isCopy(decision as dynamic) as boolean
+        return not refused(decision) and videoCopied(decision)
+    end function
+
+    function videoCopied(decision as dynamic) as boolean
+        copied = false
+        media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(containerOf(decision).Metadata)).Media))
+        for each s in PlexMap.list(PlexMap.aa(firstOf(media.Part)).Stream)
+            if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 1 then copied = (PlexMap.txt(s.decision) = "copy")
+        end for
+        return copied
+    end function
+
+    ' Always Play Original without a cap: not with a quality the viewer
+    ' picked, a burned subtitle, or a forced transcode (Auto stepping down a
+    ' stream that is converted anyway has to be able to).
+    function uncapped(o as object) as boolean
+        if isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0 then return false
+        return o.forceDirectPlay = true and o.pickedCap <> true and o.forceTranscode <> true
     end function
 
     ' The picture's display shape: Plex's Media.aspectRatio (display, so an

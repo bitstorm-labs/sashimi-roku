@@ -53,6 +53,17 @@ for (const f of ['forceTranscode', 'noVideoCopy', 'silentRetry']) {
 const ready = subs.onStreamReady;
 if (!(at(ready, /^m\.video\.audioTrack = /) > at(ready, /^m\.video\.content = /))) problems.push('onStreamReady() must set audioTrack after content');
 
+// An mkv reopened mid-item is a slow start again, not a slow link: what the
+// stall watchdog calls started is the stream's flag, cleared with each one.
+if (at(ready, /^m\.streamStarted = false$/) === -1) problems.push('onStreamReady() must clear m.streamStarted');
+if (at(subs.onVideoState, /^m\.streamStarted = true$/) === -1) problems.push('onVideoState() must set m.streamStarted on playing');
+if (at(subs.onBufferTimer, /^started: m\.streamStarted$/) === -1) problems.push('onBufferTimer() must pass m.streamStarted to stallAction');
+
+if (at(ready, /^m\.noCopy = \(r\.noCopy = true\)$/) === -1) problems.push('onStreamReady() must take noCopy off the answer');
+if (at(subs.onBufferTimer, /^noCopy: m\.noCopy$/) === -1) problems.push('onBufferTimer() must pass m.noCopy to stallAction');
+// Auto's own steps travel as maxBitrate too, so the servers are told apart.
+if (at(subs.requestStream, /^req\.qualityPicked = StreamQuality\.viewerPicked\(/) === -1) problems.push('requestStream() must say whether the viewer picked the quality');
+
 if (problems.length) {
     for (const p of problems) console.error('playerRestarts: ' + p);
     process.exit(1);

@@ -290,6 +290,9 @@ sub resetRetries()
     m.noVideoCopy = false
     m.silentRetry = false   ' restarted because the file played without sound
     m.silentTicks = 0
+    m.stallWaits = 0        ' watchdog periods a slow-starting file was given
+    m.noCopy = false        ' the server has no copy of the file to switch to
+    m.streamStarted = false ' this stream has played; startedReported is the item's
 end sub
 
 sub onItemDataChanged()
@@ -376,6 +379,7 @@ sub requestStream(item as object)
         ' resolution and only starves it of bits.
         req.maxWidth = StreamQuality.widthForCap(cap)
     end if
+    req.qualityPicked = StreamQuality.viewerPicked(m.qualityBps, AppSettings.maxBitrateBps())
     ' Step-down needs a real transcode to actually lower the delivered bitrate
     if m.stepDownBps > 0 then req.forceTranscode = true
     ' Whatever this replaces is finished with: stop its encode first (the
@@ -587,7 +591,26 @@ sub onBufferTimer()
     ' used to go straight to "Try Again", which re-requested the same bitrate.
     ' Any other state here is a request still in flight, which a lower
     ' bitrate cannot help.
-    if state = "buffering" and stepDown(true) then return
+    if state = "buffering"
+        action = PlayerSession.stallAction({
+            streamFormat: m.streamFormat
+            started: m.streamStarted
+            forced: m.forceTranscode
+            originalOnly: playsOriginalOnly()
+            noCopy: m.noCopy
+            waits: m.stallWaits
+        })
+        if action = "wait"
+            m.stallWaits = m.stallWaits + 1
+            armStallWatchdog()
+            return
+        else if action = "transcode"
+            m.forceTranscode = true
+            restartFrom(retryStartSecs(), tr("Loading..."))
+            return
+        end if
+        if stepDown(true) then return
+    end if
     showPlaybackError(tr("Playback stalled"), tr("The video stopped loading. This is usually a slow or interrupted connection to the server."))
 end sub
 
@@ -943,6 +966,10 @@ sub onStreamReady(r as object)
     end if
 
     m.silentTicks = 0
+    m.stallWaits = 0
+    m.streamStarted = false
+    m.noCopy = (r.noCopy = true)
+    m.video.suppressCaptions = PlayerSession.hidesFileSubtitles(m.playMethod, r.streamFormat, m.subTracks)
     m.video.content = content
     ' After the content: set before it, Roku drops the track and picks its
     ' own. Every time, since the node keeps the last file's.
@@ -1096,6 +1123,7 @@ sub onVideoState()
     if m.closed then return
     state = m.video.state
     if state = "playing"
+        m.streamStarted = true
         ' Launch beacon for a deep link that went straight into playback.
         if m.global.launchMilestone <> "playback" then m.global.launchMilestone = "playback"
         m.statusLabel.visible = false

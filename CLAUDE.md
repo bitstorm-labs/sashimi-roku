@@ -157,7 +157,7 @@ never the stopped node's 0), when a direct-played file is running without sound 
 request queue (one waiting progress report, the newest; stream requests and
 encode stops ahead of the rest), a stream answer superseded by a newer
 request (not played, its encode stopped) and the trickplay resolution whose
-whole sheet fits the 2048 px texture limit, and what closing or ending playback reports (`closeAction`, `stopPlan`, `afterEnd`: a stop only if a start was sent, a channel never marks anything played). `source/utils/DeviceProfile.bs` builds the PlaybackInfo DeviceProfile from the device's capabilities (JellyfinApi passes `rokuCapabilities()`). `source/utils/Ui.bs` holds the shared `font` (cached per component), `label` and `rect` builders; `source/utils/UrlEncode.bs` percent-encodes ids that go into a url (`list` keeps a comma list's commas); every id or enum JellyfinApi, ListsApi, DetailActions and SeerrTask put into a path or query goes through it (`tests/apiPaths.js`, part of `npm test`, reads those files for one that doesn't; only known counters may skip it with `.toStr()`). `source/utils/RatingChip.bs` is the library and Home cards' rating chip: which rating (the series' on an episode card) and its one-decimal text. `Http`'s address helpers, `SignInError` (wording and the http to https probe decision), `ViewMode`, `YouTube`/`Quality`, `Reminders`, `ChannelManagement` and the pure half of `Servers` each have a suite. `source/utils/TaskGuard.bs` keeps the API tasks
+whole sheet fits the 2048 px texture limit, and what closing or ending playback reports (`closeAction`, `stopPlan`, `afterEnd`: a stop only if a start was sent, a channel never marks anything played). `source/utils/PlaybackAsk.bs` is what the Jellyfin handler decides around PlaybackInfo (when there is no cap, the audio track's place in the file, when to ask for a copy instead). `source/utils/DeviceProfile.bs` builds the PlaybackInfo DeviceProfile from the device's capabilities (JellyfinApi passes `rokuCapabilities()`). `source/utils/Ui.bs` holds the shared `font` (cached per component), `label` and `rect` builders; `source/utils/UrlEncode.bs` percent-encodes ids that go into a url (`list` keeps a comma list's commas); every id or enum JellyfinApi, ListsApi, DetailActions and SeerrTask put into a path or query goes through it (`tests/apiPaths.js`, part of `npm test`, reads those files for one that doesn't; only known counters may skip it with `.toStr()`). `source/utils/RatingChip.bs` is the library and Home cards' rating chip: which rating (the series' on an episode card) and its one-decimal text. `Http`'s address helpers, `SignInError` (wording and the http to https probe decision), `ViewMode`, `YouTube`/`Quality`, `Reminders`, `ChannelManagement` and the pure half of `Servers` each have a suite. `source/utils/TaskGuard.bs` keeps the API tasks
 answering: a handler that throws still answers `success: false` with its
 action and context, and a task loop works on the request its field event
 carried, never a re-read. `source/utils/ScreenTasks.bs` is what MainScene's
@@ -380,6 +380,27 @@ Never log item titles, tokens, or server URLs outside a DEBUG guard — the
 library is the user's personal media.
 
 ## Platform traps that have bitten this codebase
+
+**Files played as they are (direct play), measured on the dev Roku, OS 16.**
+- An mkv must have `streamFormat = "mkv"`: opened as `mp4` it fails with -5.
+- An mkv starts slowly. Roku reads the file's whole index (Cues) before the
+  first frame, about 45 s per MB of it: 2 s to over 60 s, a median near 9 s,
+  against a few seconds for the server's HLS copy of the same streams. So an
+  mkv is sent as it is only for Always Play Original, and for DTS where the
+  output takes it (`DeviceProfile.build`, `PlexPlayback.wantsCopy`).
+- Plex copies H.264 into HLS but re-encodes HEVC, so an HEVC mkv there still
+  plays as the file. Adding HEVC to its HLS target didn't help: the stream
+  never started. Plex also won't direct-play a file whose picked audio track
+  isn't the first; it remuxes that one itself.
+- In an mkv, `audioTrack` is the track number: the stream's place in the file,
+  from 1. Without it Roku goes by its own language setting, not the file's
+  default. Jellyfin numbers files beside the mkv first (one .srt shifts every
+  stream by one), so use `PlaybackAsk.placeInFile`, not `Index`.
+- An mp4, m4v or mov has no track list. Roku ignores `audioTrack` and the
+  file's default and plays the best codec in it, so a file with several audio
+  tracks is always remuxed (`StreamQuality.mp4TrackUnsure`).
+- With captions on, Roku draws an mkv's text subtitles itself.
+  `suppressCaptions` stops that.
 
 **`scaleToFit` centers the image inside its region.** Decorations anchored to
 the region's edges (fade masks, gradients) therefore miss the image's real edge

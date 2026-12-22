@@ -53,7 +53,8 @@ end sub
 
 sub testDirectPlay(t as object)
     hd = DeviceProfile_build(0, stick(), 0).DirectPlayProfiles[0]
-    eq(t, "containers", hd.Container, "mp4,m4v,mov,mkv")
+    eq(t, "no mkv: its start is slow", hd.Container, "mp4,m4v,mov")
+    eq(t, "mkv for Always Play Original", DeviceProfile_build(0, stick(), 0, true).DirectPlayProfiles[0].Container, "mp4,m4v,mov,mkv")
     eq(t, "a stick without HEVC offers h264 only", hd.VideoCodec, "h264")
     eq(t, "and AAC/MP3 only: never DTS or TrueHD", hd.AudioCodec, "aac,mp3")
     full = DeviceProfile_build(0, fourK(), 0).DirectPlayProfiles[0]

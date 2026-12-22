@@ -14,6 +14,7 @@ const brs = path.join(root, 'node_modules', '.bin', 'brs');
 // test file -> the transpiled module(s) it needs
 const suites = {
     'StreamQualityTests.brs': ['out/source/utils/StreamQuality.brs'],
+    'PlaybackAskTests.brs': ['out/source/utils/StreamQuality.brs', 'out/source/utils/PlaybackAsk.brs'],
     'ConfirmTests.brs': ['out/source/utils/Confirm.brs'],
     'NextEpisodeTests.brs': ['out/source/utils/NextEpisode.brs'],
     'ContinueWatchingTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/ContinueWatching.brs'],
@@ -27,7 +28,7 @@ const suites = {
     'PlexMapTests.brs': ['out/source/utils/UrlEncode.brs', 'out/source/utils/PlexMap.brs', 'out/source/utils/ContinueWatching.brs'],
     'PlexImagesTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/ImageUrl.brs'],
     'PlexApiTests.brs': ['out/components/tasks/PlexApi.brs'],
-    'PlexPlaybackTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/PlexPlayback.brs'],
+    'PlexPlaybackTests.brs': ['out/source/utils/PlexMap.brs', 'out/source/utils/StreamQuality.brs', 'out/source/utils/PlexPlayback.brs'],
     'SkipPillTests.brs': ['out/source/utils/SkipPill.brs'],
     'StreamLineTests.brs': ['out/source/utils/StreamLine.brs'],
     'AdminDashTests.brs': ['out/source/utils/AdminDash.brs', 'out/source/utils/Caps.brs', 'out/source/utils/Theme.brs'],

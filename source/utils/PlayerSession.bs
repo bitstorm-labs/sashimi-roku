@@ -157,6 +157,37 @@ namespace PlayerSession
         return playMethod = invalid or playMethod <> "Transcode"
     end function
 
+    ' What to do when a stream has loaded for another watchdog period (30 s)
+    ' without playing. ctx: { streamFormat, started, forced, originalOnly,
+    ' noCopy, waits (periods already allowed) }. started is this stream's, not the
+    ' item's: an mkv reopened mid-item (another audio track, subtitles off,
+    ' Try Again) reads its index all over again.
+    '   "stepDown"   the link can't carry it: a lower cap (or, when nothing is
+    '                lower, the error)
+    '   "transcode"  an mkv still reading its index (DeviceProfile.build): not
+    '                the link's fault, so the server's copy at full quality
+    '   "wait"       the same with nothing as good to go to, up to 90 s in all:
+    '                Always Play Original is on, or the server has no copy
+    '                (noCopy, off the stream answer: it would re-encode the
+    '                video, as Plex does HEVC). Then the error, or the
+    '                re-encode after all
+    function stallAction(ctx as object) as string
+        if ctx.started = true or ctx.streamFormat <> "mkv" then return "stepDown"
+        if (ctx.originalOnly = true or ctx.noCopy = true) and ctx.waits < 2 then return "wait"
+        if ctx.originalOnly = true or ctx.forced = true then return "stepDown"
+        return "transcode"
+    end function
+
+    ' Whether to keep Roku from drawing the file's own subtitles. The app has
+    ' the server burn in the one that is wanted, so a file played as it is has
+    ' none wanted, yet with captions on in Roku's settings the player draws
+    ' an mkv's text track over the viewer's Off. With no listed subtitle
+    ' (broadcast captions inside the video) Roku keeps doing its own.
+    function hidesFileSubtitles(playMethod as dynamic, streamFormat as dynamic, subtitleTracks as dynamic) as boolean
+        if isEncode(playMethod, streamFormat) or type(subtitleTracks) <> "roArray" then return false
+        return subtitleTracks.Count() > 0
+    end function
+
     ' ---- trickplay ----
 
     ' The largest bitmap Roku decodes into a texture: a sheet past it in

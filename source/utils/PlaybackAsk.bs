@@ -1,0 +1,98 @@
+import "pkg:/source/utils/StreamQuality.bs"
+
+' What JellyfinApi's doGetPlaybackStream decides around its PlaybackInfo
+' requests: pure, so tests/PlaybackAskTests.brs covers it off-device. `ms` is
+' a MediaSource as Jellyfin answers it.
+namespace PlaybackAsk
+
+    ' Whether to ask with no bitrate or size cap: Always Play Original, for
+    ' the file itself. Only Auto's cap is dropped: a quality the viewer picked
+    ' (picked, in the player or in Settings) wins over the setting. A
+    ' burned subtitle or a forced transcode re-encodes, which needs a cap.
+    function uncapped(originals as boolean, burnsSubtitle as boolean, forced as boolean, picked as boolean) as boolean
+        return originals and not burnsSubtitle and not forced and not picked
+    end function
+
+    ' The cap the player is told: none (0) for a stream asked for without one,
+    ' or Auto takes Auto's cap for this stream's and restarts it mid-film to
+    ' raise a quality that is already the file's.
+    function reportedCap(askedUncapped as boolean, capBps as integer) as integer
+        if askedUncapped then return 0
+        return capBps
+    end function
+
+    ' The audio stream the server plays: the one asked for, else its default;
+    ' invalid when the source lists no such stream.
+    function playedAudio(ms as object, asked as dynamic) as dynamic
+        index = asked
+        if index = invalid then index = ms.DefaultAudioStreamIndex
+        if index = invalid or type(ms.MediaStreams) <> "roArray" then return invalid
+        for each s in ms.MediaStreams
+            if s.Type = "Audio" and s.Index = index then return s
+        end for
+        return invalid
+    end function
+
+    ' Where a stream is in the file, from 0. Jellyfin counts external files
+    ' (subtitles, audio) first: one .srt beside an mkv makes its video stream
+    ' 1 and its first audio 2. invalid for a stream that isn't in the file.
+    function placeInFile(ms as object, stream as dynamic) as dynamic
+        if type(stream) <> "roAssociativeArray" or stream.IsExternal = true then return invalid
+        if not StreamQuality.isNumber(stream.Index) or type(ms.MediaStreams) <> "roArray" then return invalid
+        before = 0
+        for each s in ms.MediaStreams
+            if s.IsExternal = true and s.Index < stream.Index then before = before + 1
+        end for
+        return stream.Index - before
+    end function
+
+    ' Whether to ask again for the server's copy of a file it would send as it
+    ' is, because Roku would choose the audio (StreamQuality.mp4TrackUnsure).
+    ' Not for Dolby Vision without a base layer (Profile 5): whether it
+    ' survives the copy into HLS is unknown, and losing it turns the picture
+    ' green and purple, which is worse than the wrong track.
+    function wantsCopy(ms as object) as boolean
+        if ms.TranscodingUrl <> invalid and ms.TranscodingUrl <> "" then return false
+        if type(ms.MediaStreams) <> "roArray" then return false
+        audios = 0
+        for each s in ms.MediaStreams
+            if s.Type = "Audio" and s.IsExternal <> true then audios = audios + 1
+        end for
+        return StreamQuality.mp4TrackUnsure(ms.Container, audios) and not noCopy(ms)
+    end function
+
+    ' Whether a file the server sends as it is has no copy worth switching to
+    ' (PlayerSession.stallAction): only Profile 5, see wantsCopy. Jellyfin
+    ' copies H.264 and HEVC alike, and a file it direct-plays already meets
+    ' the profile's limits.
+    function noCopy(ms as object) as boolean
+        if type(ms.MediaStreams) <> "roArray" then return false
+        for each s in ms.MediaStreams
+            if s.Type = "Video" and s.VideoRangeType <> invalid and s.VideoRangeType = "DOVI" then return true
+        end for
+        return false
+    end function
+
+    ' Whether an answer re-encodes the video, from its TranscodingUrl.
+    function reencodes(answer as dynamic) as boolean
+        ms = firstSource(answer)
+        if ms = invalid or ms.TranscodingUrl = invalid or ms.TranscodingUrl = "" then return false
+        parts = ms.TranscodingUrl.Split("TranscodeReasons=")
+        if parts.Count() < 2 then return false
+        return StreamQuality.reencodesVideo(parts[1].Split("&")[0])
+    end function
+
+    ' Whether the copy asked for (wantsCopy) is one to play: a stream, with
+    ' the video untouched. Otherwise the file plays as before.
+    function isCopy(answer as dynamic) as boolean
+        ms = firstSource(answer)
+        if ms = invalid or ms.TranscodingUrl = invalid or ms.TranscodingUrl = "" then return false
+        return not reencodes(answer)
+    end function
+
+    function firstSource(answer as dynamic) as dynamic
+        if type(answer) <> "roAssociativeArray" or type(answer.MediaSources) <> "roArray" or answer.MediaSources.Count() = 0 then return invalid
+        return answer.MediaSources[0]
+    end function
+
+end namespace
