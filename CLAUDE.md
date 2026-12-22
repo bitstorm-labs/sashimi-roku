@@ -251,10 +251,27 @@ JellyfinApi/PlexApi handler; only a plugin route's 404 is an empty success.
 `SASHIMI_TEST_SUITE=<file> SASHIMI_TEST_MODULE=<brs>` runs one suite against a
 mutant build, to prove a test fails on the code it is meant to catch (a suite
 that loads several modules swaps only the one with the mutant's file name). Nothing that touches a SceneGraph node, the registry or the network
-can run there, so most of the app still has no coverage; don't add a test that
-only pretends to exercise those. Two interpreter traps: it exits 0 on a script
+can run there; that is what `tests/rig/` is for (below). Two interpreter traps: it exits 0 on a script
 error (the runner requires an explicit `ALL PASSED`), and a 10-digit integer
 literal is not an Integer there.
+
+`tests/rig/` is the task-thread harness, also part of `npm test`
+(`node tests/rig/run.js [suite]`). `roku.js` loads the whole staged app into the
+same interpreter and adds what it lacks: `roUrlTransfer` with scripted answers,
+the registry, a describable device, a clock that only moves when something
+waits, Task nodes and a field-only Video node. Its suites run the real code end
+to end: `JellyfinStreamTests` and `PlexStreamTests` (every PlaybackInfo / decision
+request a stream takes, second asks included, and the answer the player gets),
+`PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key)
+and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
+the Plex address race). A test scripts answers with `rig.on(method, urlPart,
+[...])`, lets the tasks work with `rig.run()` and reads what went out with
+`rig.sent(urlPart)`. Only `JellyfinApi` tasks run; timers fire when a test sets
+`fire`. A task handles its latest request per `run()`, and its answer reaches
+the screen after it has finished. It proves which requests go out and what the
+nodes are given, never that a Roku plays the stream or draws the screen.
+`SASHIMI_TEST_APP=<dir>` runs a suite on another staged app (a mutated copy of
+`out/`). Assigning to `m` inside a function works on a Roku but not in brs.
 
 Always run `npm run lint` and `npm test` before committing. Both must be clean.
 

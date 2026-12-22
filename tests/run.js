@@ -1,8 +1,8 @@
 // Runs the off-device BrightScript tests: `npm test` transpiles the project
 // (bsc) and this executes each tests/*Tests.brs against the transpiled module
 // it covers, using the @rokucommunity/brs interpreter. Only pure logic is
-// testable this way -- anything touching SceneGraph nodes, the registry or the
-// network still needs a real device.
+// testable this way -- what touches SceneGraph nodes, the registry or the
+// network is tests/rig/'s (rig/run.js), or needs a real device.
 const { spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
