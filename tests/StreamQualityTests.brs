@@ -366,15 +366,24 @@ sub testAudioProfile(t as object)
     eq(t, "unreadable entry", StreamQuality_dtsToOutput(yes, { "DTS": "" }, true), false)
     eq(t, "entry is no string", StreamQuality_dtsToOutput(yes, { "DTS": invalid }, true), false)
 
-    ' Opening the file: DTS in mkv on the server's track, the rest as before.
-    o = StreamQuality_staticOpen("mkv", { Codec: "dts", Index: 2 })
-    eq(t, "dts mkv", o.format + " " + o.audioTrack, "mkv 3")
-    o = StreamQuality_staticOpen("mkv", { Codec: "ac3", Index: 1 })
-    eq(t, "ac3 mkv", o.format + "|" + o.audioTrack, "mp4|")
-    o = StreamQuality_staticOpen("mov,mp4", { Codec: "dts", Index: 1 })
-    eq(t, "dts mp4", o.format + "|" + o.audioTrack, "mp4|")
+    ' Opening the file: an mkv as one, on the track the server chose.
+    o = StreamQuality_staticOpen("mkv", 2)
+    eq(t, "mkv", o.format + "|" + o.audioTrack, "mkv|3")
+    o = StreamQuality_staticOpen("MKV,webm", 1)
+    eq(t, "mkv in a list", o.format + "|" + o.audioTrack, "mkv|2")
     o = StreamQuality_staticOpen("mkv", invalid)
-    eq(t, "track unknown", o.format + "|" + o.audioTrack, "mp4|")
+    eq(t, "track unknown", o.format + "|" + o.audioTrack, "mkv|")
+    for each c in ["mp4", "m4v", "mov", "mov,mp4,m4a,3gp,3g2,mj2", invalid]
+        o = StreamQuality_staticOpen(c, 1)
+        eq(t, "opened as mp4", o.format + "|" + o.audioTrack, "mp4|")
+    end for
+
+    ' Only an mkv's track can be chosen.
+    eq(t, "mp4, two languages", StreamQuality_mp4TrackUnsure("mp4", 2), true)
+    eq(t, "ffprobe's mp4 list", StreamQuality_mp4TrackUnsure("mov,mp4,m4a", 3), true)
+    eq(t, "mp4, one track", StreamQuality_mp4TrackUnsure("mp4", 1), false)
+    eq(t, "mp4, no audio", StreamQuality_mp4TrackUnsure("mp4", 0), false)
+    eq(t, "mkv", StreamQuality_mp4TrackUnsure("mkv", 5), false)
 
     ' H.264: 8-bit, the usual profiles, the device's level (Jellyfin's 41).
     h = StreamQuality_h264Conditions(41)

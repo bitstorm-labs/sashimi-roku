@@ -831,6 +831,7 @@ namespace PlexApi
         }
         if request.subtitleStreamIndex <> invalid then o.subtitleStreamId = request.subtitleStreamIndex
         if request.audioStreamIndex <> invalid then o.audioStreamId = request.audioStreamIndex
+        o.trackUnsure = PlexPlayback.trackUnsure(md, o)
 
         r = PlexHttp.send("GET", "/video/:/transcode/universal/decision", PlexPlayback.decisionQuery(o))
         if not r.ok or PlexPlayback.refused(r.data)

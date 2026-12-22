@@ -1,4 +1,5 @@
 import "pkg:/source/utils/PlexMap.bs"
+import "pkg:/source/utils/StreamQuality.bs"
 
 ' Playback on a Plex server, as the getPlaybackStream answer the player
 ' already reads from the Jellyfin handler (doGetPlaybackStream). Pure: input
@@ -105,7 +106,7 @@ namespace PlexPlayback
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, noVideoCopy?,
     ' forceDirectPlay, subtitleStreamId?, audioStreamId?, offsetMs, clientId?,
-    ' audioCaps? }.
+    ' audioCaps?, trackUnsure? }.
     ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
     ' subtitles=none: with "burn" Plex burned the part's stored subtitle
     ' (the one this Roku had just picked, or another client's) whatever the
@@ -127,6 +128,9 @@ namespace PlexPlayback
         ' Always Play Original asks for the file, unless a burned subtitle
         ' needs the re-encode (the explicit choice wins, as on Jellyfin).
         if o.forceDirectPlay = true and not burn then directPlay = "1"
+        ' Not even then for a file Roku would play on the wrong track
+        ' (trackUnsure): the remux has the picked one, the video untouched.
+        if o.trackUnsure = true then directPlay = "0"
         offsetSec = 0
         if isNumber(o.offsetMs) and o.offsetMs > 0 then offsetSec = Int(o.offsetMs / 1000)
         q = {
@@ -191,7 +195,7 @@ namespace PlexPlayback
         if runTimeTicks = 0 then runTimeTicks = PlexMap.ticks(PlexMap.aa(md).duration)
 
         burn = isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0
-        canDirect = o.forceTranscode <> true and not burn and PlexMap.txt(src.PlexPartKey) <> ""
+        canDirect = o.forceTranscode <> true and o.trackUnsure <> true and not burn and PlexMap.txt(src.PlexPartKey) <> ""
         out = {
             url: ""
             streamFormat: "hls"
@@ -219,9 +223,9 @@ namespace PlexPlayback
         if canDirect and PlexMap.numOf(dc.directPlayDecisionCode) = 1000
             out.url = base + src.PlexPartKey + "?X-Plex-Token=" + escape(token)
             out.playMethod = "DirectPlay"
-            out.streamFormat = "mp4"
-            if LCase(PlexMap.txt(src.Container)) = "mkv" then out.streamFormat = "mkv"
-            out.audioTrack = directAudioTrack(md, o, out.defaultAudioIndex)
+            opened = StreamQuality.staticOpen(src.Container, audioPlace(md, o, out.defaultAudioIndex))
+            out.streamFormat = opened.format
+            out.audioTrack = opened.audioTrack
         else
             out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
             media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
@@ -414,26 +418,32 @@ namespace PlexPlayback
         return first
     end function
 
-    ' The Video node's id for the DTS track a direct-played mkv should start
-    ' on: the one asked for, else the server's. It is the mkv's track number,
-    ' the stream's place in the file (Plex's `index`, from 0) + 1, not Plex's
-    ' stream id. "" (Roku's own pick) for any other track, as on Jellyfin
-    ' (StreamQuality.staticOpen), or when the place is unknown.
-    function directAudioTrack(md as dynamic, o as object, defaultId as integer) as string
+    ' Where in the file the audio track to play is (Plex's `index`, from 0):
+    ' the one asked for, else the server's. invalid when Plex doesn't say.
+    ' Not to be confused with the stream id the tracks are listed under.
+    function audioPlace(md as dynamic, o as object, defaultId as integer) as dynamic
         want = defaultId
         if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
-        media = rawMedia(md, o)
-        if LCase(PlexMap.txt(media.container)) <> "mkv" then return ""
-        for each part in PlexMap.list(media.Part)
+        for each part in PlexMap.list(rawMedia(md, o).Part)
             if type(part) <> "roAssociativeArray" then continue for
             for each s in PlexMap.list(part.Stream)
                 if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and intOf(s.id) = want
-                    if LCase(PlexMap.txt(s.codec)) <> "dca" or not isNumber(s.index) then return ""
-                    return (Int(s.index) + 1).ToStr()
+                    if isNumber(s.index) then return Int(s.index)
+                    return invalid
                 end if
             end for
         end for
-        return ""
+        return invalid
+    end function
+
+    ' decisionQuery's trackUnsure (StreamQuality.mp4TrackUnsure).
+    function trackUnsure(md as dynamic, o as object) as boolean
+        src = sourceOf(md, o)
+        n = 0
+        for each s in PlexMap.list(src.MediaStreams)
+            if s.Type = "Audio" then n = n + 1
+        end for
+        return StreamQuality.mp4TrackUnsure(src.Container, n)
     end function
 
     ' The picture's display shape: Plex's Media.aspectRatio (display, so an

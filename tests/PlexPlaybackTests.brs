@@ -14,6 +14,7 @@ sub main()
     testTimeline(t)
     testSegmentsWhole(t)
     testDirectAudioTrack(t)
+    testTrackUnsure(t)
     testProfileExtra(t)
     testProbePart(t)
     testParamCase(t)
@@ -354,11 +355,29 @@ sub testDirectAudioTrack(t as object)
     o.Delete("audioStreamId")
     eq(t, "none asked: the server's", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "2")
     o.audioStreamId = 1004
-    eq(t, "ac3: roku's pick", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "")
+    eq(t, "any codec's track", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "4")
     o.audioStreamId = 1003
     eq(t, "hls carries one track", PlexPlayback_streamResult(transcodeDecision("copy"), md, "https://h", "TOKEN", o).audioTrack, "")
     md.Media[0].Part[0].Stream[2].Delete("index")
     eq(t, "place unknown", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "")
+end sub
+
+' An mp4 with two languages plays on a track Roku picks: remuxed instead.
+sub testTrackUnsure(t as object)
+    md = movie()
+    eq(t, "mkv", PlexPlayback_trackUnsure(md, opts()), false)
+    md.Media[0].container = "mp4"
+    eq(t, "mp4, two audio tracks", PlexPlayback_trackUnsure(md, opts()), true)
+    o = opts()
+    o.trackUnsure = true
+    o.forceDirectPlay = true
+    q = PlexPlayback_decisionQuery(o)
+    eq(t, "not direct, even Always Original", q.directPlay, "0")
+    eq(t, "the video is copied", q.directStream, "1")
+    eq(t, "no cap on an original", q.DoesExist("maxVideoBitrate"), false)
+    eq(t, "hls whatever the decision", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).streamFormat, "hls")
+    md.Media[0].Part[0].Stream.Delete(2)
+    eq(t, "mp4, one audio track", PlexPlayback_trackUnsure(md, opts()), false)
 end sub
 
 sub testProfileExtra(t as object)

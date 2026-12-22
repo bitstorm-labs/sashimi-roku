@@ -15,6 +15,8 @@ sub main()
     testErrorRetry(t)
     testSilentFile(t)
     testOriginalOnly(t)
+    testStallAction(t)
+    testHidesFileSubtitles(t)
     testStopReports(t)
     testEndOfPlayback(t)
 
@@ -201,6 +203,32 @@ sub testOriginalOnly(t as object)
     eq(t, "setting off", PlayerSession_originalOnly(false, "DirectPlay", false), false)
     eq(t, "burned subtitle", PlayerSession_originalOnly(true, "Transcode", false), false)
     eq(t, "Plex remux of a silent file", PlayerSession_originalOnly(true, "DirectStream", true), false)
+end sub
+
+function stalled(streamFormat as string, started as boolean, originalOnly as boolean, waits as integer) as object
+    return { streamFormat: streamFormat, started: started, forced: false, originalOnly: originalOnly, waits: waits }
+end function
+
+' An mkv that has not started after 30 s is reading its index.
+sub testStallAction(t as object)
+    eq(t, "hls: the link", PlayerSession_stallAction(stalled("hls", false, false, 0)), "stepDown")
+    eq(t, "mp4: the link", PlayerSession_stallAction(stalled("mp4", false, false, 0)), "stepDown")
+    eq(t, "mkv mid-play: the link", PlayerSession_stallAction(stalled("mkv", true, false, 0)), "stepDown")
+    eq(t, "mkv not started: the server's copy", PlayerSession_stallAction(stalled("mkv", false, false, 0)), "transcode")
+    eq(t, "originals only: wait", PlayerSession_stallAction(stalled("mkv", false, true, 0)), "wait")
+    eq(t, "and once more", PlayerSession_stallAction(stalled("mkv", false, true, 1)), "wait")
+    eq(t, "90 s is enough", PlayerSession_stallAction(stalled("mkv", false, true, 2)), "stepDown")
+    again = stalled("mkv", false, false, 0)
+    again.forced = true
+    eq(t, "one retry", PlayerSession_stallAction(again), "stepDown")
+end sub
+
+sub testHidesFileSubtitles(t as object)
+    subs = [{ index: 2 }]
+    eq(t, "file with subtitles", PlayerSession_hidesFileSubtitles("DirectPlay", "mkv", subs), true)
+    eq(t, "none listed: Roku's own", PlayerSession_hidesFileSubtitles("DirectPlay", "mp4", []), false)
+    eq(t, "server stream", PlayerSession_hidesFileSubtitles("Transcode", "hls", subs), false)
+    eq(t, "no list", PlayerSession_hidesFileSubtitles("DirectPlay", "mkv", invalid), false)
 end sub
 
 ' What closing the player tells the server. Back during "Loading..." has no

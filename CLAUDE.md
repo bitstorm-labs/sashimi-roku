@@ -381,6 +381,21 @@ library is the user's personal media.
 
 ## Platform traps that have bitten this codebase
 
+**Files played as they are (direct play), measured on the dev Roku, OS 16.**
+- An mkv must have `streamFormat = "mkv"`: opened as `mp4` it fails with -5.
+- An mkv starts slowly. Roku reads the file's whole index (Cues) before the
+  first frame, about 45 s per MB of it: 2 s to over 60 s, a median near 9 s,
+  against a few seconds for the server's HLS copy of the same streams. So the
+  Jellyfin profile offers mkv only for Always Play Original, and for DTS where
+  the output takes it.
+- In an mkv, `audioTrack` is the track number (stream index + 1). Without it
+  Roku goes by its own language setting, not the file's default.
+- An mp4, m4v or mov has no track list. Roku ignores `audioTrack` and the
+  file's default and plays the best codec in it, so a file with several audio
+  tracks is always remuxed (`StreamQuality.mp4TrackUnsure`).
+- With captions on, Roku draws an mkv's text subtitles itself.
+  `suppressCaptions` stops that.
+
 **`scaleToFit` centers the image inside its region.** Decorations anchored to
 the region's edges (fade masks, gradients) therefore miss the image's real edge
 and produce a hard seam. Fix: observe `loadStatus = "ready"` and read

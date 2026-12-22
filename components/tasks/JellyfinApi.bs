@@ -1897,10 +1897,12 @@ sub doGetPlaybackStream(request as object)
     url += "&MediaSourceId=" + UrlEncode.component(itemId)
     if request.subtitleStreamIndex <> invalid then url += "&SubtitleStreamIndex=" + str(request.subtitleStreamIndex).Trim()
     if request.audioStreamIndex <> invalid then url += "&AudioStreamIndex=" + str(request.audioStreamIndex).Trim()
+    originals = (request.forceDirectPlay <> invalid and request.forceDirectPlay = true)
+    deviceCaps = rokuCapabilities()
     body = {
         UserId: requestUserId()
         MaxStreamingBitrate: streamingBitrate
-        DeviceProfile: DeviceProfile.build(streamingBitrate, rokuCapabilities(), maxWidth)
+        DeviceProfile: DeviceProfile.build(streamingBitrate, deviceCaps, maxWidth, originals)
         EnableDirectPlay: true
         EnableDirectStream: true
         EnableTranscoding: true
@@ -1937,16 +1939,42 @@ sub doGetPlaybackStream(request as object)
     ' the server would return zero sources and playback fails with a generic
     ' error. The explicit subtitle choice wins over the global setting.
     subtitleNeedsTranscode = (request.subtitleStreamIndex <> invalid and request.subtitleStreamIndex >= 0)
-    if request.forceDirectPlay <> invalid and request.forceDirectPlay = true and not subtitleNeedsTranscode
+    if originals and not subtitleNeedsTranscode
         body.EnableTranscoding = false
     end if
+    ' Always Play Original has no bitrate or size cap, as on Plex: the server
+    ' transcodes a file above the cap even with transcoding off.
+    uncapped = originals and body.EnableDirectPlay
+    if uncapped
+        body.MaxStreamingBitrate = StreamQuality.originalsCapBps()
+        body.DeviceProfile = DeviceProfile.build(StreamQuality.originalsCapBps(), deviceCaps, 0, true)
+    end if
     result = Http.postJson(url, body)
+    ' A picture this Roku can't play has to be re-encoded all the same, and
+    ' that does keep to the cap.
+    if uncapped and reencodes(result)
+        body.MaxStreamingBitrate = streamingBitrate
+        body.DeviceProfile = DeviceProfile.build(streamingBitrate, deviceCaps, maxWidth, true)
+        result = Http.postJson(url, body)
+    end if
     if result = invalid or result.MediaSources = invalid or result.MediaSources.count() = 0
         m.top.response = { success: false, action: "getPlaybackStream", itemId: itemId }
         return
     end if
 
+    ' A file Roku would play on a track of its own choosing: ask again for
+    ' the server's copy of it with the right one, whatever the setting.
     ms = result.MediaSources[0]
+    if (ms.TranscodingUrl = invalid or ms.TranscodingUrl = "") and StreamQuality.mp4TrackUnsure(ms.Container, audioStreamCount(ms))
+        body.EnableDirectPlay = false
+        body.EnableDirectStream = false
+        body.EnableTranscoding = true
+        remux = Http.postJson(url, body)
+        if remux <> invalid and remux.MediaSources <> invalid and remux.MediaSources.count() > 0 and remux.MediaSources[0].TranscodingUrl <> invalid
+            result = remux
+            ms = result.MediaSources[0]
+        end if
+    end if
     playSessionId = ""
     if result.PlaySessionId <> invalid then playSessionId = result.PlaySessionId
 
@@ -1961,7 +1989,9 @@ sub doGetPlaybackStream(request as object)
         playMethod = "Transcode"
     else if ms.DirectStreamUrl <> invalid and ms.DirectStreamUrl <> ""
         streamUrl = resolveServerPath(ms.DirectStreamUrl)
-        streamFormat = "mp4"
+        opened = StreamQuality.staticOpen(ms.Container, playedAudio(ms, request.audioStreamIndex))
+        streamFormat = opened.format
+        audioTrack = opened.audioTrack
         playMethod = "DirectStream"
     else
         msId = ""
@@ -2129,15 +2159,33 @@ sub doGetPlaybackStream(request as object)
     }
 end sub
 
-' The audio stream the server plays: the one asked for, else its default.
+' The index of the audio stream the server plays: the one asked for, else its
+' default; invalid when the source lists no such stream.
 function playedAudio(ms as object, asked as dynamic) as dynamic
     index = asked
     if index = invalid then index = ms.DefaultAudioStreamIndex
     if index = invalid or ms.MediaStreams = invalid then return invalid
     for each s in ms.MediaStreams
-        if s.Type = "Audio" and s.Index = index then return s
+        if s.Type = "Audio" and s.Index = index then return s.Index
     end for
     return invalid
+end function
+
+' Whether a PlaybackInfo answer is a stream with the video re-encoded.
+function reencodes(result as dynamic) as boolean
+    if result = invalid or result.MediaSources = invalid or result.MediaSources.count() = 0 then return false
+    transcodingUrl = result.MediaSources[0].TranscodingUrl
+    if transcodingUrl = invalid or transcodingUrl = "" then return false
+    return StreamQuality.reencodesVideo(urlStringParam(transcodingUrl, "TranscodeReasons"))
+end function
+
+function audioStreamCount(ms as object) as integer
+    n = 0
+    if ms.MediaStreams = invalid then return n
+    for each s in ms.MediaStreams
+        if s.Type = "Audio" then n = n + 1
+    end for
+    return n
 end function
 
 ' Extract an integer query-string parameter (e.g. VideoBitrate) from a URL.
