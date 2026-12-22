@@ -7,10 +7,10 @@ namespace PlaybackAsk
 
     ' Whether to ask with no bitrate or size cap: Always Play Original, for
     ' the file itself. Only Auto's cap is dropped: a quality the viewer picked
-    ' (pickedBps, here or in Settings; 0 = Auto) wins over the setting. A
+    ' (picked, in the player or in Settings) wins over the setting. A
     ' burned subtitle or a forced transcode re-encodes, which needs a cap.
-    function uncapped(originals as boolean, burnsSubtitle as boolean, forced as boolean, pickedBps as integer) as boolean
-        return originals and not burnsSubtitle and not forced and pickedBps <= 0
+    function uncapped(originals as boolean, burnsSubtitle as boolean, forced as boolean, picked as boolean) as boolean
+        return originals and not burnsSubtitle and not forced and not picked
     end function
 
     ' The cap the player is told: none (0) for a stream asked for without one,
@@ -57,9 +57,20 @@ namespace PlaybackAsk
         audios = 0
         for each s in ms.MediaStreams
             if s.Type = "Audio" and s.IsExternal <> true then audios = audios + 1
-            if s.Type = "Video" and s.VideoRangeType <> invalid and s.VideoRangeType = "DOVI" then return false
         end for
-        return StreamQuality.mp4TrackUnsure(ms.Container, audios)
+        return StreamQuality.mp4TrackUnsure(ms.Container, audios) and not noCopy(ms)
+    end function
+
+    ' Whether a file the server sends as it is has no copy worth switching to
+    ' (PlayerSession.stallAction): only Profile 5, see wantsCopy. Jellyfin
+    ' copies H.264 and HEVC alike, and a file it direct-plays already meets
+    ' the profile's limits.
+    function noCopy(ms as object) as boolean
+        if type(ms.MediaStreams) <> "roArray" then return false
+        for each s in ms.MediaStreams
+            if s.Type = "Video" and s.VideoRangeType <> invalid and s.VideoRangeType = "DOVI" then return true
+        end for
+        return false
     end function
 
     ' Whether an answer re-encodes the video, from its TranscodingUrl.

@@ -826,7 +826,7 @@ namespace PlexApi
             noVideoCopy: request.allowVideoStreamCopy = false
             forceDirectPlay: request.forceDirectPlay = true
             ' A quality the viewer picked wins over Always Play Original.
-            pickedCap: request.maxBitrate <> invalid and request.maxBitrate > 0
+            pickedCap: request.qualityPicked = true
             offsetMs: 0
             clientId: SeerrStore.plexClientId()
             audioCaps: rokuCapabilities()
@@ -840,6 +840,7 @@ namespace PlexApi
         ' re-encode the video): the file, as it played before.
         if o.asCopy and not (r.ok and PlexPlayback.isCopy(r.data))
             o.asCopy = false
+            o.copyRefused = true
             o.sessionId = CreateObject("roDeviceInfo").GetRandomUUID()
             r = PlexHttp.send("GET", "/video/:/transcode/universal/decision", PlexPlayback.decisionQuery(o))
         end if

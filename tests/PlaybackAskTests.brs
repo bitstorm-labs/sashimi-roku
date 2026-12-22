@@ -21,11 +21,11 @@ sub eq(t as object, name as string, actual as dynamic, expected as dynamic)
 end sub
 
 sub testUncapped(t as object)
-    eq(t, "originals on Auto", PlaybackAsk_uncapped(true, false, false, 0), true)
-    eq(t, "a picked quality wins", PlaybackAsk_uncapped(true, false, false, 8000000), false)
-    eq(t, "burned subtitle", PlaybackAsk_uncapped(true, true, false, 0), false)
-    eq(t, "forced transcode", PlaybackAsk_uncapped(true, false, true, 0), false)
-    eq(t, "setting off", PlaybackAsk_uncapped(false, false, false, 0), false)
+    eq(t, "originals on Auto", PlaybackAsk_uncapped(true, false, false, false), true)
+    eq(t, "a picked quality wins", PlaybackAsk_uncapped(true, false, false, true), false)
+    eq(t, "burned subtitle", PlaybackAsk_uncapped(true, true, false, false), false)
+    eq(t, "forced transcode", PlaybackAsk_uncapped(true, false, true, false), false)
+    eq(t, "setting off", PlaybackAsk_uncapped(false, false, false, false), false)
     eq(t, "no cap to raise", PlaybackAsk_reportedCap(true, 11000000), 0)
     eq(t, "the cap in force", PlaybackAsk_reportedCap(false, 11000000), 11000000)
 end sub
@@ -79,7 +79,9 @@ sub testWantsCopy(t as object)
     p5 = mp4(2)
     p5.MediaStreams[0].VideoRangeType = "DOVI"
     eq(t, "Dolby Vision Profile 5 stays", PlaybackAsk_wantsCopy(p5), false)
+    eq(t, "and has no copy to switch to", PlaybackAsk_noCopy(p5), true)
     p5.MediaStreams[0].VideoRangeType = "DOVIWithHDR10"
+    eq(t, "any other file has", PlaybackAsk_noCopy(p5), false)
     eq(t, "with a base layer it can go", PlaybackAsk_wantsCopy(p5), true)
 end sub
 

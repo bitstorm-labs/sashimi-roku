@@ -109,7 +109,7 @@ namespace PlexPlayback
     ' (the same session). o: { key, sessionId, partId?, mediaIndex,
     ' maxBitrateKbps, maxWidth, maxHeight, forceTranscode, noVideoCopy?,
     ' forceDirectPlay, subtitleStreamId?, audioStreamId?, offsetMs, clientId?,
-    ' audioCaps?, asCopy?, pickedCap? }.
+    ' audioCaps?, asCopy?, pickedCap?, copyRefused? }.
     ' subtitleStreamId -1 (the player's "off") is Plex's 0 = none, and
     ' subtitles=none: with "burn" Plex burned the part's stored subtitle
     ' (the one this Roku had just picked, or another client's) whatever the
@@ -219,6 +219,7 @@ namespace PlexPlayback
             sourceBitrate: srcBitrate
             videoCopied: true
             audioTrack: "" ' the Video node's track id; "" = Roku's own pick
+            noCopy: false ' the file, with no copy to switch to (stallAction)
             trickplay: invalid
         }
         ' 0 without a cap, so Auto doesn't restart it to raise the quality.
@@ -230,6 +231,7 @@ namespace PlexPlayback
             opened = StreamQuality.staticOpen(src.Container, audioPlace(md, o, out.defaultAudioIndex))
             out.streamFormat = opened.format
             out.audioTrack = opened.audioTrack
+            out.noCopy = noCopy(md, o)
         else
             out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
             media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
@@ -472,6 +474,18 @@ namespace PlexPlayback
         return StreamQuality.mp4TrackUnsure(src.Container, n)
     end function
 
+    ' Whether a file sent as it is has no copy to switch to: Plex refused or
+    ' would have re-encoded it (copyRefused), it is Profile 5, or its video is
+    ' anything but H.264, the one codec Plex copies. The codec is checked too
+    ' because a DTS file is sent without asking for a copy.
+    function noCopy(md as dynamic, o as object) as boolean
+        if o.copyRefused = true or isProfile5(md, o) then return true
+        for each s in PlexMap.list(sourceOf(md, o).MediaStreams)
+            if s.Type = "Video" then return LCase(s.Codec) <> "h264"
+        end for
+        return false
+    end function
+
     function isProfile5(md as dynamic, o as object) as boolean
         for each part in PlexMap.list(rawMedia(md, o).Part)
             if type(part) <> "roAssociativeArray" then continue for
@@ -497,10 +511,11 @@ namespace PlexPlayback
     end function
 
     ' Always Play Original without a cap: not with a quality the viewer
-    ' picked, nor a burned subtitle.
+    ' picked, a burned subtitle, or a forced transcode (Auto stepping down a
+    ' stream that is converted anyway has to be able to).
     function uncapped(o as object) as boolean
         if isNumber(o.subtitleStreamId) and o.subtitleStreamId > 0 then return false
-        return o.forceDirectPlay = true and o.pickedCap <> true
+        return o.forceDirectPlay = true and o.pickedCap <> true and o.forceTranscode <> true
     end function
 
     ' The picture's display shape: Plex's Media.aspectRatio (display, so an

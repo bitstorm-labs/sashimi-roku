@@ -378,6 +378,11 @@ sub testAudioProfile(t as object)
         eq(t, "opened as mp4", o.format + "|" + o.audioTrack, "mp4|")
     end for
 
+    ' A picked quality, as opposed to Auto moving its own cap.
+    eq(t, "picked in the player", StreamQuality_viewerPicked(8000000, 0), true)
+    eq(t, "the Settings maximum", StreamQuality_viewerPicked(0, 20000000), true)
+    eq(t, "Auto", StreamQuality_viewerPicked(0, 0), false)
+
     ' Only an mkv's track can be chosen.
     eq(t, "mp4, two languages", StreamQuality_mp4TrackUnsure("mp4", 2), true)
     eq(t, "ffprobe's mp4 list", StreamQuality_mp4TrackUnsure("mov,mp4,m4a", 3), true)

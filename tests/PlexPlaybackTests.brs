@@ -15,6 +15,7 @@ sub main()
     testSegmentsWhole(t)
     testDirectAudioTrack(t)
     testWantsCopy(t)
+    testNoCopy(t)
     testUncapped(t)
     testProfileExtra(t)
     testProbePart(t)
@@ -414,12 +415,31 @@ sub testWantsCopy(t as object)
     eq(t, "no answer", PlexPlayback_isCopy(invalid), false)
 end sub
 
+' What the stall watchdog hears about a file sent as it is.
+sub testNoCopy(t as object)
+    md = movie()
+    o = opts()
+    eq(t, "hevc: Plex re-encodes it", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).noCopy, true)
+    eq(t, "a stream already", PlexPlayback_streamResult(transcodeDecision("copy"), md, "https://h", "TOKEN", o).noCopy, false)
+    md.Media[0].Part[0].Stream[0].codec = "h264"
+    eq(t, "h264 (a dts file): there is one", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).noCopy, false)
+    o.copyRefused = true
+    eq(t, "refused", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).noCopy, true)
+    o.copyRefused = false
+    md.Media[0].Part[0].Stream[0].DOVIPresent = true
+    md.Media[0].Part[0].Stream[0].DOVIProfile = 5
+    eq(t, "Dolby Vision Profile 5", PlexPlayback_noCopy(md, o), true)
+end sub
+
 ' Always Play Original drops Auto's cap, not one the viewer picked.
 sub testUncapped(t as object)
     o = opts()
     o.forceDirectPlay = true
     eq(t, "original: no cap", PlexPlayback_decisionQuery(o).DoesExist("maxVideoBitrate"), false)
     eq(t, "and none reported", PlexPlayback_streamResult(transcodeDecision("copy"), movie(), "https://h", "TOKEN", o).capBps, 0)
+    o.forceTranscode = true
+    eq(t, "a step-down keeps its cap", PlexPlayback_decisionQuery(o).maxVideoBitrate, "8000")
+    o.forceTranscode = false
     o.pickedCap = true
     q = PlexPlayback_decisionQuery(o)
     eq(t, "picked quality wins", q.maxVideoBitrate, "8000")

@@ -486,6 +486,12 @@ namespace StreamQuality
         return cap
     end function
 
+    ' Whether the viewer chose the quality, in the player or in Settings. Not
+    ' readable off requestCapBps, which also carries Auto's own steps.
+    function viewerPicked(pickBps as integer, settingsBps as integer) as boolean
+        return pickBps > 0 or settingsBps > 0
+    end function
+
     function sustainedUpgrade(ctx as object) as integer
         if not ctx.isAuto or not ctx.isTranscoding then return -1
         if ctx.sourceBps <= 0 or ctx.activeCap <= 0 or ctx.sustainedBps <= 0 then return -1

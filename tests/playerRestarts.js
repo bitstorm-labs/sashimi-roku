@@ -59,6 +59,11 @@ if (at(ready, /^m\.streamStarted = false$/) === -1) problems.push('onStreamReady
 if (at(subs.onVideoState, /^m\.streamStarted = true$/) === -1) problems.push('onVideoState() must set m.streamStarted on playing');
 if (at(subs.onBufferTimer, /^started: m\.streamStarted$/) === -1) problems.push('onBufferTimer() must pass m.streamStarted to stallAction');
 
+if (at(ready, /^m\.noCopy = \(r\.noCopy = true\)$/) === -1) problems.push('onStreamReady() must take noCopy off the answer');
+if (at(subs.onBufferTimer, /^noCopy: m\.noCopy$/) === -1) problems.push('onBufferTimer() must pass m.noCopy to stallAction');
+// Auto's own steps travel as maxBitrate too, so the servers are told apart.
+if (at(subs.requestStream, /^req\.qualityPicked = StreamQuality\.viewerPicked\(/) === -1) problems.push('requestStream() must say whether the viewer picked the quality');
+
 if (problems.length) {
     for (const p of problems) console.error('playerRestarts: ' + p);
     process.exit(1);

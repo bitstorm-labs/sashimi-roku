@@ -218,6 +218,13 @@ sub testStallAction(t as object)
     eq(t, "originals only: wait", PlayerSession_stallAction(stalled("mkv", false, true, 0)), "wait")
     eq(t, "and once more", PlayerSession_stallAction(stalled("mkv", false, true, 1)), "wait")
     eq(t, "90 s is enough", PlayerSession_stallAction(stalled("mkv", false, true, 2)), "stepDown")
+    hevc = stalled("mkv", false, false, 0)
+    hevc.noCopy = true
+    eq(t, "no copy: wait", PlayerSession_stallAction(hevc), "wait")
+    hevc.waits = 1
+    eq(t, "no copy: once more", PlayerSession_stallAction(hevc), "wait")
+    hevc.waits = 2
+    eq(t, "no copy, 90 s: the re-encode", PlayerSession_stallAction(hevc), "transcode")
     again = stalled("mkv", false, false, 0)
     again.forced = true
     eq(t, "one retry", PlayerSession_stallAction(again), "stepDown")
