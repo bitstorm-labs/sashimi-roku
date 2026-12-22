@@ -147,6 +147,16 @@ namespace PlayerSession
         return ctx.audioFormat <> invalid and ctx.audioFormat = "none"
     end function
 
+    ' Whether errors and stalls are left alone because the viewer asked for the
+    ' file as it is (Always Play Original): not once the stream is a transcode
+    ' (a burned subtitle overrides the setting), nor after a silent file was
+    ' converted. The latter has to be said: Plex calls that stream
+    ' "DirectStream" when it copies the video.
+    function originalOnly(setting as boolean, playMethod as dynamic, silentRetry as boolean) as boolean
+        if not setting or silentRetry then return false
+        return playMethod = invalid or playMethod <> "Transcode"
+    end function
+
     ' ---- trickplay ----
 
     ' The largest bitmap Roku decodes into a texture: a sheet past it in

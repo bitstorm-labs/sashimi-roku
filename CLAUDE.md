@@ -232,6 +232,10 @@ viewer chose it (`Seerr.signInRefusal`). `tests/manifest.js` (part of
 sashimi.zip, and the release job, which ships that exact tested zip rather
 than rebuilding the tag, adds `--tag`) fails unless the manifest says
 `bs_const=DEBUG=false` and its version matches package.json and the tag.
+`tests/playerRestarts.js` reads PlayerScreen for the shape of a stream
+restart: every one goes through `restartFrom` (start point, stop the node, then
+ask), each new item calls `resetRetries`, and `audioTrack` is set after the
+content (Roku drops it when set before).
 `npm run deploy` is `scripts/sideload.js` (the dev password stays in the
 environment, off any command line); `scripts/package-signed.sh` quotes its
 passwords for curl's config with `scripts/curlcfg.sh` (`tests/curlcfg.js`

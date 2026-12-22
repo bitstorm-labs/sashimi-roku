@@ -14,6 +14,7 @@ sub main()
     testTrickplayFitsTexture(t)
     testErrorRetry(t)
     testSilentFile(t)
+    testOriginalOnly(t)
     testStopReports(t)
     testEndOfPlayback(t)
 
@@ -193,6 +194,13 @@ sub testSilentFile(t as object)
     hls.playMethod = "DirectStream"
     hls.streamFormat = "hls"
     eq(t, "not a transcode", PlayerSession_silentFile(hls), false)
+end sub
+
+sub testOriginalOnly(t as object)
+    eq(t, "the file itself", PlayerSession_originalOnly(true, "DirectPlay", false), true)
+    eq(t, "setting off", PlayerSession_originalOnly(false, "DirectPlay", false), false)
+    eq(t, "burned subtitle", PlayerSession_originalOnly(true, "Transcode", false), false)
+    eq(t, "Plex remux of a silent file", PlayerSession_originalOnly(true, "DirectStream", true), false)
 end sub
 
 ' What closing the player tells the server. Back during "Loading..." has no

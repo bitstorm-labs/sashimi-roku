@@ -211,6 +211,7 @@ namespace PlexPlayback
             capBps: 0
             sourceBitrate: srcBitrate
             videoCopied: true
+            audioTrack: "" ' the Video node's track id; "" = Roku's own pick
             trickplay: invalid
         }
         if isNumber(o.maxBitrateKbps) and o.maxBitrateKbps > 0 then out.capBps = Int(o.maxBitrateKbps) * 1000
@@ -220,6 +221,7 @@ namespace PlexPlayback
             out.playMethod = "DirectPlay"
             out.streamFormat = "mp4"
             if LCase(PlexMap.txt(src.Container)) = "mkv" then out.streamFormat = "mkv"
+            out.audioTrack = directAudioTrack(md, o, out.defaultAudioIndex)
         else
             out.url = base + "/video/:/transcode/universal/start.m3u8?" + queryString(decisionQuery(o)) + "&X-Plex-Token=" + escape(token)
             media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(dc.Metadata)).Media))
@@ -410,6 +412,28 @@ namespace PlexPlayback
             end if
         end for
         return first
+    end function
+
+    ' The Video node's id for the DTS track a direct-played mkv should start
+    ' on: the one asked for, else the server's. It is the mkv's track number,
+    ' the stream's place in the file (Plex's `index`, from 0) + 1, not Plex's
+    ' stream id. "" (Roku's own pick) for any other track, as on Jellyfin
+    ' (StreamQuality.staticOpen), or when the place is unknown.
+    function directAudioTrack(md as dynamic, o as object, defaultId as integer) as string
+        want = defaultId
+        if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
+        media = rawMedia(md, o)
+        if LCase(PlexMap.txt(media.container)) <> "mkv" then return ""
+        for each part in PlexMap.list(media.Part)
+            if type(part) <> "roAssociativeArray" then continue for
+            for each s in PlexMap.list(part.Stream)
+                if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and intOf(s.id) = want
+                    if LCase(PlexMap.txt(s.codec)) <> "dca" or not isNumber(s.index) then return ""
+                    return (Int(s.index) + 1).ToStr()
+                end if
+            end for
+        end for
+        return ""
     end function
 
     ' The picture's display shape: Plex's Media.aspectRatio (display, so an

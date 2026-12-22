@@ -13,6 +13,7 @@ sub main()
     testPaywallMessage(t)
     testTimeline(t)
     testSegmentsWhole(t)
+    testDirectAudioTrack(t)
     testProfileExtra(t)
     testProbePart(t)
     testParamCase(t)
@@ -336,6 +337,28 @@ sub testSegmentsWhole(t as object)
     eq(t, "start floor", s[0].startSec, 12)
     eq(t, "end ceil", s[0].endSec, 81)
     eq(t, "type", s[0].segType, "Introduction")
+end sub
+
+' The Video node gets the mkv's track number, not Plex's stream id.
+sub testDirectAudioTrack(t as object)
+    md = movie()
+    md.Media[0].Part[0].Stream = [
+        { id: 1001, streamType: 1, index: 0, codec: "h264", width: 1920, height: 1080 }
+        { id: 1002, streamType: 2, index: 1, codec: "dca", channels: 6, default: true, selected: true }
+        { id: 1003, streamType: 2, index: 2, codec: "dca", channels: 6 }
+        { id: 1004, streamType: 2, index: 3, codec: "ac3", channels: 6 }
+    ]
+    o = opts()
+    o.audioStreamId = 1003
+    eq(t, "the second dts track", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "3")
+    o.Delete("audioStreamId")
+    eq(t, "none asked: the server's", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "2")
+    o.audioStreamId = 1004
+    eq(t, "ac3: roku's pick", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "")
+    o.audioStreamId = 1003
+    eq(t, "hls carries one track", PlexPlayback_streamResult(transcodeDecision("copy"), md, "https://h", "TOKEN", o).audioTrack, "")
+    md.Media[0].Part[0].Stream[2].Delete("index")
+    eq(t, "place unknown", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", o).audioTrack, "")
 end sub
 
 sub testProfileExtra(t as object)
