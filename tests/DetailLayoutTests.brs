@@ -6,6 +6,19 @@
 sub main()
     t = { passed: 0, failed: 0 }
 
+    ' The show's logo starts on the left margin whatever its shape (it was
+    ' centred in its box), and the lines under it start below the drawn logo.
+    for each size in [[1240, 220], [800, 310], [500, 500], [1240, 1000]]
+        place = DetailLayout_logoBox(size[0], size[1])
+        scale = 760.0 / size[0]
+        if 210.0 / size[1] < scale then scale = 210.0 / size[1]
+        left = place.x + (760 - size[0] * scale) / 2
+        ok(t, "logo on the left margin", Abs(left - 60) <= 1)
+        ok(t, "logo bottom inside its box", place.bottom > 60 and place.bottom <= 270)
+    end for
+    eq(t, "no bitmap yet: the whole box", DetailLayout_logoBox(0, 0).bottom, 270)
+    eq(t, "no bitmap yet: unmoved", DetailLayout_logoBox(invalid, invalid).x, 60)
+
     r = DetailLayout_spotlight()
     eq(t, "flush right", r.x + r.w, 1920)
     eq(t, "the Spotlight list page's region", r.x, 560)

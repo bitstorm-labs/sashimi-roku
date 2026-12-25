@@ -26,7 +26,7 @@
              makes dark posters read as square-cornered). -->
         <MaskGroup id="posterMask" maskUri="pkg:/images/poster_mask_r12.png"
                    maskSize="[210, 315]" scaleRotateCenter="[105, 157]">
-            <Rectangle id="cardBg" width="210" height="315" color="#121215" />
+            <Rectangle id="cardBg" width="210" height="315" color="#121215" opacity="0.99" />
             <Poster
                 id="posterImage"
                 width="210"
@@ -47,7 +47,7 @@
              The colored bg lives in a rounded mask so its corners match the card. -->
         <MaskGroup id="qualityMask" maskUri="pkg:/images/badge_mask_r6.png"
                    maskSize="[50, 30]" translation="[152, 277]" visible="false">
-            <Rectangle id="qualityBg" width="50" height="30" color="#0A0A10C8" />
+            <Rectangle id="qualityBg" width="50" height="30" color="#0A0A10C8" opacity="0.99" />
         </MaskGroup>
         <Label id="qualityLabel" text="" color="#FFFFFFFF" horizAlign="center" vertAlign="center"
                width="50" height="30" translation="[152, 277]" visible="false">
@@ -57,7 +57,7 @@
              Same rounded mask + dark slate as the quality chip, mirrored. -->
         <MaskGroup id="ratingMask" maskUri="pkg:/images/badge_mask_r6.png"
                    maskSize="[88, 30]" translation="[8, 277]" visible="false">
-            <Rectangle id="ratingBg" width="88" height="30" color="#0A0A10C8" />
+            <Rectangle id="ratingBg" width="88" height="30" color="#0A0A10C8" opacity="0.99" />
         </MaskGroup>
         <Poster id="tmdbLogo" uri="pkg:/images/tmdb_logo_tv.png" width="34" height="24"
                 translation="[16, 280]" visible="false" />

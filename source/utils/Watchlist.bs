@@ -403,7 +403,9 @@ namespace Watchlist
     ' ---------- The Lists page card ----------
 
     function cardMeta(count as integer) as string
-        return tr("Private") + " " + Chr(183) + " " + count.ToStr()
+        titles = tr("%1 titles").Replace("%1", count.ToStr())
+        if count = 1 then titles = tr("1 title")
+        return tr("Private") + " " + Chr(183) + " " + titles
     end function
 
     ' Same rule as ListsModel.coverArt: the first three drawable entries. A

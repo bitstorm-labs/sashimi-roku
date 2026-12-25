@@ -15,6 +15,23 @@ namespace DetailLayout
         return 734
     end function
 
+    ' Where the show's logo goes: { x, bottom } for the 760x210 Poster at
+    ' y = 60. scaleToFit centres the bitmap in that box, so a square-ish logo
+    ' floated 200px right of everything under it; the box moves left by the
+    ' empty strip so the logo starts on the page's left margin.
+    function logoBox(bitmapW as dynamic, bitmapH as dynamic) as object
+        margin = 60
+        top = 60
+        w = 760.0
+        h = 210.0
+        if bitmapW = invalid or bitmapH = invalid or bitmapW <= 0 or bitmapH <= 0
+            return { x: margin, bottom: top + Int(h) }
+        end if
+        scale = w / bitmapW
+        if h / bitmapH < scale then scale = h / bitmapH
+        return { x: margin - Int((w - bitmapW * scale) / 2), bottom: top + Int((h + bitmapH * scale) / 2) }
+    end function
+
     ' The backdrop's region: { x, w, h } in screen pixels, 16:9, flush with
     ' the top-right corner.
     function spotlight() as object

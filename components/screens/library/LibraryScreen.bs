@@ -21,7 +21,7 @@ sub init()
     m.top.findNode("retryLabel").text = tr("Retry")
     m.loadingLabel.text = tr("Loading...")
     m.shuffleLabel = m.top.findNode("shuffleLabel")
-    m.top.findNode("retryBg").color = Theme.accent(m.global.serverKind)
+    m.top.findNode("retryBg").blendColor = Theme.accent(m.global.serverKind)
     m.top.findNode("retryLabel").color = Theme.onAccent(m.global.serverKind)
     m.statusLabel = m.top.findNode("statusLabel")
     m.retryBtn = m.top.findNode("retryBtn")
@@ -183,7 +183,7 @@ sub applyContentWidth()
     m.alphaGroup.translation = [contentWidth - 200, 120]
     m.loadingLabel.width = contentWidth
     m.statusLabel.width = contentWidth
-    m.retryBtn.translation = [(contentWidth - 200) / 2, 560]
+    m.retryBtn.translation = [(contentWidth - 280) / 2, 560]
 end sub
 
 ' ---------- Serialized request queue ----------
@@ -706,11 +706,11 @@ end function
 ' Toggle focus/highlight between the header Shuffle button and the grid.
 sub focusShuffle(on as boolean)
     if on
-        m.shuffleBg.color = Theme.accent(m.global.serverKind)
+        m.shuffleBg.blendColor = Theme.accent(m.global.serverKind)
         m.shuffleLabel.color = Theme.onAccent(m.global.serverKind)
         m.shuffleBtn.setFocus(true)
     else
-        m.shuffleBg.color = "#2A2A33FF"
+        m.shuffleBg.blendColor = "#2A2A33FF"
         m.shuffleLabel.color = "#FFFFFFFF"
         m.posterGrid.setFocus(true)
     end if

@@ -255,7 +255,8 @@ sub testAutoLink(t as object)
 end sub
 
 sub testCover(t as object)
-    eq(t, "card meta", Watchlist_cardMeta(3), "Private " + Chr(183) + " 3")
+    eq(t, "card meta", Watchlist_cardMeta(3), "Private " + Chr(183) + " 3 titles")
+    eq(t, "card meta, one", Watchlist_cardMeta(1), "Private " + Chr(183) + " 1 title")
     five = [entry("a", "Movie", "x", "1"), entry("b", "Movie", "y", "2"), entry("c", "Movie", "z", "3"), entry("d", "Movie", "w", "4"), entry("e", "Movie", "v", "5")]
     eq(t, "the first three of five", Watchlist_coverSources(five).count(), 3)
     two = [entry("a", "Movie", "x", "1"), entry("b", "Movie", "y", "2")]
