@@ -39,7 +39,7 @@ sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
     m.top.findNode("endsAtLabel").color = Theme.accent(kind)
-    m.top.findNode("errorRetryBg").color = Theme.accent(kind)
+    m.top.findNode("errorRetryBg").blendColor = Theme.accent(kind)
     m.top.findNode("errorRetryLabel").color = Theme.onAccent(kind)
     m.top.findNode("errorRetryLabel").text = tr("Retry")
     m.top.findNode("loadingLabel").text = tr("Loading...")
@@ -861,22 +861,10 @@ sub renderSeasonInfo()
     m.seasonInfoLabel.visible = (info <> "")
 end sub
 
-' Real rendered bottom of the series logo. scaleToFit fits the decoded bitmap
-' inside the 760x210 box at [60,60] and centers it vertically, so the bottom
-' depends on the logo's aspect. Falls back to the full box bottom before the
-' bitmap is known.
+' Real rendered bottom of the series logo (DetailLayout.logoBox). Falls back to
+' the full box bottom before the bitmap is known.
 function seriesLogoBottom() as integer
-    boxTop = 60
-    boxH = 210
-    bw = m.logoImage.bitmapWidth
-    bh = m.logoImage.bitmapHeight
-    renderedH = boxH
-    if bw > 0 and bh > 0
-        scale = 760.0 / bw
-        if (boxH * 1.0) / bh < scale then scale = (boxH * 1.0) / bh
-        renderedH = bh * scale
-    end if
-    return boxTop + Int((boxH + renderedH) / 2)
+    return DetailLayout.logoBox(m.logoImage.bitmapWidth, m.logoImage.bitmapHeight).bottom
 end function
 
 ' Give the overview a 4th line when there's room to the RowList at y=734,
@@ -1103,6 +1091,7 @@ end sub
 sub applyLogoState()
     if m.logoImage.loadStatus = "ready" and m.itemType = "Series"
         m.titleLabel.visible = false
+        m.logoImage.translation = [DetailLayout.logoBox(m.logoImage.bitmapWidth, m.logoImage.bitmapHeight).x, 60]
         ' The metadata was anchored to the hidden title's box; now that the
         ' logo's real rendered height is known, re-anchor under the logo.
         reflowHeader()

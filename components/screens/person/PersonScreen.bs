@@ -28,7 +28,7 @@ const REQUEST_TIMEOUT_MS = 12000
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
-    m.top.findNode("retryBg").color = Theme.accent(kind)
+    m.top.findNode("retryBg").blendColor = Theme.accent(kind)
     m.top.findNode("retryLabel").color = Theme.onAccent(kind)
     m.top.findNode("retryLabel").text = tr("Retry")
     m.top.findNode("loadingLabel").text = tr("Loading...")

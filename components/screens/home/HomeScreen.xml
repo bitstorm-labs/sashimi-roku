@@ -36,7 +36,7 @@
         <!-- Dim-to-black scrim over the hero, behind the rows. Fades 0->1 as the
              rows scroll up so the hero dims to black (matches the tvOS ambient
              wallpaper) instead of collapsing to transparent. -->
-        <Rectangle id="heroDim" width="1920" height="600" color="#000000" opacity="0" />
+        <Rectangle id="heroDim" width="1920" height="1080" color="#000000" opacity="0" />
 
         <!-- Content rows. x=64 matches the hero text left margin (200px on screen,
              as on tvOS); like tvOS the first row's heading tucks into the hero's
@@ -45,7 +45,7 @@
             id="rowList"
             translation="[64, 485]"
             itemSize="[1820, 450]"
-            numRows="2"
+            numRows="3"
             itemSpacing="[0, 30]"
             rowItemSize="[[220, 400]]"
             rowItemSpacing="[[40, 0]]"

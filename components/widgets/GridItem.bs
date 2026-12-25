@@ -180,7 +180,7 @@ sub onItemContentChanged()
         else
             m.circlePoster.uri = ""
         end if
-        m.titleLabel.translation = [10, 252]
+        m.titleLabel.translation = [0, 252]
         m.subtitleLabel.visible = false
     else
         ' MarkupGrid RECYCLES item components — restore everything the

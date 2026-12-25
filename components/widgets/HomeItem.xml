@@ -16,7 +16,7 @@
                  otherwise the square card bg pokes out behind the rounded
                  poster and dark images (e.g. Forged in Fire) read as square. -->
             <MaskGroup id="posterMask" maskUri="pkg:/images/poster_mask_r12.png" maskSize="[220, 330]">
-                <Rectangle id="cardBg" width="220" height="330" color="#1F1F1F" />
+                <Rectangle id="cardBg" width="220" height="330" color="#1F1F1F" opacity="0.99" />
                 <Poster
                     id="posterImage"
                     width="220"
@@ -56,7 +56,7 @@
             <!-- Quality badge (bottom-right; 4K = Jellyfin purple, HD/SD = dark slate) -->
             <MaskGroup id="qualityMask" maskUri="pkg:/images/badge_mask_r6.png"
                        maskSize="[52, 32]" translation="[160, 290]" visible="false">
-                <Rectangle id="qualityBg" width="52" height="32" color="#0A0A10C8" />
+                <Rectangle id="qualityBg" width="52" height="32" color="#0A0A10C8" opacity="0.99" />
             </MaskGroup>
             <Label id="qualityLabel" text="" color="#FFFFFFFF" horizAlign="center" vertAlign="center"
                    width="52" height="32" translation="[160, 290]" visible="false">
@@ -67,7 +67,7 @@
                  quality chip's dynamic bottom-right placement). -->
             <MaskGroup id="ratingMask" maskUri="pkg:/images/badge_mask_r6.png"
                        maskSize="[88, 32]" translation="[8, 290]" visible="false">
-                <Rectangle id="ratingBg" width="88" height="32" color="#0A0A10C8" />
+                <Rectangle id="ratingBg" width="88" height="32" color="#0A0A10C8" opacity="0.99" />
             </MaskGroup>
             <Poster id="tmdbLogo" uri="pkg:/images/tmdb_logo_tv.png" width="34" height="24"
                     translation="[16, 294]" visible="false" />
@@ -80,7 +80,7 @@
                  width is only known once the row has been measured. -->
             <MaskGroup id="channelBadgeMask" maskUri="pkg:/images/badge_mask_r6.png"
                        maskSize="[120, 30]" translation="[10, 10]" visible="false">
-                <Rectangle id="channelBadgeBg" width="120" height="30" color="#0A0A10D0" />
+                <Rectangle id="channelBadgeBg" width="120" height="30" color="#0A0A10D0" opacity="0.99" />
             </MaskGroup>
             <Poster id="channelBadgeLogo" width="22" height="22" loadDisplayMode="scaleToFit"
                     translation="[18, 14]" visible="false" />
@@ -90,7 +90,7 @@
             </Label>
             <MaskGroup id="livePillMask" maskUri="pkg:/images/badge_mask_r6.png"
                        maskSize="[70, 30]" translation="[140, 10]" visible="false">
-                <Rectangle id="livePillBg" width="70" height="30" color="#0A0A10D0" />
+                <Rectangle id="livePillBg" width="70" height="30" color="#0A0A10D0" opacity="0.99" />
             </MaskGroup>
             <Rectangle id="liveDot" width="8" height="8" color="#FF3B30FF"
                        translation="[150, 21]" visible="false" />
@@ -123,7 +123,6 @@
             color="#FFFFFF"
             width="220"
             maxLines="1"
-            ellipsizeOnBoundary="true"
             horizAlign="center"
             translation="[0, 340]"
         >
@@ -160,7 +159,6 @@
             width="260"
             maxLines="1"
             horizAlign="right"
-            ellipsizeOnBoundary="true"
             visible="false"
         >
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="18" />
@@ -172,7 +170,6 @@
             color="#BFBFBF"
             width="220"
             maxLines="1"
-            ellipsizeOnBoundary="true"
             translation="[0, 372]"
             visible="false"
         >
@@ -198,12 +195,10 @@
             </Label>
             <Poster id="wrappedRing" uri="pkg:/images/focus_ring_r16.9.png"
                     width="440" height="248" opacity="0.0" />
-            <Label id="wrappedTitle" text="" color="#FFFFFF" width="440" maxLines="1"
-                   ellipsizeOnBoundary="true" translation="[0, 260]">
+            <Label id="wrappedTitle" text="" color="#FFFFFF" width="440" maxLines="1" translation="[0, 260]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
             </Label>
-            <Label id="wrappedCaption" text="" color="#BFBFBF" width="440" maxLines="1"
-                   ellipsizeOnBoundary="true" translation="[0, 300]">
+            <Label id="wrappedCaption" text="" color="#BFBFBF" width="440" maxLines="1" translation="[0, 300]">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
             </Label>
         </Group>

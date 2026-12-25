@@ -26,7 +26,7 @@
                 <Poster id="image" width="345" height="194" loadWidth="345" loadHeight="194"
                         loadDisplayMode="scaleToZoom" />
                 <Rectangle id="dimOverlay" width="345" height="194" color="#000000" opacity="0.3" />
-                <Rectangle id="progressTrack" width="345" height="5" translation="[0, 189]" color="#00000099" visible="false" />
+                <Rectangle id="progressTrack" width="345" height="5" translation="[0, 189]" color="#00000099" visible="false" opacity="0.99" />
                 <Rectangle id="progressFill" width="0" height="5" translation="[0, 189]" opacity="0.99" visible="false" />
             </MaskGroup>
             <Poster id="focusRing" uri="pkg:/images/focus_ring_r16.9.png" width="345" height="194"

@@ -479,13 +479,14 @@ sub buildRows()
             foot.width = m.rowW - 56
             foot.wrap = true
             foot.maxLines = 2
+            foot.lineSpacing = 0
             foot.color = "#8C8C8C"
             ff = CreateObject("roSGNode", "Font")
             ff.uri = "pkg:/fonts/Inter-Medium.ttf"
             ff.size = 20
             foot.font = ff
             row.appendChild(foot)
-            rowPitch += 60
+            rowPitch += 64
         end if
 
         m.rowsGroup.appendChild(row)

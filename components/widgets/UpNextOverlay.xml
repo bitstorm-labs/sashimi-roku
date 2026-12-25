@@ -34,7 +34,7 @@
                 <!-- Crisp card. A rounded mask over a scaleToZoom poster: the
                      still always fills the card, whatever its own shape. -->
                 <MaskGroup maskUri="pkg:/images/wide_mask_r16.png" maskSize="[720, 405]" translation="[120, 0]">
-                    <Rectangle width="720" height="405" color="#1A1724" />
+                    <Rectangle width="720" height="405" color="#1A1724" opacity="0.99" />
                     <Poster id="card" width="720" height="405" loadWidth="720" loadHeight="405"
                             loadDisplayMode="scaleToZoom" />
                 </MaskGroup>

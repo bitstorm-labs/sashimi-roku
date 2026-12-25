@@ -14,19 +14,19 @@
         <!-- Layers back to front; each turns about its bottom centre. -->
         <Group id="layer2">
             <MaskGroup id="mask2" maskUri="pkg:/images/poster_mask_r12.png" maskSize="[154, 231]">
-                <Rectangle id="bg2" width="154" height="231" color="#2A2933F0" />
+                <Rectangle id="bg2" width="154" height="231" color="#2A2933F0" opacity="0.99" />
                 <Poster id="poster2" width="154" height="231" loadWidth="154" loadHeight="231" loadDisplayMode="scaleToZoom" />
             </MaskGroup>
         </Group>
         <Group id="layer1">
             <MaskGroup id="mask1" maskUri="pkg:/images/poster_mask_r12.png" maskSize="[166, 249]">
-                <Rectangle id="bg1" width="166" height="249" color="#2A2933F0" />
+                <Rectangle id="bg1" width="166" height="249" color="#2A2933F0" opacity="0.99" />
                 <Poster id="poster1" width="166" height="249" loadWidth="166" loadHeight="249" loadDisplayMode="scaleToZoom" />
             </MaskGroup>
         </Group>
         <Group id="layer0">
             <MaskGroup id="mask0" maskUri="pkg:/images/poster_mask_r12.png" maskSize="[180, 270]">
-                <Rectangle id="bg0" width="180" height="270" color="#2A2933F0" />
+                <Rectangle id="bg0" width="180" height="270" color="#2A2933F0" opacity="0.99" />
                 <Poster id="poster0" width="180" height="270" loadWidth="180" loadHeight="270" loadDisplayMode="scaleToZoom" />
             </MaskGroup>
             <!-- An empty list's placeholder poster. -->
@@ -44,10 +44,10 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="18" />
             </Label>
         </Group>
-        <Label id="nameLabel" text="" color="#FFFFFF" width="330" maxLines="1" translation="[0, 300]">
+        <Label id="nameLabel" text="" color="#FFFFFF" width="330" maxLines="1" translation="[8, 300]">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="26" />
         </Label>
-        <Label id="metaLabel" text="" color="#A8A6B3" width="330" maxLines="1" translation="[0, 336]">
+        <Label id="metaLabel" text="" color="#A8A6B3" width="330" maxLines="1" translation="[8, 336]">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="21" />
         </Label>
     </children>
