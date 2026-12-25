@@ -153,9 +153,9 @@
                horizAlign="center" width="1920" translation="[0, 470]" visible="false">
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
-        <Group id="errorRetry" translation="[860, 560]" visible="false">
-            <Poster id="errorRetryBg" uri="pkg:/images/btn_white.9.png" width="200" height="56" />
-            <Label id="errorRetryLabel" text="" width="200" height="56" horizAlign="center" vertAlign="center">
+        <Group id="errorRetry" translation="[820, 560]" visible="false">
+            <Poster id="errorRetryBg" uri="pkg:/images/btn_white.9.png" width="280" height="56" />
+            <Label id="errorRetryLabel" text="" width="280" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>

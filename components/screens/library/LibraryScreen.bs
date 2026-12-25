@@ -183,7 +183,7 @@ sub applyContentWidth()
     m.alphaGroup.translation = [contentWidth - 200, 120]
     m.loadingLabel.width = contentWidth
     m.statusLabel.width = contentWidth
-    m.retryBtn.translation = [(contentWidth - 200) / 2, 560]
+    m.retryBtn.translation = [(contentWidth - 280) / 2, 560]
 end sub
 
 ' ---------- Serialized request queue ----------

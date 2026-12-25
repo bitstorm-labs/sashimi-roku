@@ -1081,6 +1081,7 @@ sub setHeader(item as object)
         if item.ParentLogoItemId = item.SeriesId then logoTag = ImageUrl.parentLogoTag(item)
         m.logoImage.uri = ImageUrl.logo(item.SeriesId, 1240, logoTag)
         m.logoImage.visible = true
+        applyLogoState()
     end if
 end sub
 
@@ -1089,9 +1090,12 @@ sub onLogoStatus()
 end sub
 
 sub applyLogoState()
+    ' On the left margin whichever page shows it (series and episode pages).
+    if m.logoImage.loadStatus = "ready"
+        m.logoImage.translation = [DetailLayout.logoBox(m.logoImage.bitmapWidth, m.logoImage.bitmapHeight).x, 60]
+    end if
     if m.logoImage.loadStatus = "ready" and m.itemType = "Series"
         m.titleLabel.visible = false
-        m.logoImage.translation = [DetailLayout.logoBox(m.logoImage.bitmapWidth, m.logoImage.bitmapHeight).x, 60]
         ' The metadata was anchored to the hidden title's box; now that the
         ' logo's real rendered height is known, re-anchor under the logo.
         reflowHeader()

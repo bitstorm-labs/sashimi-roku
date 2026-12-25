@@ -20,8 +20,8 @@
 
         <!-- ===== EPISODE CARD (240x135 thumb r8) ===== -->
         <Group id="epGroup" visible="false">
-            <Rectangle width="240" height="135" color="#1F1F1F" />
             <MaskGroup maskUri="pkg:/images/episode_mask_r8.png" maskSize="[240, 135]">
+                <Rectangle width="240" height="135" color="#1F1F1F" opacity="0.99" />
                 <Poster id="epThumb" width="240" height="135" loadWidth="240" loadHeight="135"
                         loadDisplayMode="scaleToZoom" />
             </MaskGroup>

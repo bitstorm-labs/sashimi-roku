@@ -77,9 +77,9 @@
         >
             <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="28" />
         </Label>
-        <Group id="retryBtn" translation="[860, 560]" visible="false">
-            <Poster id="retryBg" uri="pkg:/images/btn_white.9.png" width="200" height="56" />
-            <Label id="retryLabel" width="200" height="56" horizAlign="center" vertAlign="center">
+        <Group id="retryBtn" translation="[820, 560]" visible="false">
+            <Poster id="retryBg" uri="pkg:/images/btn_white.9.png" width="280" height="56" />
+            <Label id="retryLabel" width="280" height="56" horizAlign="center" vertAlign="center">
                 <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="26" />
             </Label>
         </Group>
