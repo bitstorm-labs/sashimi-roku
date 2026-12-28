@@ -3,7 +3,7 @@ import "pkg:/source/utils/I18n.bs"
 ' The player's top info lines, the same strings Apple TV's PlayerInfoBar draws
 ' (sashimi-apple PlayerInfoText / PlayerViewModel.StreamInfo):
 '   S1:E1 · Happiness
-'   June 15, 2012 · 1080p · Finishes at 17:46 · ● Converted → 1080p H264 8 Mbps (bitrate limit)
+'   June 15, 2012 · Finishes at 17:46 · ● Converted → H264 8 Mbps (bitrate limit)
 ' The only colour is the delivery dot: green direct play, yellow remux,
 ' orange converted. The clock sits alone on the right.
 namespace StreamLine
@@ -35,7 +35,7 @@ namespace StreamLine
         return "#4CAF50FF"
     end function
 
-    ' Apple's chip: "Converted → 1080p H264 8 Mbps (bitrate limit)".
+    ' Apple's chip: "Converted → H264 8 Mbps (bitrate limit)".
     function chipText(text as string, target as string, reason as string) as string
         s = text
         if target <> "" then s += " → " + target
@@ -45,15 +45,15 @@ namespace StreamLine
 
     ' The chip's detail. Direct play and a remux show the source file's
     ' bitrate (the delivered one if the source has none); a re-encode shows
-    ' its target: resolution, codec and the delivered bitrate.
-    function detail(how as string, targetRes as dynamic, targetCodec as dynamic, deliveredRate as dynamic, sourceRate as dynamic) as string
+    ' its codec and the delivered bitrate. Its size is under the clock.
+    function detail(how as string, targetCodec as dynamic, deliveredRate as dynamic, sourceRate as dynamic) as string
         if how <> "transcode"
             if str(sourceRate) <> "" then return str(sourceRate)
             return str(deliveredRate)
         end if
         rate = str(deliveredRate)
         if rate = "" then rate = str(sourceRate)
-        return joinNonEmpty([str(targetRes), str(targetCodec), rate], " ")
+        return joinNonEmpty([str(targetCodec), rate], " ")
     end function
 
     ' Jellyfin's TranscodeReason in Apple's short words; anything else raw.
@@ -81,40 +81,12 @@ namespace StreamLine
         return v.Split(",")[0].Trim()
     end function
 
-    ' Width-first, so wide-scope 4K (3840x1600) is not called 1080p.
-    function resolutionLabel(w as dynamic, h as dynamic) as string
-        wi = num(w)
-        hi = num(h)
-        if wi >= 3200 or hi >= 2160 then return "4K"
-        if wi >= 1800 or hi >= 1080 then return "1080p"
-        if wi >= 1200 or hi >= 720 then return "720p"
-        if hi > 0 then return hi.ToStr() + "p"
-        return ""
-    end function
-
-    ' The resolution a transcode delivers: the source's, scaled down to fit
-    ' the request's MaxWidth/MaxHeight when either is smaller.
-    function targetResolution(srcW as dynamic, srcH as dynamic, maxW as dynamic, maxH as dynamic) as string
-        w = num(srcW) * 1.0
-        h = num(srcH) * 1.0
-        if num(maxW) > 0 and w > num(maxW)
-            h = h * num(maxW) / w
-            w = num(maxW)
-        end if
-        if num(maxH) > 0 and h > num(maxH)
-            w = w * num(maxH) / h
-            h = num(maxH)
-        end if
-        return resolutionLabel(Int(w + 0.5), Int(h + 0.5))
-    end function
-
-    ' The meta line: date · resolution · Finishes at · chip. chip is
-    ' { method, detail, reason } or invalid before the stream is known.
-    ' Returns [{ text, dot }] with "·" separators as their own parts.
-    function metaParts(date as dynamic, resolution as dynamic, finishes as dynamic, chip as dynamic) as object
+    ' The meta line: date · Finishes at · chip. chip is { method, detail,
+    ' reason } or invalid before the stream is known. Returns [{ text, dot }]
+    ' with "·" separators as their own parts.
+    function metaParts(date as dynamic, finishes as dynamic, chip as dynamic) as object
         out = []
         if str(date) <> "" then add(out, str(date), "")
-        if str(resolution) <> "" then add(out, str(resolution), "")
         if str(finishes) <> "" then add(out, str(finishes), "")
         if type(chip) = "roAssociativeArray"
             add(out, chipText(label(chip.method), str(chip.detail), str(chip.reason)), dotColor(chip.method))

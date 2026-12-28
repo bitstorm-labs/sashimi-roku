@@ -1,2 +1,286 @@
+' The short line under the player's clock: "4K · Dolby Vision · Atmos".
+'
+' Apple's rules (sashimi-apple PlayingBadges). The line says what the viewer
+' gets, never what the file holds, and leaves out what isn't known:
+' 1. Resolution: the size the player decodes (HLS segments say). Else the
+'    file's if the video is untouched, else the server's output size.
+' 2. Range: the best one that both the stream carries and the screen shows.
+'    The stream's is what the player reports; until it says, the file's if
+'    the video is untouched. SDR says nothing.
+' 3. Sound: `Atmos` only if the Atmos track itself is passed through: an
+'    untouched E-AC-3 Atmos track, a TV or receiver that takes it and is
+'    rendering it. Otherwise the channels, folded to the Roku's output when
+'    nothing is passed through.
+' Apple's speed and sleep timer have no counterpart: the Roku app has
+' neither. Pure: the screen reads the device and the Video node.
 namespace PlayingQuality
+
+    ' ---------- what the server says of a stream ----------
+
+    ' videoStream / audioStream: the MediaSource's video and the audio track
+    ' being played (Jellyfin's shape), either invalid. url: the
+    ' TranscodingUrl, "" for a file sent as it is.
+    function jellyfin(videoStream as dynamic, audioStream as dynamic, url as string, playMethod as string, videoCopied as boolean) as object
+        v = assoc(videoStream)
+        w = asNum(v.Width)
+        h = asNum(v.Height)
+        out = {
+            videoCopied: videoCopied
+            rangeType: v.VideoRangeType
+            width: w
+            height: h
+            outputWidth: w
+            outputHeight: h
+            audio: invalid
+            trackUnsure: false
+        }
+        converting = playMethod = "Transcode"
+        if converting
+            scaled = fitted(w, h, asNum(Val(urlParam(url, "MaxWidth"))), asNum(Val(urlParam(url, "MaxHeight"))))
+            out.outputWidth = scaled.width
+            out.outputHeight = scaled.height
+        end if
+        if type(audioStream) <> "roAssociativeArray" then return out
+        a = audioStream
+        codec = LCase(asText(a.Codec))
+        atmos = Instr(1, LCase(asText(a.Profile)), "atmos") > 0 or LCase(asText(a.AudioSpatialFormat)) = "dolbyatmos"
+        out.audio = { codec: codec, channels: asNum(a.Channels), atmos: atmos, copied: true, maxChannels: 0 }
+        if not converting then return out
+
+        ' Whether the server copies the track, and if not how many channels
+        ' it can put out: read off the url, as Jellyfin decides it.
+        codecs = LCase(urlParam(url, "AudioCodec")).Replace("%2c", ",").Split(",")
+        encoder = codecs[0]
+        cap = smallest([urlParam(url, "TranscodingMaxAudioChannels"), urlParam(url, "MaxAudioChannels"), urlParam(url, encoder + "-audiochannels")])
+        listed = false
+        for each c in codecs
+            if c = codec then listed = true
+        end for
+        rate = Val(urlParam(url, "AudioBitrate"))
+        reasons = LCase(urlParam(url, "TranscodeReasons"))
+        reason = false
+        for each r in ["audiocodec", "audiochannels", "audioprofile", "audiobitrate", "audiosamplerate", "audiobitdepth"]
+            if Instr(1, reasons, r) > 0 then reason = true
+        end for
+        copied = listed and not reason
+        if LCase(urlParam(url, "AllowAudioStreamCopy")) = "false" then copied = false
+        if cap > 0 and out.audio.channels > cap then copied = false
+        if rate > 0 and asNum(a.BitRate) > rate then copied = false
+        out.audio.copied = copied
+        if not copied
+            ' Dolby's encoders stop at 5.1.
+            if (encoder = "ac3" or encoder = "eac3") and (cap = 0 or cap > 6) then cap = 6
+            out.audio.maxChannels = cap
+        end if
+        return out
+    end function
+
+    ' The size a picture is scaled down to inside maxW x maxH (0 = no limit).
+    function fitted(width as integer, height as integer, maxW as integer, maxH as integer) as object
+        w = width * 1.0
+        h = height * 1.0
+        if maxW > 0 and w > maxW
+            h = h * maxW / w
+            w = maxW
+        end if
+        if maxH > 0 and h > maxH
+            w = w * maxH / h
+            h = maxH
+        end if
+        return { width: Int(w + 0.5), height: Int(h + 0.5) }
+    end function
+
+    ' ---------- the line ----------
+
+    ' facts: { stream (above, invalid before one is known), segment (the
+    ' Video node's streamingSegment, invalid unless HLS is playing),
+    ' audioFormat ("" until it plays), audioTrack and setTrack (the track
+    ' playing and the one asked for), display (GetDisplayProperties),
+    ' outputChannel, passthru, atmosOutput }.
+    ' Returns { resolution, range, sound }, "" for a part that isn't known;
+    ' sound is "atmos" or a channel count.
+    function badges(facts as object) as object
+        out = { resolution: "", range: "", sound: "" }
+        s = facts.stream
+        if type(s) <> "roAssociativeArray" then return out
+        seg = assoc(facts.segment)
+
+        out.resolution = resolutionName(seg.width, seg.height)
+        if out.resolution = ""
+            if s.videoCopied = true
+                out.resolution = resolutionName(s.width, s.height)
+            else
+                out.resolution = resolutionName(s.outputWidth, s.outputHeight)
+            end if
+        end if
+
+        display = assoc(facts.display)
+        shows = { "Dolby Vision": display.DolbyVision, "HDR10+": display.Hdr10Plus, "HDR10": display.Hdr10, "HLG": display.HLG }
+        for each name in rangesOf(s, asText(seg.hdrModeStr))
+            ' A screen that can't be read answers nothing, and on a Roku
+            ' invalid = true is a type mismatch.
+            if shows[name] <> invalid and shows[name] = true
+                out.range = name
+                exit for
+            end if
+        end for
+
+        out.sound = soundOf(facts, s)
+        return out
+    end function
+
+    ' What the stream carries, best first; empty for SDR or unknown.
+    function rangesOf(stream as object, reported as string) as object
+        file = []
+        if stream.videoCopied = true then file = rangesOfType(asText(stream.rangeType))
+        mode = LCase(reported)
+        if mode = "none" then return []
+        if mode = "hdr10" then return ["HDR10"]
+        if mode = "hdr10+" then return ["HDR10+", "HDR10"]
+        if mode = "hlg10" then return ["HLG"]
+        if mode = "dolby_vision"
+            ' A screen without it still shows the file's base layer.
+            if file.Count() > 0 and file[0] = "Dolby Vision" then return file
+            return ["Dolby Vision"]
+        end if
+        return file
+    end function
+
+    ' Jellyfin's VideoRangeType: Dolby Vision falls back to its base layer.
+    function rangesOfType(rangeType as string) as object
+        all = {
+            "dovi": ["Dolby Vision"]
+            "doviwithhdr10": ["Dolby Vision", "HDR10"]
+            "doviwithel": ["Dolby Vision", "HDR10"]
+            "doviwithhdr10plus": ["Dolby Vision", "HDR10+", "HDR10"]
+            "doviwithelhdr10plus": ["Dolby Vision", "HDR10+", "HDR10"]
+            "doviwithhlg": ["Dolby Vision", "HLG"]
+            "doviwithsdr": ["Dolby Vision"]
+            "hdr10plus": ["HDR10+", "HDR10"]
+            "hdr10": ["HDR10"]
+            "hlg": ["HLG"]
+        }
+        key = LCase(rangeType)
+        if all.DoesExist(key) then return all[key]
+        return []
+    end function
+
+    function soundOf(facts as object, stream as object) as string
+        a = stream.audio
+        if type(a) <> "roAssociativeArray" or stream.trackUnsure = true then return ""
+        format = LCase(asText(facts.audioFormat))
+        if format = "none" then return ""
+        asked = asText(facts.setTrack)
+        playing = asText(facts.audioTrack)
+        if asked <> "" and playing <> "" and asked <> playing then return ""
+        passed = facts.passthru = true
+        if a.atmos = true and a.copied = true and a.codec = "eac3" and format = "eac3" and passed and facts.atmosOutput = true then return "atmos"
+        count = asNum(a.channels)
+        if a.copied <> true and a.maxChannels > 0 and count > a.maxChannels then count = a.maxChannels
+        if not passed
+            out = LCase(asText(facts.outputChannel))
+            if Instr(1, out, "stereo") > 0 and count > 2 then count = 2
+            if Instr(1, out, "5.1") > 0 and count > 6 then count = 6
+        end if
+        ' Only layouts with a name people know.
+        for each known in [1, 2, 6, 7, 8]
+            if count = known then return count.ToStr()
+        end for
+        return ""
+    end function
+
+    ' By the long side first: a wide film (3840x1600) is 4K. Portrait video
+    ' is named as the same video lying down.
+    function resolutionName(width as dynamic, height as dynamic) as string
+        w = asNum(width)
+        h = asNum(height)
+        if w <= 0 or h <= 0 then return ""
+        long = w
+        short = h
+        if h > w
+            long = h
+            short = w
+        end if
+        if long >= 3200 or short >= 2160 then return "4K"
+        if long >= 2400 or short >= 1440 then return "1440p"
+        if long >= 1800 or short >= 1080 then return "1080p"
+        if long >= 1200 or short >= 720 then return "720p"
+        return short.ToStr() + "p"
+    end function
+
+    ' ---------- text ----------
+
+    ' "4K · HDR10 · 5.1". Where it is too long the sound goes first (detail
+    ' 1), then the range (2).
+    function text(line as object, detail as integer) as string
+        parts = []
+        if line.resolution <> "" then parts.Push(line.resolution)
+        if detail < 2 and line.range <> "" then parts.Push(line.range)
+        if detail < 1 and line.sound <> "" then parts.Push(soundName(line.sound))
+        return parts.Join(" " + Chr(183) + " ")
+    end function
+
+    ' The whole line in words, for the screen reader.
+    function spoken(line as object) as string
+        parts = []
+        if line.resolution <> "" then parts.Push(line.resolution)
+        if line.range <> "" then parts.Push(line.range)
+        if line.sound = "atmos"
+            parts.Push("Dolby Atmos")
+        else if Val(line.sound) > 2
+            parts.Push(tr("%1 surround sound").Replace("%1", soundName(line.sound)))
+        else if line.sound <> ""
+            parts.Push(soundName(line.sound))
+        end if
+        return parts.Join(", ")
+    end function
+
+    function soundName(sound as string) as string
+        if sound = "atmos" then return "Atmos"
+        if sound = "1" then return tr("Mono")
+        if sound = "2" then return tr("Stereo")
+        if sound = "6" then return "5.1"
+        if sound = "7" then return "6.1"
+        return "7.1"
+    end function
+
+    ' ---------- helpers ----------
+
+    ' A query parameter of a url, "" when absent.
+    function urlParam(url as string, key as string) as string
+        marker = key + "="
+        p = Instr(1, url, "?" + marker)
+        if p = 0 then p = Instr(1, url, "&" + marker)
+        if p = 0 then return ""
+        rest = Mid(url, p + 1 + Len(marker))
+        amp = Instr(1, rest, "&")
+        if amp > 0 then rest = Left(rest, amp - 1)
+        return rest
+    end function
+
+    ' The smallest of the limits a url gives; 0 = none.
+    function smallest(values as object) as integer
+        best = 0
+        for each value in values
+            n = Int(Val(value))
+            if n > 0 and (best = 0 or n < best) then best = n
+        end for
+        return best
+    end function
+
+    function assoc(v as dynamic) as object
+        if type(v) = "roAssociativeArray" then return v
+        return {}
+    end function
+
+    function asText(v as dynamic) as string
+        if type(v) = "roString" or type(v) = "String" then return v
+        return ""
+    end function
+
+    function asNum(v as dynamic) as integer
+        if GetInterface(v, "ifInt") <> invalid or GetInterface(v, "ifFloat") <> invalid or GetInterface(v, "ifDouble") <> invalid or GetInterface(v, "ifLongInt") <> invalid then return Int(v)
+        return 0
+    end function
+
 end namespace

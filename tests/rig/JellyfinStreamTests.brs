@@ -116,7 +116,7 @@ sub testReencode(t as object)
     eq(t, "re-encode: how", [r.playMethod, r.streamFormat, r.videoCopied], ["Transcode", "hls", false])
     eq(t, "re-encode: delivers the target's rate", [r.bitrate, r.sourceBitrate], [4000000, 10000000])
     eq(t, "re-encode: target", [r.quality.outputWidth, r.quality.outputHeight, r.targetCodec], [1280, 720, "H264"])
-    eq(t, "re-encode: the sound under the clock", [r.quality.audio.codec <> "", r.quality.videoCopied], [true, false])
+    eq(t, "re-encode: the video is not the file's", r.quality.videoCopied, false)
     eq(t, "re-encode: why", r.transcodeReason, "ContainerBitrateExceedsLimit")
 end sub
 

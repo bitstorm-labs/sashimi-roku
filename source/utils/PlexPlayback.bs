@@ -1,5 +1,6 @@
 import "pkg:/source/utils/PlexMap.bs"
 import "pkg:/source/utils/StreamQuality.bs"
+import "pkg:/source/utils/PlayingQuality.bs"
 
 ' Playback on a Plex server, as the getPlaybackStream answer the player
 ' already reads from the Jellyfin handler (doGetPlaybackStream). Pure: input
@@ -208,9 +209,8 @@ namespace PlexPlayback
             subtitleTracks: []
             audioTracks: []
             defaultAudioIndex: defaultAudio(md, o, streams)
-            videoResolution: ""
             videoCodec: ""
-            targetResolution: ""
+            quality: invalid
             targetCodec: ""
             transcodeReason: ""
             videoAspect: aspectOf(md, o, streams)
@@ -242,8 +242,7 @@ namespace PlexPlayback
             out.videoCopied = copied
             if copied then out.playMethod = "DirectStream"
             if PlexMap.isNum(media.bitrate) and media.bitrate > 0 then out.bitrate = Int(media.bitrate) * 1000
-            ' A re-encode's target for the info line's chip, off the decision.
-            out.targetResolution = resolutionLabel(intOf(media.width), intOf(media.height))
+            ' A re-encode's codec for the info line's chip, off the decision.
             out.targetCodec = UCase(PlexMap.txt(media.videoCodec))
         end if
 
@@ -256,12 +255,64 @@ namespace PlexPlayback
             else if s.Type = "Audio"
                 if title = "" then title = tr("Audio %1").Replace("%1", PlexMap.txt(s.Index))
                 out.audioTracks.Push({ index: s.Index, title: title, name: PlexMap.txt(s.Title), isDefault: s.IsDefault = true, language: PlexMap.txt(s.Language) })
-            else if s.Type = "Video" and out.videoResolution = ""
-                out.videoResolution = resolutionLabel(intOf(s.Width), intOf(s.Height))
+            else if s.Type = "Video" and out.videoCodec = ""
                 out.videoCodec = UCase(PlexMap.txt(s.Codec))
             end if
         end for
+        out.quality = qualityOf(decision, md, o, out)
         return out
+    end function
+
+    ' What the line under the clock is told (PlayingQuality): the file's own
+    ' picture and track, and for a conversion what the decision puts out.
+    function qualityOf(decision as dynamic, md as dynamic, o as object, out as object) as object
+        want = out.defaultAudioIndex
+        if isNumber(o.audioStreamId) and o.audioStreamId >= 0 then want = Int(o.audioStreamId)
+        video = invalid
+        audio = invalid
+        for each part in PlexMap.list(rawMedia(md, o).Part)
+            for each s in PlexMap.list(PlexMap.aa(part).Stream)
+                if type(s) <> "roAssociativeArray" then continue for
+                if video = invalid and PlexMap.numOf(s.streamType) = 1 then video = s
+                if PlexMap.numOf(s.streamType) = 2 and intOf(s.id) = want then audio = s
+            end for
+        end for
+        source = invalid
+        if video <> invalid then source = { Width: intOf(video.width), Height: intOf(video.height), VideoRangeType: rangeType(video) }
+        track = invalid
+        if audio <> invalid
+            named = LCase(PlexMap.txt(audio.extendedDisplayTitle) + " " + PlexMap.txt(audio.displayTitle) + " " + PlexMap.txt(audio.title) + " " + PlexMap.txt(audio.profile))
+            track = { Codec: PlexMap.txt(audio.codec), Channels: intOf(audio.channels), Profile: named }
+        end if
+        q = PlayingQuality.jellyfin(source, track, "", "DirectPlay", out.videoCopied)
+        q.trackUnsure = out.streamFormat <> "hls" and out.audioTrack = "" and out.audioTracks.Count() > 1
+        if out.playMethod = "DirectPlay" then return q
+
+        media = PlexMap.aa(firstOf(PlexMap.aa(firstOf(containerOf(decision).Metadata)).Media))
+        q.outputWidth = intOf(media.width)
+        q.outputHeight = intOf(media.height)
+        for each s in PlexMap.list(PlexMap.aa(firstOf(media.Part)).Stream)
+            if type(s) = "roAssociativeArray" and PlexMap.numOf(s.streamType) = 2 and q.audio <> invalid
+                q.audio.copied = PlexMap.txt(s.decision) = "copy"
+                if not q.audio.copied then q.audio.channels = intOf(s.channels)
+            end if
+        end for
+        return q
+    end function
+
+    ' A Plex video stream in Jellyfin's VideoRangeType words. Plex names no
+    ' HDR10+.
+    function rangeType(s as object) as string
+        trc = PlexMap.txt(s.colorTrc)
+        if s.DOVIPresent = true
+            base = intOf(s.DOVIBLCompatID)
+            if base = 1 or base = 6 then return "DOVIWithHDR10"
+            if base = 4 then return "DOVIWithHLG"
+            return "DOVI"
+        end if
+        if trc = "smpte2084" then return "HDR10"
+        if trc = "arib-std-b67" then return "HLG"
+        return "SDR"
     end function
 
     ' True when Plex will not play the item at all: no decision, or a
@@ -539,14 +590,6 @@ namespace PlexPlayback
 
     ' Width first, as the Jellyfin handler: wide-scope 4K (3840x1600) is
     ' under 2160 tall.
-    function resolutionLabel(w as integer, h as integer) as string
-        if w >= 3200 or h >= 2160 then return "4K"
-        if w >= 1800 or h >= 1080 then return "1080p"
-        if w >= 1200 or h >= 720 then return "720p"
-        if h > 0 then return h.ToStr() + "p"
-        return ""
-    end function
-
     ' k=v pairs, keys sorted (stable urls), values percent-encoded.
     function queryString(q as object) as string
         keys = q.Keys()

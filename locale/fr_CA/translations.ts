@@ -208,6 +208,10 @@
         <translation>%1 flux</translation>
     </message>
     <message>
+        <source>%1 surround sound</source>
+        <translation>son surround %1</translation>
+    </message>
+    <message>
         <source>%1 titles</source>
         <translation>%1 titres</translation>
     </message>

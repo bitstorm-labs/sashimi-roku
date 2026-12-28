@@ -208,6 +208,10 @@
         <translation>%1 Streams</translation>
     </message>
     <message>
+        <source>%1 surround sound</source>
+        <translation>%1-Surround-Sound</translation>
+    </message>
+    <message>
         <source>%1 titles</source>
         <translation>%1 Titel</translation>
     </message>

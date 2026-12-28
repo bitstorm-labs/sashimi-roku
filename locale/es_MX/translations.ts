@@ -208,6 +208,10 @@
         <translation>%1 transmisiones</translation>
     </message>
     <message>
+        <source>%1 surround sound</source>
+        <translation>sonido envolvente %1</translation>
+    </message>
+    <message>
         <source>%1 titles</source>
         <translation>%1 títulos</translation>
     </message>

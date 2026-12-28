@@ -1,4 +1,5 @@
 import "pkg:/source/utils/StreamLine.bs"
+import "pkg:/source/utils/PlayingQuality.bs"
 import "pkg:/source/utils/I18n.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
@@ -52,6 +53,8 @@ sub init()
     m.osdTitle = m.top.findNode("osdTitle")
     m.osdClock = m.top.findNode("osdClock")
     m.osdChips = m.top.findNode("osdChips")
+    m.osdQuality = m.top.findNode("osdQuality")
+    m.osdQualityBg = m.top.findNode("osdQualityBg")
     m.skipPill = m.top.findNode("skipPill")
     m.skipPillLabel = m.top.findNode("skipPillLabel")
     m.skipScale = m.top.findNode("skipScale")
@@ -177,9 +180,11 @@ sub init()
     ' The top info lines (StreamLine; Apple's PlayerInfoBar): the meta line's
     ' date, source resolution, "Finishes at" and delivery chip.
     m.infoDate = ""
-    m.infoRes = ""
     m.infoFinishes = ""
     m.infoChip = invalid
+    m.metaWidth = 0
+    m.quality = invalid       ' the server's facts on the stream (PlayingQuality)
+    m.qualitySpoken = ""
     m.videoAspect = 0.0       ' display aspect of the current stream; 0 = unknown
     m.siblingsRetried = false ' one retry per next-episode lookup (reset in onPlaybackEnded)
     m.nextUpPending = false   ' that lookup is in flight
@@ -324,6 +329,10 @@ sub onItemDataChanged()
     m.near = invalid
     m.switchTo = ""
     resetNear()
+    ' The last item's answer says nothing about this one.
+    m.infoChip = invalid
+    m.infoFinishes = ""
+    m.quality = invalid
     m.videoAspect = 0.0       ' the new item's shape arrives with its stream
     resetRetries()
     m.stepDownBps = 0         ' fresh item starts at full quality
@@ -401,6 +410,9 @@ sub requestStream(item as object)
     ' Whatever this replaces is finished with: stop its encode first (the
     ' queue is serialized) so the server is not running two.
     stopLiveEncode()
+    ' The next stream may differ (a track, a quality).
+    m.quality = invalid
+    refreshQuality()
     m.lastJumpAt = m.clock.TotalSeconds()
     m.streamReqs = m.streamReqs + 1
     enqueue(req)
@@ -942,13 +954,12 @@ sub onStreamReady(r as object)
         end if
     end if
 
-    ' The info line's source resolution and delivery chip (Apple's
-    ' StreamInfo): Original/Converted with its dot, the source bitrate for
-    ' direct play or a remux, a re-encode's target and why.
+    ' The delivery chip (Apple's StreamInfo): Original/Converted with its
+    ' dot, the source bitrate for direct play or a remux, a re-encode's codec
+    ' and why.
     m.deliveredBps = 0
     if r.bitrate <> invalid and r.bitrate > 0 then m.deliveredBps = r.bitrate
-    m.infoRes = ""
-    if r.videoResolution <> invalid then m.infoRes = r.videoResolution
+    m.quality = r.quality
     how = StreamLine.method(m.playMethod, r.videoCopied = invalid or r.videoCopied = true)
     deliveredLabel = ""
     if m.deliveredBps > 0 then deliveredLabel = StreamQuality.bitrateLabel(m.deliveredBps)
@@ -956,7 +967,7 @@ sub onStreamReady(r as object)
     if r.sourceBitrate <> invalid and r.sourceBitrate > 0 then sourceLabel = StreamQuality.bitrateLabel(r.sourceBitrate)
     m.infoChip = {
         method: how
-        detail: StreamLine.detail(how, r.targetResolution, r.targetCodec, deliveredLabel, sourceLabel)
+        detail: StreamLine.detail(how, r.targetCodec, deliveredLabel, sourceLabel)
         reason: ""
     }
     if how = "transcode" then m.infoChip.reason = StreamLine.reasonWord(r.transcodeReason)
@@ -1169,6 +1180,8 @@ sub onVideoState()
         m.bufferTimer.control = "stop"
         m.isPaused = false
         updatePlayPauseUi()
+        ' The Video node can say what it is playing now.
+        refreshQuality()
         ' Give a fresh auto-hide countdown once playback (re)starts while the
         ' OSD is up — covers unpausing and slow reloads (subtitle burn-in) that
         ' outlast the initial one-shot timer.
@@ -1542,6 +1555,7 @@ sub showOsd()
     buildChapterTicks()
     updateScrubber()
     updateClock()
+    refreshQuality()
     if m.osdVisible
         bumpOsd()
         return
@@ -1550,6 +1564,7 @@ sub showOsd()
     m.osd.visible = true
     m.zone = "scrub"
     restyleButtons()
+    speakQuality()
     m.osdInterp.keyValue = [m.osd.opacity, 1.0]
     m.osdAnim.control = "start"
     m.osdTimer.control = "start"
@@ -2432,7 +2447,7 @@ end sub
 ' 60% white with dimmer separators. Laid out by each label's measured width;
 ' rebuilt when the stream or the clock changes.
 sub refreshInfoLine()
-    parts = StreamLine.metaParts(m.infoDate, m.infoRes, m.infoFinishes, m.infoChip)
+    parts = StreamLine.metaParts(m.infoDate, m.infoFinishes, m.infoChip)
     while m.osdChips.getChildCount() > 0
         m.osdChips.removeChildIndex(0)
     end while
@@ -2461,6 +2476,85 @@ sub refreshInfoLine()
         m.osdChips.appendChild(lbl)
         x += lbl.boundingRect().width + 8
     end for
+    m.metaWidth = x
+    refreshQuality()
+end sub
+
+' ---------- What is really playing ----------
+
+' The server's facts plus what only the device knows, read now.
+function qualityFacts() as object
+    di = m.deviceInfo
+    playing = m.video.state = "playing" or m.video.state = "paused"
+    facts = {
+        stream: m.quality
+        segment: invalid
+        audioFormat: ""
+        audioTrack: ""
+        setTrack: m.video.audioTrack
+        display: di.GetDisplayProperties()
+        outputChannel: di.GetAudioOutputChannel()
+        passthru: false
+        atmosOutput: false
+    }
+    if playing
+        ' The node keeps the last HLS stream's segment under a plain file.
+        if m.streamFormat = "hls" then facts.segment = m.video.streamingSegment
+        facts.audioFormat = m.video.audioFormat
+        facts.audioTrack = m.video.currentAudioTrack
+    end if
+    if FindMemberFunction(di, "IsPassthruCodecActive") <> invalid then facts.passthru = di.IsPassthruCodecActive()
+    if m.quality.audio <> invalid and m.quality.audio.atmos = true
+        answer = di.CanDecodeAudio({ Codec: "eac3", Atmos: 1, PassThru: 1 })
+        facts.atmosOutput = answer <> invalid and answer.result = true
+    end if
+    return facts
+end function
+
+' Under the clock, right edge with it. It never reaches the title or the meta
+' line beside it: where there is no room the sound goes first, then the range.
+sub refreshQuality()
+    text = ""
+    m.qualitySpoken = ""
+    top = 100
+    height = 32
+    if m.quality <> invalid and m.item <> invalid
+        playingNow = PlayingQuality.badges(qualityFacts())
+        m.qualitySpoken = PlayingQuality.spoken(playingNow)
+        taken = 80
+        titleTop = m.osdTitle.translation[1]
+        if titleTop < top + height and titleTop + 44 > top
+            titleW = Measure.clamp(Measure.width(m.osdTitle.text, m.osdTitle.font), 0, 0, 1500)
+            if 80 + titleW > taken then taken = 80 + titleW
+        end if
+        metaTop = m.osdChips.translation[1]
+        if metaTop < top + height and metaTop + 34 > top and 80 + m.metaWidth > taken then taken = 80 + m.metaWidth
+        for detail = 0 to 2
+            candidate = PlayingQuality.text(playingNow, detail)
+            if candidate = "" then exit for
+            boxW = Measure.width(candidate, m.osdQuality.font) + 24
+            if boxW <= 1840 - taken - 24
+                text = candidate
+                exit for
+            end if
+        end for
+    end if
+    m.osdQuality.visible = text <> ""
+    m.osdQualityBg.visible = text <> ""
+    m.osdQuality.text = text
+    if text = "" then return
+    m.osdQuality.width = boxW
+    m.osdQualityBg.width = boxW
+    m.osdQuality.translation = [1840 - boxW, top]
+    m.osdQualityBg.translation = [1840 - boxW, top]
+end sub
+
+' The line in words as the controls come up; roAudioGuide only speaks when
+' the screen reader is on.
+sub speakQuality()
+    if m.qualitySpoken = "" then return
+    guide = CreateObject("roAudioGuide")
+    if guide <> invalid then guide.Say(m.qualitySpoken, false, false)
 end sub
 
 sub updateClock()

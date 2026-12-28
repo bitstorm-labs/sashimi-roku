@@ -385,7 +385,7 @@ const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
         routes = []; sent = []; unexpected = []; registry = {}; tasks.length = 0;
-        device = { ...plainDevice }; uuids = 0; now = 0;
+        device = { ...plainDevice }; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
     // device({ audio, video, out, mode, link, sink }): what differs from the plain one.
@@ -429,6 +429,8 @@ const rigMethods = [
         method: r.method, url: r.url, body: r.body, headers: aa(r.headers),
     })))],
     ['forget', '', () => { sent = []; }],
+    // spoken(): what was handed to the screen reader, one per line.
+    ['spoken', '', () => str(said.join('\n'))],
     // unexpected(): requests no route answered, one per line.
     ['unexpected', '', () => str(unexpected.join('\n'))],
     ['global', '', () => T.mGlobal],
@@ -436,7 +438,14 @@ const rigMethods = [
     ['store', 'sss', (_, section, key, value) => { (registry[section.value] ||= {})[key.value] = value.value; }],
 ];
 
+// The screen reader: keeps what it was asked to say (rig.spoken()).
+let said = [];
+const audioGuide = () => new Component('roAudioGuide', [
+    ['say', 'sbb', (_, words) => { said.push(words.value); }],
+]);
+
 T.extendBrsObjects([
+    ['roAudioGuide', audioGuide],
     ['roUrlTransfer', () => new UrlTransfer()],
     ['roDeviceInfo', () => new DeviceInfo()],
     ['roTimespan', () => new Timespan()],

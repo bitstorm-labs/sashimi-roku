@@ -124,6 +124,7 @@ sub testQualityLine(t as object)
     line = player.findNode("osdQuality")
     d = " " + Chr(183) + " "
     eq(t, "line: shown", [line.visible, line.text], [true, "4K" + d + "HDR10" + d + "Atmos"])
+    eq(t, "line: read out in words", rig.spoken(), "4K, HDR10, Dolby Atmos")
     meta = ""
     chips = player.findNode("osdChips")
     for i = 0 to chips.getChildCount() - 1

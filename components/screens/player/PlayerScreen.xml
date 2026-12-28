@@ -122,6 +122,12 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Bold.ttf" size="42" />
             </Label>
             <Group id="osdChips" translation="[80,146]" />
+            <!-- What is really playing (PlayingQuality), under the clock in
+                 the app's chip shape; refreshQuality sizes and places it. -->
+            <Poster id="osdQualityBg" uri="pkg:/images/badge_r6.9.png" width="0" height="32" opacity="0.55" visible="false" />
+            <Label id="osdQuality" text="" color="#D9D9D9" height="32" horizAlign="center" vertAlign="center" visible="false">
+                <Font role="font" uri="pkg:/fonts/Inter-Medium.ttf" size="20" />
+            </Label>
 
             <!-- Bottom scrim + transport -->
             <Poster uri="pkg:/images/player_scrim_bottom.png" width="1920" height="440" translation="[0,640]" />
