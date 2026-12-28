@@ -201,12 +201,10 @@ namespace ChannelManagement
     ' "12 titles added", or what makes a scheduled channel different.
     function managementSummary(channel as object) as string
         count = addedCount(channel)
-        added = tr("%1 titles added").Replace("%1", count.toStr())
-        if count = 1 then added = tr("1 title added")
+        added = I18n.count(count, tr("1 title added"), tr("%1 titles added"), tr("0 titles added"))
         if not isTrue(channel.IsScheduled) then return added
         parts = dayparts(channel).count()
-        partsText = tr("%1 dayparts").Replace("%1", parts.toStr())
-        if parts = 1 then partsText = tr("1 daypart")
+        partsText = I18n.count(parts, tr("1 daypart"), tr("%1 dayparts"), tr("0 dayparts"))
         return tr("Scheduled") + " " + Chr(183) + " " + partsText + " " + Chr(183) + " " + added
     end function
 

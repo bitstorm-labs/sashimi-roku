@@ -1178,9 +1178,10 @@ namespace Seerr
     ' GET /request/count (everyone's, so only for those who may see them).
     function countSummary(c as dynamic) as string
         if not isAA(c) then return ""
-        s = tr("%1 requests").Replace("%1", numStr(getInt(c, "total", 0))) + " " + Chr(183) + " " + tr("%1 pending").Replace("%1", numStr(getInt(c, "pending", 0)))
-        if isNum(c.processing) then s = s + " " + Chr(183) + " " + tr("%1 processing").Replace("%1", numStr(Int(c.processing)))
-        if isNum(c.available) then s = s + " " + Chr(183) + " " + tr("%1 available").Replace("%1", numStr(Int(c.available)))
+        s = I18n.count(getInt(c, "total", 0), tr("1 request"), tr("%1 requests"), tr("0 requests"))
+        s = s + " " + Chr(183) + " " + I18n.count(getInt(c, "pending", 0), tr("1 pending"), tr("%1 pending"), tr("0 pending"))
+        if isNum(c.processing) then s = s + " " + Chr(183) + " " + I18n.count(Int(c.processing), tr("1 processing"), tr("%1 processing"))
+        if isNum(c.available) then s = s + " " + Chr(183) + " " + I18n.count(Int(c.available), tr("1 available"), tr("%1 available"), tr("0 available"))
         return s
     end function
 
@@ -1203,8 +1204,8 @@ namespace Seerr
             window = " " + Chr(183) + " " + tr("resets over %1 days").Replace("%1", numStr(days))
         end if
         if st.restricted = true or remainingN = 0
-            if kind = "movie" then line = tr("You've used all %1 of your movie requests") else line = tr("You've used all %1 of your season requests")
-            return line.Replace("%1", numStr(limit)) + window
+            if kind = "movie" then return I18n.count(limit, tr("You've used your only movie request"), tr("You've used all %1 of your movie requests")) + window
+            return I18n.count(limit, tr("You've used your only season request"), tr("You've used all %1 of your season requests")) + window
         end if
         if kind = "movie" then line = tr("%1 of %2 movie requests left") else line = tr("%1 of %2 season requests left")
         return I18n.fmt(line, [remainingN, limit]) + window

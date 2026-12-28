@@ -71,7 +71,7 @@ sub addErrorCard()
     card.appendChild(bg)
     card.appendChild(Ui.label(Chr(9650), 28, 0, 40, 120, Ui.font("pkg:/fonts/Inter-Bold.ttf", 30), ServerPlugins.toneColor("warning")))
     card.getChild(1).vertAlign = "center"
-    card.appendChild(Ui.label(ServerPlugins.errorTitle(m.top.fallbackName), 84, 24, 900, 0, Ui.font("pkg:/fonts/Inter-Bold.ttf", 28), "#FFFFFF"))
+    card.appendChild(Ui.label(ServerPlugins.errorTitle(), 84, 24, 900, 0, Ui.font("pkg:/fonts/Inter-Bold.ttf", 28), "#FFFFFF"))
     detail = Ui.label(ServerPlugins.errorDetail(), 84, 66, 900, 0, Ui.font("pkg:/fonts/Inter-Medium.ttf", 22), "#8C8C8C")
     card.appendChild(detail)
     retry = Ui.label(tr("Retry"), m.width - 180, 0, 152, 120, Ui.font("pkg:/fonts/Inter-Bold.ttf", 24), "#FFFFFF")

@@ -1,5 +1,6 @@
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/Filmography.bs"
+import "pkg:/source/utils/I18n.bs"
 
 ' Search across every added server (Jellyfin and Plex). Which servers a
 ' search asks, the request each one gets, and the cards the screen draws,
@@ -230,6 +231,18 @@ namespace SearchServers
         n = card.sources.Count()
         if n < 2 then return []
         return [tr("%1 servers").Replace("%1", n.ToStr())]
+    end function
+
+    ' Search's heading: the library's matches.
+    function resultsLine(n as integer, query as string) as string
+        if n = 1 then return I18n.fmt(tr("1 result for ""%1"""), [query])
+        return I18n.fmt(tr("%1 results for ""%2"""), [n, query])
+    end function
+
+    ' ... and the titles only Seerr has.
+    function notInLibraryLine(n as integer, seerrTitle as string) as string
+        if n = 1 then return I18n.fmt(tr("1 not in your library · from %1"), [seerrTitle])
+        return I18n.fmt(tr("%1 not in your library · from %2"), [n, seerrTitle])
     end function
 
 end namespace

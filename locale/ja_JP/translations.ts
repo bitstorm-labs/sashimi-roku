@@ -144,8 +144,16 @@
         <translation>%3で%2件中%1件を検出</translation>
     </message>
     <message>
+        <source>%1 of %2 detected on your server</source>
+        <translation>サーバで%2件中%1件を検出</translation>
+    </message>
+    <message>
         <source>%1 of %2 found on %3</source>
         <translation>%3で%2件中%1件が見つかりました</translation>
+    </message>
+    <message>
+        <source>%1 of %2 found on your server</source>
+        <translation>サーバで%2件中%1件が見つかりました</translation>
     </message>
     <message>
         <source>%1 of %2 movie requests left</source>
@@ -332,8 +340,40 @@
         <translation>他%1件</translation>
     </message>
     <message>
+        <source>0 available</source>
+        <translation>0件が利用可能</translation>
+    </message>
+    <message>
+        <source>0 dayparts</source>
+        <translation>0件の時間帯</translation>
+    </message>
+    <message>
+        <source>0 pending</source>
+        <translation>0件が保留中</translation>
+    </message>
+    <message>
+        <source>0 requests</source>
+        <translation>0件のリクエスト</translation>
+    </message>
+    <message>
+        <source>0 titles</source>
+        <translation>0作品</translation>
+    </message>
+    <message>
+        <source>0 titles added</source>
+        <translation>0作品を追加</translation>
+    </message>
+    <message>
         <source>1 Season</source>
         <translation>1シーズン</translation>
+    </message>
+    <message>
+        <source>1 available</source>
+        <translation>1件が利用可能</translation>
+    </message>
+    <message>
+        <source>1 converting</source>
+        <translation>1件を変換中</translation>
     </message>
     <message>
         <source>1 day</source>
@@ -364,8 +404,36 @@
         <translation>1件の確認が必要</translation>
     </message>
     <message>
+        <source>1 new</source>
+        <translation>新着1件</translation>
+    </message>
+    <message>
+        <source>1 new since you last looked</source>
+        <translation>前回から1件の新着</translation>
+    </message>
+    <message>
+        <source>1 not in your library · from %1</source>
+        <translation>ライブラリにない作品1件 · %1から</translation>
+    </message>
+    <message>
+        <source>1 pending</source>
+        <translation>1件が保留中</translation>
+    </message>
+    <message>
+        <source>1 processing</source>
+        <translation>1件を処理中</translation>
+    </message>
+    <message>
         <source>1 provider</source>
         <translation>1件のプロバイダ</translation>
+    </message>
+    <message>
+        <source>1 request</source>
+        <translation>1件のリクエスト</translation>
+    </message>
+    <message>
+        <source>1 result for "%1"</source>
+        <translation>「%1」の結果: 1件</translation>
     </message>
     <message>
         <source>1 server couldn't be reached</source>
@@ -378,6 +446,10 @@
     <message>
         <source>1 stream</source>
         <translation>1ストリーム</translation>
+    </message>
+    <message>
+        <source>1 streaming</source>
+        <translation>1件をストリーミング中</translation>
     </message>
     <message>
         <source>1 title</source>
@@ -394,6 +466,14 @@
     <message>
         <source>10 seconds</source>
         <translation>10秒</translation>
+    </message>
+    <message>
+        <source>1m left</source>
+        <translation>残り1分</translation>
+    </message>
+    <message>
+        <source>1s left</source>
+        <translation>残り1秒</translation>
     </message>
     <message>
         <source>2 minutes</source>
@@ -768,10 +848,6 @@
         <translation>チャプター</translation>
     </message>
     <message>
-        <source>Checking %1</source>
-        <translation>%1を確認中</translation>
-    </message>
-    <message>
         <source>Checking %1 more servers...</source>
         <translation>さらに%1台のサーバを確認中...</translation>
     </message>
@@ -782,6 +858,10 @@
     <message>
         <source>Checking server...</source>
         <translation>サーバを確認中...</translation>
+    </message>
+    <message>
+        <source>Checking your server…</source>
+        <translation>サーバを確認中…</translation>
     </message>
     <message>
         <source>Chinese</source>
@@ -952,8 +1032,8 @@
         <translation>変更できませんでした。もう一度お試しください。</translation>
     </message>
     <message>
-        <source>Couldn't check %1</source>
-        <translation>%1を確認できませんでした</translation>
+        <source>Couldn't check your server</source>
+        <translation>サーバを確認できませんでした</translation>
     </message>
     <message>
         <source>Couldn't connect Plex. Check your connection.</source>
@@ -1020,10 +1100,6 @@
         <translation>リストを読み込めませんでした。接続を確認してください。</translation>
     </message>
     <message>
-        <source>Couldn't reach %1</source>
-        <translation>%1に接続できませんでした</translation>
-    </message>
-    <message>
         <source>Couldn't reach %1. Check it's on.</source>
         <translation>%1に接続できませんでした。電源が入っていることを確認してください。</translation>
     </message>
@@ -1050,6 +1126,10 @@
     <message>
         <source>Couldn't reach the server. Try again.</source>
         <translation>サーバに接続できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Couldn't reach your server</source>
+        <translation>サーバに接続できませんでした</translation>
     </message>
     <message>
         <source>Couldn't refresh Home. Check your connection.</source>
@@ -1750,6 +1830,10 @@
     <message>
         <source>Message to %1</source>
         <translation>%1へのメッセージ</translation>
+    </message>
+    <message>
+        <source>Message to viewer</source>
+        <translation>視聴者へのメッセージ</translation>
     </message>
     <message>
         <source>Metadata refresh started</source>
@@ -2550,6 +2634,10 @@
     <message>
         <source>Request %1 seasons</source>
         <translation>%1シーズンをリクエスト</translation>
+    </message>
+    <message>
+        <source>Request 0 seasons</source>
+        <translation>0シーズンをリクエスト</translation>
     </message>
     <message>
         <source>Request 1 season</source>
@@ -3752,6 +3840,14 @@
         <translation>シーズンのリクエスト%1件をすべて使い切りました</translation>
     </message>
     <message>
+        <source>You've used your only movie request</source>
+        <translation>映画のリクエスト1件をすべて使い切りました</translation>
+    </message>
+    <message>
+        <source>You've used your only season request</source>
+        <translation>シーズンのリクエスト1件をすべて使い切りました</translation>
+    </message>
+    <message>
         <source>Your %1 Wrapped</source>
         <translation>%1年のWrapped</translation>
     </message>
@@ -3896,10 +3992,6 @@
         <translation>字幕</translation>
     </message>
     <message>
-        <source>this season</source>
-        <translation>このシーズン</translation>
-    </message>
-    <message>
         <source>this stream</source>
         <translation>このストリーム</translation>
     </message>
@@ -3910,10 +4002,6 @@
     <message>
         <source>video codec</source>
         <translation>ビデオコーデック</translation>
-    </message>
-    <message>
-        <source>viewer</source>
-        <translation>視聴者</translation>
     </message>
     <message>
         <source>waiting for approval</source>

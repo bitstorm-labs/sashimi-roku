@@ -9,10 +9,10 @@ namespace ServerPluginsApi
     ' The screen's state: { failed: true } when the server couldn't be asked
     ' (never "not installed": an unreachable server says nothing about its
     ' plugins), else { isAdmin, serverName, serverVersion, rows }.
-    function fetch(isAdmin as boolean, fallbackName as string) as object
+    function fetch(isAdmin as boolean) as object
         ' The public endpoint, so the header reads the same for everyone.
         info = Http.send("GET", "/System/Info/Public")
-        out = { isAdmin: isAdmin, serverName: ServerPlugins.serverName(info.data, fallbackName), serverVersion: ServerPlugins.serverVersion(info.data), rows: invalid }
+        out = { isAdmin: isAdmin, serverName: ServerPlugins.serverName(info.data), serverVersion: ServerPlugins.serverVersion(info.data), rows: invalid }
         if isAdmin
             r = Http.send("GET", "/Plugins")
             outcome = ServerPlugins.adminOutcome(r.code)

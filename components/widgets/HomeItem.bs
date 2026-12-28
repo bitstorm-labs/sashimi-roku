@@ -1,6 +1,7 @@
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
 import "pkg:/source/utils/RatingChip.bs"
+import "pkg:/source/utils/I18n.bs"
 sub init()
     ' Accent colour: purple on Jellyfin, gold on Plex (see Theme).
     kind = m.global.serverKind
@@ -390,7 +391,7 @@ sub onItemContentChanged()
     if content.doesExist("newLabel") and content.newLabel <> invalid then newText = content.newLabel
     if newText <> "" or badgeCount >= 1
         m.newBadgeLabel.text = newText
-        if newText = "" then m.newBadgeLabel.text = tr("%1 new").Replace("%1", str(badgeCount).Trim())
+        if newText = "" then m.newBadgeLabel.text = I18n.newCount(badgeCount)
         ' Capsule sized from the drawn text; a word too long for the card
         ' ellipsizes.
         bw = Measure.clamp(Measure.width(m.newBadgeLabel.text, m.newBadgeLabel.font), 24, 0, m.itemWidth - 12)

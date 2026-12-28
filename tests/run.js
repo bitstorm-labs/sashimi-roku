@@ -65,6 +65,7 @@ const suites = {
     'LibraryViewTests.brs': ['out/source/utils/LibraryView.brs'],
     'HomeLoadTests.brs': ['out/source/utils/RailItems.brs', 'out/source/utils/HomeLoad.brs', 'out/source/utils/Quality.brs'],
     'I18nTests.brs': ['out/source/utils/I18n.brs'],
+    'CountsTests.brs': ['UrlEncode', 'SharedLists', 'RailItems', 'ListsModel', 'Seerr', 'SeerrSeasons', 'Watchlist', 'ChannelManagement', 'AdminDash', 'Theme', 'ServerKind', 'Quality', 'Filmography', 'SearchServers', 'ServerPlugins'].map((m) => `out/source/utils/${m}.brs`),
     'MeasureTests.brs': ['out/source/utils/Measure.brs'],
     'TaskGuardTests.brs': ['out/source/utils/TaskGuard.brs'],
     'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs'],
@@ -92,6 +93,7 @@ for (const modules of Object.values(suites)) {
 const readsPackage = {
     'LicensesTests.brs': ['licenses'],
     'I18nTests.brs': ['locale'],
+    'CountsTests.brs': ['locale'],
 };
 
 // Suites run once per device locale (brs's tr() reads the staged
@@ -99,6 +101,7 @@ const readsPackage = {
 // es_MX, fr_FR and ja_JP can't be read there).
 const perLocale = {
     'I18nTests.brs': ['en_US', 'de_DE', 'es_ES', 'fr_CA', 'pt_BR'],
+    'CountsTests.brs': ['en_US', 'de_DE', 'es_ES', 'fr_CA', 'pt_BR'],
 };
 
 // SASHIMI_TEST_MODULE swaps in another build of the module under test, to

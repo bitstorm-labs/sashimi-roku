@@ -330,8 +330,13 @@ namespace ServerPlugins
 
     ' ---------- text ----------
 
+    ' Below, an empty name is a server that hasn't told its own: Apple names the
+    ' saved server there, but a Jellyfin entry's saved name is its address, so
+    ' it is "your server", in a whole sentence of its own each time.
+
     ' The header's second line: "Media · Jellyfin 12.4.0", or the name alone.
     function serverLine(nameText as string, versionNumber as string) as string
+        if nameText = "" then nameText = tr("your server")
         if versionNumber = "" then return nameText
         return nameText + " " + Chr(183) + " Jellyfin " + versionNumber
     end function
@@ -351,8 +356,10 @@ namespace ServerPlugins
         end for
         if isAdmin
             text = I18n.fmt(tr("%1 of %2 found on %3"), [found, checkable, nameText])
+            if nameText = "" then text = I18n.fmt(tr("%1 of %2 found on your server"), [found, checkable])
         else
             text = I18n.fmt(tr("%1 of %2 detected on %3"), [found, checkable, nameText])
+            if nameText = "" then text = I18n.fmt(tr("%1 of %2 detected on your server"), [found, checkable])
         end if
         if attention = 1
             text += " " + Chr(183) + " " + tr("1 needs attention")
@@ -364,17 +371,16 @@ namespace ServerPlugins
 
     ' The Settings row's value for a state: invalid (not asked yet) or
     ' { loading }, { failed }, or a report { isAdmin, serverName, rows }.
-    function subtitle(state as dynamic, fallbackName as string) as string
-        if type(state) <> "roAssociativeArray" or state.loading = true then return tr("Checking %1").Replace("%1", fallbackName) + Chr(8230)
-        if state.failed = true then return tr("Couldn't check %1").Replace("%1", fallbackName)
+    function subtitle(state as dynamic) as string
+        if type(state) <> "roAssociativeArray" or state.loading = true then return tr("Checking your server…")
+        if state.failed = true then return tr("Couldn't check your server")
         return summaryText(state.isAdmin = true, state.serverName, state.rows)
     end function
 
-    ' The header's name: the server's own (/System/Info/Public), else the
-    ' fallback.
-    function serverName(publicInfo as dynamic, fallbackName as string) as string
+    ' The header's name: the server's own (/System/Info/Public), else "".
+    function serverName(publicInfo as dynamic) as string
         if type(publicInfo) = "roAssociativeArray" and str(publicInfo.ServerName) <> "" then return publicInfo.ServerName
-        return fallbackName
+        return ""
     end function
 
     function serverVersion(publicInfo as dynamic) as string
@@ -389,8 +395,8 @@ namespace ServerPlugins
         return ""
     end function
 
-    function errorTitle(name as string) as string
-        return tr("Couldn't reach %1").Replace("%1", name)
+    function errorTitle() as string
+        return tr("Couldn't reach your server")
     end function
 
     function errorDetail() as string

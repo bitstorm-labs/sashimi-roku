@@ -344,12 +344,11 @@ namespace ListsModel
 
     function rowTitleWithNew(title as string, newCount as integer) as string
         if newCount < 1 then return title
-        return title + "  " + Chr(8226) + "  " + tr("%1 new").Replace("%1", newCount.ToStr())
+        return title + "  " + Chr(8226) + "  " + I18n.newCount(newCount)
     end function
 
     function titles(n as integer) as string
-        if n = 1 then return tr("1 title")
-        return tr("%1 titles").Replace("%1", n.ToStr())
+        return I18n.count(n, tr("1 title"), tr("%1 titles"), tr("0 titles"))
     end function
 
     function cardMeta(isMine as boolean, isPublic as boolean, ownerName as string, n as integer) as string
@@ -371,7 +370,7 @@ namespace ListsModel
             end if
             return line + " " + Chr(183) + " " + tr("Private: only you can see it")
         end if
-        if subscribed and newCount > 0 then return line + " " + Chr(183) + " " + tr("%1 new since you last looked").Replace("%1", newCount.ToStr())
+        if subscribed and newCount > 0 then return line + " " + Chr(183) + " " + I18n.count(newCount, tr("1 new since you last looked"), tr("%1 new since you last looked"))
         return line
     end function
 

@@ -33,6 +33,28 @@ namespace I18n
         return out
     end function
 
+    ' A count in words: one for 1, many ("%1 titles") otherwise. zero is for a
+    ' count that can be shown as 0: French and Portuguese write it like one, so
+    ' it needs its own text. Each is a tr() of its own at the caller.
+    function count(n as integer, one as string, many as string, zero = "" as string) as string
+        if n = 1 then return one
+        if n = 0 and zero <> "" then return zero
+        return fmt(many, [n])
+    end function
+
+    ' "3 new", on a card or a row's title.
+    function newCount(n as integer) as string
+        return count(n, tr("1 new"), tr("%1 new"))
+    end function
+
+    function minutesLeft(n as integer) as string
+        return count(n, tr("1m left"), tr("%1m left"))
+    end function
+
+    function secondsLeft(n as integer) as string
+        return count(n, tr("1s left"), tr("%1s left"))
+    end function
+
     ' 1-12; "" outside it.
     function monthName(month as integer) as string
         names = [tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"), tr("July"), tr("August"), tr("September"), tr("October"), tr("November"), tr("December")]

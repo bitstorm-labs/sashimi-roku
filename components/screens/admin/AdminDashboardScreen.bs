@@ -405,7 +405,7 @@ sub renderHeader()
     end while
     if not m.loaded then return
     c = AdminDash.counts(m.sessions)
-    chips = [tr("%1 streaming").Replace("%1", c.streaming.ToStr()), tr("%1 converting").Replace("%1", c.converting.ToStr())]
+    chips = AdminDash.countTexts(c)
     rate = AdminDash.formatBitrate(AdminDash.totalBitrate(m.sessions))
     if rate <> "" then chips.push(tr("%1 out").Replace("%1", rate))
     x = 1830
@@ -748,9 +748,7 @@ sub showMessageKeyboard()
     s = sessionById(m.pendingId)
     if s = invalid then return
     dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    who = tr("viewer")
-    if AdminDash.isText(s.UserName) and s.UserName <> "" then who = s.UserName
-    dialog.title = tr("Message to %1").Replace("%1", who)
+    dialog.title = AdminDash.messageTitle(s)
     dialog.buttons = [tr("Send"), tr("Cancel")]
     dialog.textEditBox.hintText = tr("Shown on their screen for 10 seconds")
     dialog.textEditBox.maxTextLength = 120

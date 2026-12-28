@@ -264,19 +264,24 @@ sub testProbeAndAdminOutcome(t as object)
 end sub
 
 sub testSubtitleStates(t as object)
-    eq(t, "not asked", ServerPlugins_subtitle(invalid, "Home"), "Checking Home" + Chr(8230))
-    eq(t, "loading", ServerPlugins_subtitle({ loading: true }, "Home"), "Checking Home" + Chr(8230))
-    eq(t, "failed", ServerPlugins_subtitle({ failed: true }, "Home"), "Couldn't check Home")
+    eq(t, "not asked", ServerPlugins_subtitle(invalid), "Checking your server…")
+    eq(t, "loading", ServerPlugins_subtitle({ loading: true }), "Checking your server…")
+    eq(t, "failed", ServerPlugins_subtitle({ failed: true }), "Couldn't check your server")
     report = { isAdmin: true, serverName: "Home", rows: ServerPlugins_adminRows([plugin("Sashimi Lists", "0.1.0", "Active", "d95b4484-62cb-4873-92c5-66a65b86b420"), plugin("Channels", "0.11.0", "Malfunctioned", "7a3f1c925d644b089f216c8e5b0a4d73")]) }
-    eq(t, "admin report", ServerPlugins_subtitle(report, "Elsewhere"), "2 of 5 found on Home" + dot() + "1 needs attention")
-    eq(t, "error title", ServerPlugins_errorTitle("Home"), "Couldn't reach Home")
+    eq(t, "admin report", ServerPlugins_subtitle(report), "2 of 5 found on Home" + dot() + "1 needs attention")
+    report.serverName = ""
+    eq(t, "admin report, unnamed server", ServerPlugins_subtitle(report), "2 of 5 found on your server" + dot() + "1 needs attention")
+    report.isAdmin = false
+    eq(t, "unnamed server", ServerPlugins_subtitle(report), "2 of 5 detected on your server" + dot() + "1 needs attention")
+    eq(t, "header, unnamed server", ServerPlugins_serverLine("", "12.4.0"), "your server" + dot() + "Jellyfin 12.4.0")
+    eq(t, "error title", ServerPlugins_errorTitle(), "Couldn't reach your server")
     eq(t, "error detail", ServerPlugins_errorDetail(), "Plugin status is unknown until it answers. Select to try again.")
 end sub
 
 sub testServerNameAndVersionColumn(t as object)
-    eq(t, "public name", ServerPlugins_serverName({ ServerName: "Media", Version: "12.4.0" }, "Home"), "Media")
-    eq(t, "empty public name", ServerPlugins_serverName({ ServerName: "" }, "Home"), "Home")
-    eq(t, "no public info", ServerPlugins_serverName(invalid, "Home"), "Home")
+    eq(t, "public name", ServerPlugins_serverName({ ServerName: "Media", Version: "12.4.0" }), "Media")
+    eq(t, "empty public name", ServerPlugins_serverName({ ServerName: "" }), "")
+    eq(t, "no public info", ServerPlugins_serverName(invalid), "")
     eq(t, "public version", ServerPlugins_serverVersion({ Version: "12.4.0" }), "12.4.0")
     eq(t, "no public version", ServerPlugins_serverVersion(invalid), "")
 end sub

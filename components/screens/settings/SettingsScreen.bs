@@ -177,12 +177,6 @@ function pluginsKey() as string
     return m.global.serverUrl + "|" + m.global.userId + "|" + admin
 end function
 
-' Apple names the saved server; a Jellyfin entry's saved name is its address,
-' so this says "your server" until the server tells its own name.
-function pluginsFallbackName() as string
-    return tr("your server")
-end function
-
 ' Once per server/user/admin flag unless forced (Refresh, Retry).
 sub loadPlugins(force as boolean)
     if not m.can.serverPlugins then return
@@ -190,7 +184,7 @@ sub loadPlugins(force as boolean)
     if not force and key = m.pluginsKey and m.pluginsState <> invalid and m.pluginsState.failed <> true then return
     m.pluginsKey = key
     setPluginsState({ loading: true })
-    m.pluginsTask.request = { action: "serverPlugins", key: key, isAdmin: m.global.isAdministrator = true, fallbackName: pluginsFallbackName() }
+    m.pluginsTask.request = { action: "serverPlugins", key: key, isAdmin: m.global.isAdministrator = true }
 end sub
 
 sub onAdministratorChanged()
@@ -215,7 +209,6 @@ end sub
 
 sub openServerPlugins()
     panel = CreateObject("roSGNode", "ServerPluginsPanel")
-    panel.fallbackName = pluginsFallbackName()
     if m.pluginsState <> invalid then panel.state = m.pluginsState
     panel.observeFieldScoped("refresh", "onPluginsRefresh")
     panel.observeFieldScoped("close", "onPluginsClose")
@@ -412,7 +405,7 @@ function currentValueLabel(item as object) as string
         end if
         return ""
     else if item.kind = "serverPlugins"
-        return ServerPlugins.subtitle(m.pluginsState, pluginsFallbackName())
+        return ServerPlugins.subtitle(m.pluginsState)
     else if item.kind = "seerr"
         name = ""
         if m.global.seerrUser <> invalid and m.global.seerrUser.name <> invalid then name = m.global.seerrUser.name

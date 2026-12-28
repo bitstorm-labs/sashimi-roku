@@ -271,7 +271,7 @@ end sub
 sub renderResults()
     cardList = SearchServers.cards(m.targets, m.answers)
     total = cardList.count()
-    m.statusLabel.text = I18n.fmt(tr("%1 results for ""%2"""), [total, m.currentQuery])
+    m.statusLabel.text = SearchServers.resultsLine(total, m.currentQuery)
     ' A server answering late rebuilds the grid; keep the viewer's place.
     refocus = -1
     if m.resultsGrid.isInFocusChain() then refocus = m.resultsGrid.itemFocused
@@ -335,7 +335,7 @@ sub renderResults()
             child.addFields({ itemJson: "", isCircular: false, pillText: Seerr.badgeLabel(it.badge), pillColor: Seerr.toneColor(it.badge) })
             m.flat.push({ seerr: { kind: it.kind, tmdbId: it.tmdbId, title: it.title, posterPath: it.posterPath } })
         end for
-        notHere = I18n.fmt(tr("%1 not in your library · from %2"), [m.seerrItems.count(), m.global.seerrTitle])
+        notHere = SearchServers.notInLibraryLine(m.seerrItems.count(), m.global.seerrTitle)
         if total = 0
             m.statusLabel.text = notHere
         else
