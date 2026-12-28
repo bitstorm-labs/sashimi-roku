@@ -10,6 +10,7 @@ import "pkg:/source/utils/ChannelManagement.bs"
 import "pkg:/source/utils/StreamQuality.bs"
 import "pkg:/source/utils/DeviceProfile.bs"
 import "pkg:/source/utils/PlaybackAsk.bs"
+import "pkg:/source/utils/PlayingQuality.bs"
 import "pkg:/source/utils/Throughput.bs"
 import "pkg:/source/utils/ContinueWatching.bs"
 import "pkg:/source/utils/WatchState.bs"
@@ -2020,11 +2021,9 @@ sub doGetPlaybackStream(request as object)
     ' Track lists for the player's Subtitles/Audio menus + video stream chips
     subTracks = []
     audTracks = []
-    videoRes = ""
+    videoStream = invalid
     videoCodec = ""
     srcVideoBps = 0   ' source video stream bitrate, for the delivered-rate calc
-    srcW = 0          ' source frame size, for a transcode's target resolution
-    srcH = 0
     videoAspect = 0.0 ' display aspect for the view modes; 0 = unknown
     if ms.MediaStreams <> invalid
         for each s in ms.MediaStreams
@@ -2045,24 +2044,8 @@ sub doGetPlaybackStream(request as object)
                 ' name: the stream's own title ("Commentary"), which tells a
                 ' commentary apart (LanguagePrefs.isCommentary).
                 audTracks.push({ index: s.Index, title: t, name: s.Title, isDefault: isDef, language: lang })
-            else if s.Type = "Video" and videoRes = ""
-                w = 0
-                h = 0
-                if s.Width <> invalid then w = s.Width
-                if s.Height <> invalid then h = s.Height
-                srcW = w
-                srcH = h
-                ' width-first: wide-scope 4K (3840x1600) is sub-2160 tall and
-                ' would otherwise mislabel as 1080p (same rule as tvOS)
-                if w >= 3200 or h >= 2160
-                    videoRes = "4K"
-                else if w >= 1800 or h >= 1080
-                    videoRes = "1080p"
-                else if w >= 1200 or h >= 720
-                    videoRes = "720p"
-                else if h > 0
-                    videoRes = str(h).Trim() + "p"
-                end if
+            else if s.Type = "Video" and videoStream = invalid
+                videoStream = s
                 if s.Codec <> invalid then videoCodec = UCase(s.Codec)
                 ' The source's display shape. A transcode keeps it (Jellyfin
                 ' scales to square pixels at the same display aspect), so the
@@ -2102,17 +2085,23 @@ sub doGetPlaybackStream(request as object)
     end if
 
     ' The info line's chip (Apple's StreamInfo): a re-encode's target
-    ' resolution and codec, and why the server is transcoding, all read off
+    ' codec, and why the server is transcoding, all read off
     ' the TranscodingUrl (no extra request).
-    targetRes = ""
     targetCodec = ""
     transcodeReason = ""
     if playMethod = "Transcode"
-        targetRes = StreamLine.targetResolution(srcW, srcH, urlIntParam(streamUrl, "MaxWidth"), urlIntParam(streamUrl, "MaxHeight"))
         vc = urlStringParam(streamUrl, "VideoCodec").Replace("%2C", ",").Replace("%2c", ",")
         if vc <> "" then targetCodec = UCase(vc.Split(",")[0])
         transcodeReason = StreamLine.firstReason(urlStringParam(streamUrl, "TranscodeReasons"))
     end if
+
+    ' What the line under the clock is told (PlayingQuality).
+    played = PlaybackAsk.playedAudio(ms, request.audioStreamIndex)
+    transcodingUrl = ""
+    if playMethod = "Transcode" then transcodingUrl = streamUrl
+    lineFacts = PlayingQuality.jellyfin(videoStream, played, transcodingUrl, playMethod, videoCopied)
+    ' A file with no track named for the Video node plays the one Roku likes.
+    lineFacts.trackUnsure = streamFormat <> "hls" and audioTrack = "" and audTracks.Count() > 1
 
     ' Trick-play geometry (cert 4.7) is per-item and per-media-source, and the
     ' player has no other fetch to hang it off. One small extra GET at stream
@@ -2143,9 +2132,8 @@ sub doGetPlaybackStream(request as object)
         subtitleTracks: subTracks
         audioTracks: audTracks
         defaultAudioIndex: defaultAudioIndex
-        videoResolution: videoRes
+        quality: lineFacts
         videoCodec: videoCodec
-        targetResolution: targetRes
         targetCodec: targetCodec
         transcodeReason: transcodeReason
         videoAspect: videoAspect

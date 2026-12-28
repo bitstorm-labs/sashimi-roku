@@ -7,6 +7,7 @@
 // then `npm test` (tests/i18n.js) says what is still missing.
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { execFileSync } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
@@ -46,7 +47,16 @@ function write(file, lang, entries) {
     fs.writeFileSync(file, s);
 }
 
-const listed = execFileSync('node', [path.join(root, 'tests', 'i18n.js'), '--list'], { encoding: 'utf8', env: { ...process.env, I18N_CODE_ONLY: '1' } });
+// Through a file, not a pipe: the lister exits as soon as it has printed, and
+// down a pipe that cuts a long list short -- every string past the cut was then
+// dropped as unused.
+const listDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sashimi-i18n-'));
+const listFile = path.join(listDir, 'list');
+const fd = fs.openSync(listFile, 'w');
+execFileSync('node', [path.join(root, 'tests', 'i18n.js'), '--list'], { stdio: ['ignore', fd, 'inherit'], env: { ...process.env, I18N_CODE_ONLY: '1' } });
+fs.closeSync(fd);
+const listed = fs.readFileSync(listFile, 'utf8');
+fs.rmSync(listDir, { recursive: true, force: true });
 const used = new Set(listed.split('\n').filter(Boolean).map((l) => JSON.parse(l.split('\t')[0])));
 
 const added = {};

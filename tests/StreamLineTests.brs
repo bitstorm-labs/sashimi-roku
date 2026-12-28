@@ -7,7 +7,6 @@ sub main()
     testChip(t)
     testDetail(t)
     testReason(t)
-    testResolution(t)
     testMeta(t)
     testTitleAndDate(t)
     print "passed: "; t.passed; " failed: "; t.failed
@@ -57,12 +56,12 @@ end sub
 
 sub testDetail(t as object)
     ' Direct play / remux: the source file's bitrate (Apple sourceBitrateDetail)
-    eq(t, "direct: source rate", StreamLine_detail("directPlay", "", "", "3 Mbps", "4 Mbps"), "4 Mbps")
-    eq(t, "direct: delivered when no source", StreamLine_detail("directStream", "", "", "3 Mbps", ""), "3 Mbps")
-    ' Re-encode: target resolution, codec, delivered bitrate
-    eq(t, "re-encode target", StreamLine_detail("transcode", "1080p", "H264", "8 Mbps", "20 Mbps"), "1080p H264 8 Mbps")
-    eq(t, "re-encode, no target rate: source", StreamLine_detail("transcode", "720p", "HEVC", "", "4 Mbps"), "720p HEVC 4 Mbps")
-    eq(t, "nothing known", StreamLine_detail("transcode", "", "", "", ""), "")
+    eq(t, "direct: source rate", StreamLine_detail("directPlay", "", "3 Mbps", "4 Mbps"), "4 Mbps")
+    eq(t, "direct: delivered when no source", StreamLine_detail("directStream", "", "3 Mbps", ""), "3 Mbps")
+    ' Re-encode: codec and delivered bitrate; the size is under the clock
+    eq(t, "re-encode target", StreamLine_detail("transcode", "H264", "8 Mbps", "20 Mbps"), "H264 8 Mbps")
+    eq(t, "re-encode, no target rate: source", StreamLine_detail("transcode", "HEVC", "", "4 Mbps"), "HEVC 4 Mbps")
+    eq(t, "nothing known", StreamLine_detail("transcode", "", "", ""), "")
 end sub
 
 sub testReason(t as object)
@@ -77,28 +76,16 @@ sub testReason(t as object)
     eq(t, "empty list", StreamLine_firstReason(""), "")
 end sub
 
-sub testResolution(t as object)
-    eq(t, "4K wide scope", StreamLine_resolutionLabel(3840, 1600), "4K")
-    eq(t, "1080p", StreamLine_resolutionLabel(1920, 1080), "1080p")
-    eq(t, "720p", StreamLine_resolutionLabel(1280, 720), "720p")
-    eq(t, "SD", StreamLine_resolutionLabel(720, 480), "480p")
-    eq(t, "unknown", StreamLine_resolutionLabel(0, 0), "")
-    eq(t, "no cap keeps source", StreamLine_targetResolution(3840, 2160, 0, 0), "4K")
-    eq(t, "width cap scales", StreamLine_targetResolution(3840, 2160, 1920, 0), "1080p")
-    eq(t, "height cap scales", StreamLine_targetResolution(3840, 2160, 0, 720), "720p")
-    eq(t, "cap above source", StreamLine_targetResolution(1920, 1080, 3840, 2160), "1080p")
-end sub
-
 sub testMeta(t as object)
-    chip = { method: "transcode", detail: "1080p H264 8 Mbps", reason: "bitrate limit" }
-    p = StreamLine_metaParts("June 15, 2012", "1080p", "Finishes at 17:46", chip)
-    eq(t, "Apple's order", texts(p), "June 15, 2012|·|1080p|·|Finishes at 17:46|·|Converted → 1080p H264 8 Mbps (bitrate limit)|")
-    eq(t, "chip has the dot", p[6].dot, "#FF9800FF")
+    chip = { method: "transcode", detail: "H264 8 Mbps", reason: "bitrate limit" }
+    p = StreamLine_metaParts("June 15, 2012", "Finishes at 17:46", chip)
+    eq(t, "Apple's order", texts(p), "June 15, 2012|·|Finishes at 17:46|·|Converted → H264 8 Mbps (bitrate limit)|")
+    eq(t, "chip has the dot", p[4].dot, "#FF9800FF")
     eq(t, "date has no dot", p[0].dot, "")
-    q = StreamLine_metaParts("", "", "", { method: "directPlay", detail: "", reason: "" })
+    q = StreamLine_metaParts("", "", { method: "directPlay", detail: "", reason: "" })
     eq(t, "sparse: just the chip", texts(q), "Original|")
-    r = StreamLine_metaParts("2010", "4K", "", invalid)
-    eq(t, "no chip yet", texts(r), "2010|·|4K|")
+    r = StreamLine_metaParts("2010", "", invalid)
+    eq(t, "no chip yet", texts(r), "2010|")
 end sub
 
 sub testTitleAndDate(t as object)

@@ -208,6 +208,10 @@
         <translation>%1ストリーム</translation>
     </message>
     <message>
+        <source>%1 surround sound</source>
+        <translation>%1サラウンド</translation>
+    </message>
+    <message>
         <source>%1 titles</source>
         <translation>%1作品</translation>
     </message>

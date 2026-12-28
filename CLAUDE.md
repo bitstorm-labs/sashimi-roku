@@ -70,9 +70,14 @@ episode row, where focus lands on entering it) and `source/utils/SkipPill.bs`
 which Auto-Skip setting a segment follows -- Intro + Recap, Credits + Preview,
 as on Apple and Android -- and which items ask for segments: movies too)
 and `source/utils/StreamLine.bs` (the player's top info lines, Apple's
-PlayerInfoBar strings: "S1:E1 · Title", then date · resolution · Finishes at ·
-the delivery chip "Converted → 1080p H264 8 Mbps (bitrate limit)" with its
+PlayerInfoBar strings: "S1:E1 · Title", then date · Finishes at ·
+the delivery chip "Converted → H264 8 Mbps (bitrate limit)" with its
 green/yellow/orange dot)
+and `source/utils/PlayingQuality.bs` (the line under the player's clock,
+"4K · Dolby Vision · Atmos": Apple's PlayingBadges rules, what each server's
+stream answer says for them, and which parts go first when room is short; its
+`CanDecodeAudio` `Atmos` key is not in Roku's reference, so it only counts
+together with `IsPassthruCodecActive`)
 and `source/utils/AdminDash.bs` (the admin Dashboard: the play-mode
 badge truth table shared with Apple/Android, plain-words transcode reasons,
 the admin gate, IP redaction, the 85% storage warning, bitrate sums, health

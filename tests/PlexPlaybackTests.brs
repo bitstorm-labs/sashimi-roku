@@ -10,6 +10,7 @@ sub main()
     testStreamDirectPlay(t)
     testStreamTranscode(t)
     testTracks(t)
+    testQuality(t)
     testPaywallMessage(t)
     testTimeline(t)
     testSegmentsWhole(t)
@@ -217,7 +218,9 @@ sub testStreamDirectPlay(t as object)
     eq(t, "dp source", r.sourceBitrate, 9000000)
     eq(t, "dp cap", r.capBps, 8000000)
     eq(t, "dp copied", r.videoCopied, true)
-    eq(t, "dp res", r.videoResolution, "1080p")
+    ' Two audio tracks and no file position to name one: Roku chooses.
+    q = r.quality
+    eq(t, "dp size", FormatJson([q.width, q.height, q.videoCopied, q.trackUnsure]), FormatJson([1920, 800, true, true]))
     eq(t, "dp codec", r.videoCodec, "HEVC")
     eq(t, "dp aspect", Int(r.videoAspect * 100 + 0.5), 235)
     eq(t, "dp trickplay", r.trickplay, invalid)
@@ -261,6 +264,38 @@ sub testStreamTranscode(t as object)
     eq(t, "ds copied", r.videoCopied, true)
 end sub
 
+' What the line under the clock is told (PlayingQuality).
+sub testQuality(t as object)
+    md = movie()
+    video = md.Media[0].Part[0].Stream[0]
+    audio = md.Media[0].Part[0].Stream[2]
+    video.DOVIPresent = true
+    video.DOVIBLPresent = true
+    video.DOVIBLCompatID = 1
+    audio.codec = "eac3"
+    audio.channels = 6
+    audio.extendedDisplayTitle = "English (EAC3 5.1 Atmos)"
+    q = PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts()).quality
+    eq(t, "DV with an HDR10 base", q.rangeType, "DOVIWithHDR10")
+    eq(t, "Atmos track", FormatJson([q.audio.codec, q.audio.channels, q.audio.atmos, q.audio.copied]), FormatJson(["eac3", 6, true, true]))
+    video.DOVIPresent = false
+    video.colorTrc = "smpte2084"
+    eq(t, "HDR10", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts()).quality.rangeType, "HDR10")
+    video.colorTrc = "arib-std-b67"
+    eq(t, "HLG", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts()).quality.rangeType, "HLG")
+    video.colorTrc = "bt709"
+    eq(t, "SDR", PlexPlayback_streamResult(directDecision(), md, "https://h", "TOKEN", opts()).quality.rangeType, "SDR")
+
+    ' A conversion: the decision's size and channels, not the file's.
+    d = { MediaContainer: { directPlayDecisionCode: 3000, Metadata: [{ Media: [{ width: 1280, height: 544, bitrate: 4000, videoCodec: "h264", Part: [{ Stream: [
+        { streamType: 1, decision: "transcode" }
+        { streamType: 2, decision: "transcode", codec: "aac", channels: 2 }
+    ] }] }] }] } }
+    q = PlexPlayback_streamResult(d, md, "https://h", "TOKEN", opts()).quality
+    eq(t, "converted video", FormatJson([q.videoCopied, q.outputWidth, q.outputHeight]), FormatJson([false, 1280, 544]))
+    eq(t, "converted audio", FormatJson([q.audio.copied, q.audio.channels]), FormatJson([false, 2]))
+end sub
+
 sub testTracks(t as object)
     r = PlexPlayback_streamResult(directDecision(), movie(), "https://h", "TOKEN", opts())
     eq(t, "subs", r.subtitleTracks.Count(), 2)
@@ -291,7 +326,7 @@ sub testTracks(t as object)
     eq(t, "untitled audio", r.audioTracks[0].title, "Audio 7")
     eq(t, "untitled sub", r.subtitleTracks[0].title, "Subtitle 8")
     eq(t, "first audio default", r.defaultAudioIndex, 7)
-    eq(t, "no video res", r.videoResolution, "")
+    eq(t, "no video size", FormatJson([r.quality.width, r.quality.height]), FormatJson([0, 0]))
 
     r = PlexPlayback_streamResult(directDecision(), {}, "https://h", "TOKEN", opts())
     eq(t, "sparse subs", r.subtitleTracks.Count(), 0)

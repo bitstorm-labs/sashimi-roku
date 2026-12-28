@@ -151,8 +151,9 @@ dashboard.
   styled ASS and image-based PGS all work. Changing them restarts the stream.
   Roku's system caption On/Off setting is honoured.
 - **View modes.** Normal, Zoom (crop) or Stretch, per session or as a default.
-- **Stream info** on the overlay: resolution, codec, Original or Converted,
-  bitrate, and a "Finishes at" estimate.
+- **Stream info** on the overlay: codec, Original or Converted, bitrate, and a
+  "Finishes at" estimate. Under the clock, what is really playing: resolution,
+  Dolby Vision or HDR where the TV shows it, and Atmos or the channels.
 - **Progress reporting** to Jellyfin on start, every five seconds, on pause and
   on stop, so resume works across all your clients.
 

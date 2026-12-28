@@ -15,6 +15,7 @@ sub main()
     testSilentFile(t)
     testSlowMkvStart(t)
     testRefused(t)
+    testQualityLine(t)
     finish(t)
 end sub
 
@@ -101,6 +102,39 @@ sub testMkvTrack(t as object)
     eq(t, "mkv: on its own first track", v.audioTrack, "2")
     ' The file's own subtitles are not Roku's to draw.
     eq(t, "mkv: Roku's captions off", v.suppressCaptions, true)
+end sub
+
+' The line under the clock: what this TV and receiver get, and nothing of
+' the last title while the next one is on its way.
+sub testQualityLine(t as object)
+    rig = jellyfin()
+    rig.device({ audio: ["ac3", "eac3", "atmos"], out: "5.1 surround", hdr: ["hdr10"], passthru: "yes" })
+    film = info("s1", "mkv", "", "DOVIWithHDR10")
+    s = film.body.MediaSources[0].MediaStreams
+    s[0].Width = 3840
+    s[0].Height = 2160
+    s[1].Codec = "eac3"
+    s[1].Channels = 6
+    s[1].AudioSpatialFormat = "DolbyAtmos"
+    player = open(rig, [film])
+    v = player.findNode("video")
+    v.audioFormat = "eac3"
+    playing(player, 10)
+    rig.press(player, "OK")
+    line = player.findNode("osdQuality")
+    d = " " + Chr(183) + " "
+    eq(t, "line: shown", [line.visible, line.text], [true, "4K" + d + "HDR10" + d + "Atmos"])
+    eq(t, "line: read out in words", rig.spoken(), "4K, HDR10, Dolby Atmos")
+    meta = ""
+    chips = player.findNode("osdChips")
+    for i = 0 to chips.getChildCount() - 1
+        c = chips.getChild(i)
+        if c.text <> invalid then meta += c.text
+    end for
+    hasNot(t, "line: the size is not shown twice", meta, "4K")
+    ' Another item: the last one's facts go at once.
+    player.itemData = { "Id": "next", "Type": "Movie", "Name": "Next" }
+    eq(t, "line: hidden until the next stream is known", line.visible, false)
 end sub
 
 ' A pick restarts: the point first, the node stopped, the old encode ended,

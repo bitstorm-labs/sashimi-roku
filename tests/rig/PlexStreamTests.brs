@@ -163,7 +163,7 @@ sub testCopyReencoded(t as object)
     r = play(t, rig)
     d = decisions(rig)
     eq(t, "hevc over the cap: asked twice, no more", d.Count(), 2)
-    eq(t, "hevc over the cap: re-encoded", [r.playMethod, r.streamFormat, r.videoCopied, r.targetResolution, r.targetCodec], ["Transcode", "hls", false, "720p", "H264"])
+    eq(t, "hevc over the cap: re-encoded", [r.playMethod, r.streamFormat, r.videoCopied, r.quality.outputHeight, r.targetCodec], ["Transcode", "hls", false, 534, "H264"])
     eq(t, "hevc over the cap: the second session's stream", [r.playSessionId, param(r.url, "session"), param(r.url, "directPlay")], [param(d[1].url, "session"), param(d[1].url, "session"), "1"])
 end sub
 

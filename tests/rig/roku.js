@@ -227,7 +227,8 @@ class DeviceInfo extends T.RoDeviceInfo {
         this.registerMethods({ ifRigDevice: [
             method('canDecodeAudio', 'o', (_, q) => {
                 const codec = text(get(q, 'codec'));
-                const name = codec === 'aac' && num(get(q, 'chcnt'), 2) > 2 ? 'aac6' : codec;
+                let name = codec === 'aac' && num(get(q, 'chcnt'), 2) > 2 ? 'aac6' : codec;
+                if (num(get(q, 'atmos'), 0)) name = 'atmos';
                 return result(device.audio.includes(name));
             }),
             method('canDecodeVideo', 'o', (_, q) => {
@@ -238,7 +239,11 @@ class DeviceInfo extends T.RoDeviceInfo {
             // What the TV or receiver takes, as Roku lists it.
             method('getAudioDecodeInfo', '', () => aa(device.sink ? { dts: device.sink } : {})),
             method('getVideoMode', '', () => str(device.mode)),
-            method('getDisplayProperties', '', () => aa({ DolbyVision: false })),
+            method('getDisplayProperties', '', () => {
+                const takes = (name) => (device.hdr || []).includes(name);
+                return aa({ DolbyVision: takes('dv'), Hdr10: takes('hdr10'), Hdr10Plus: takes('hdr10plus'), HLG: takes('hlg') });
+            }),
+            method('isPassthruCodecActive', '', () => (device.passthru === 'yes' ? BrsBoolean.True : BrsBoolean.False)),
             method('getConnectionType', '', () => str(device.link)),
             method('getRandomUUID', '', () => str(`uuid-${++uuids}`)),
         ] });
@@ -257,6 +262,7 @@ const plainNodes = {
         { name: 'duration', type: 'float' }, { name: 'audioTrack', type: 'string' },
         { name: 'errorCode', type: 'integer' }, { name: 'errorMsg', type: 'string' },
         { name: 'audioFormat', type: 'string' }, { name: 'errorInfo', type: 'assocarray' },
+        { name: 'currentAudioTrack', type: 'string' }, { name: 'streamingSegment', type: 'assocarray' },
         { name: 'downloadedSegment', type: 'assocarray', alwaysNotify: true },
     ],
     // brs's own Timer has no fire field; a test fires one with `fire = true`.
@@ -379,7 +385,7 @@ const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
         routes = []; sent = []; unexpected = []; registry = {}; tasks.length = 0;
-        device = { ...plainDevice }; uuids = 0; now = 0;
+        device = { ...plainDevice }; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
     // device({ audio, video, out, mode, link, sink }): what differs from the plain one.
@@ -423,6 +429,8 @@ const rigMethods = [
         method: r.method, url: r.url, body: r.body, headers: aa(r.headers),
     })))],
     ['forget', '', () => { sent = []; }],
+    // spoken(): what was handed to the screen reader, one per line.
+    ['spoken', '', () => str(said.join('\n'))],
     // unexpected(): requests no route answered, one per line.
     ['unexpected', '', () => str(unexpected.join('\n'))],
     ['global', '', () => T.mGlobal],
@@ -430,7 +438,14 @@ const rigMethods = [
     ['store', 'sss', (_, section, key, value) => { (registry[section.value] ||= {})[key.value] = value.value; }],
 ];
 
+// The screen reader: keeps what it was asked to say (rig.spoken()).
+let said = [];
+const audioGuide = () => new Component('roAudioGuide', [
+    ['say', 'sbb', (_, words) => { said.push(words.value); }],
+]);
+
 T.extendBrsObjects([
+    ['roAudioGuide', audioGuide],
     ['roUrlTransfer', () => new UrlTransfer()],
     ['roDeviceInfo', () => new DeviceInfo()],
     ['roTimespan', () => new Timespan()],
