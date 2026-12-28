@@ -85,7 +85,7 @@
     </message>
     <message>
         <source>%1 is no longer shared with you.</source>
-        <translation>%1はあなたと共有されなくなりました。</translation>
+        <translation>%1の共有は終了しました。</translation>
     </message>
     <message>
         <source>%1 is not on your home network and doesn't use https, so your password would travel unencrypted. Sign in anyway?</source>
@@ -97,7 +97,7 @@
     </message>
     <message>
         <source>%1 is the last title on %2 and nothing else feeds it, so the channel will go off air.</source>
-        <translation>%1は%2の最後の作品で、他に配信元がないため、チャンネルは放送終了になります。</translation>
+        <translation>%1は%2の最後の作品で、他に配信元がないため、チャンネルは放送休止になります。</translation>
     </message>
     <message>
         <source>%1 is watching %2 on %3. It stops on their screen right away.</source>
@@ -533,7 +533,7 @@
     </message>
     <message>
         <source>Anamorphic video not supported</source>
-        <translation>アナモフィックビデオには対応していません</translation>
+        <translation>非対応のアナモフィックビデオ</translation>
     </message>
     <message>
         <source>App: %1</source>
@@ -613,7 +613,7 @@
     </message>
     <message>
         <source>Audio bit depth not supported</source>
-        <translation>オーディオのビット深度には対応していません</translation>
+        <translation>非対応のオーディオビット深度</translation>
     </message>
     <message>
         <source>Audio bitrate too high</source>
@@ -621,7 +621,7 @@
     </message>
     <message>
         <source>Audio format not supported</source>
-        <translation>オーディオ形式には対応していません</translation>
+        <translation>非対応のオーディオ形式</translation>
     </message>
     <message>
         <source>Audio only</source>
@@ -629,7 +629,7 @@
     </message>
     <message>
         <source>Audio profile not supported</source>
-        <translation>オーディオプロファイルには対応していません</translation>
+        <translation>非対応のオーディオプロファイル</translation>
     </message>
     <message>
         <source>Audio: %1</source>
@@ -697,7 +697,7 @@
     </message>
     <message>
         <source>Bit depth not supported</source>
-        <translation>ビット深度には対応していません</translation>
+        <translation>非対応のビット深度</translation>
     </message>
     <message>
         <source>Bitrate cap</source>
@@ -841,7 +841,7 @@
     </message>
     <message>
         <source>Confirm the Requests server before signing in.</source>
-        <translation>サインインする前にリクエストサーバーを確認してください。</translation>
+        <translation>サインインする前にリクエストサーバを確認してください。</translation>
     </message>
     <message>
         <source>Connect</source>
@@ -889,7 +889,7 @@
     </message>
     <message>
         <source>Container not supported</source>
-        <translation>コンテナには対応していません</translation>
+        <translation>非対応のコンテナ</translation>
     </message>
     <message>
         <source>Continue</source>
@@ -977,7 +977,7 @@
     </message>
     <message>
         <source>Couldn't load the guide. Press OK to try again.</source>
-        <translation>ガイドを読み込めませんでした。OKを押してもう一度お試しください。</translation>
+        <translation>番組表を読み込めませんでした。OKを押してもう一度お試しください。</translation>
     </message>
     <message>
         <source>Couldn't load the list. Check your connection.</source>
@@ -1009,7 +1009,7 @@
     </message>
     <message>
         <source>Couldn't load this title.</source>
-        <translation>このタイトルを読み込めませんでした。</translation>
+        <translation>この作品を読み込めませんでした。</translation>
     </message>
     <message>
         <source>Couldn't load your Watchlist. Check your connection.</source>
@@ -1065,7 +1065,7 @@
     </message>
     <message>
         <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
-        <translation>このRokuにサーバーを保存できませんでした。使わなくなったサーバーを削除してから、もう一度お試しください。</translation>
+        <translation>このRokuにサーバを保存できませんでした。使わなくなったサーバを削除してから、もう一度お試しください。</translation>
     </message>
     <message>
         <source>Couldn't search right now. Check your connection and try again.</source>
@@ -1141,7 +1141,7 @@
     </message>
     <message>
         <source>Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard.</source>
-        <translation>時間帯、シーズン、ジャンルのルールは、後でJellyfinダッシュボードで追加できます。</translation>
+        <translation>時間帯、季節限定の枠、ジャンルのルールは、後でJellyfinダッシュボードで追加できます。</translation>
     </message>
     <message>
         <source>Daytime viewer</source>
@@ -1261,7 +1261,7 @@
     </message>
     <message>
         <source>Discover</source>
-        <translation>Discover</translation>
+        <translation>見つける</translation>
     </message>
     <message>
         <source>Discover Servers</source>
@@ -1337,7 +1337,7 @@
     </message>
     <message>
         <source>Extra audio track not supported</source>
-        <translation>追加のオーディオトラックには対応していません</translation>
+        <translation>非対応の追加オーディオトラック</translation>
     </message>
     <message>
         <source>Failed</source>
@@ -1413,7 +1413,7 @@
     </message>
     <message>
         <source>Frame rate not supported</source>
-        <translation>フレームレートには対応していません</translation>
+        <translation>非対応のフレームレート</translation>
     </message>
     <message>
         <source>French</source>
@@ -1473,7 +1473,7 @@
     </message>
     <message>
         <source>Guide</source>
-        <translation>ガイド</translation>
+        <translation>番組表</translation>
     </message>
     <message>
         <source>HW</source>
@@ -1649,7 +1649,7 @@
     </message>
     <message>
         <source>Loading guide...</source>
-        <translation>ガイドを読み込み中...</translation>
+        <translation>番組表を読み込み中...</translation>
     </message>
     <message>
         <source>Loading your library...</source>
@@ -1845,7 +1845,7 @@
     </message>
     <message>
         <source>Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard.</source>
-        <translation>名前、ロゴ、追加した作品。時間帯、シーズン、ルールはJellyfinダッシュボードで設定します。</translation>
+        <translation>名前、ロゴ、追加した作品。時間帯、季節限定の枠、ルールはJellyfinダッシュボードで設定します。</translation>
     </message>
     <message>
         <source>Never run</source>
@@ -1881,7 +1881,7 @@
     </message>
     <message>
         <source>No channels yet. Channels are created in Jellyfin under Dashboard -&gt; Plugins -&gt; Channels.</source>
-        <translation>チャンネルはまだありません。チャンネルは、Jellyfinの「ダッシュボード -&gt; プラグイン -&gt; チャンネル」で作成します。</translation>
+        <translation>チャンネルはまだありません。チャンネルは、Jellyfinの「ダッシュボード -&gt; プラグイン -&gt; Channels」で作成します。</translation>
     </message>
     <message>
         <source>No channels yet. Press OK to open Manage Channels and create one.</source>
@@ -2017,11 +2017,11 @@
     </message>
     <message>
         <source>Nothing on this list yet. Add titles with Add to List on any movie or show.</source>
-        <translation>このリストにはまだ何もありません。映画や番組の「リストに追加」でタイトルを追加してください。</translation>
+        <translation>このリストにはまだ何もありません。映画や番組の「リストに追加」で作品を追加してください。</translation>
     </message>
     <message>
         <source>Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.</source>
-        <translation>ウォッチリストにはまだ何もありません。映画や番組の「リストに追加」でタイトルを追加してください。</translation>
+        <translation>ウォッチリストにはまだ何もありません。映画や番組の「リストに追加」で作品を追加してください。</translation>
     </message>
     <message>
         <source>Nothing on your Watchlist yet. Choose + Add to find something.</source>
@@ -2525,7 +2525,7 @@
     </message>
     <message>
         <source>Remux</source>
-        <translation>リミックス</translation>
+        <translation>リマックス</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -2569,7 +2569,7 @@
     </message>
     <message>
         <source>Requested %1</source>
-        <translation>%1をリクエストしました</translation>
+        <translation>リクエスト: %1</translation>
     </message>
     <message>
         <source>Requesting a code...</source>
@@ -2661,7 +2661,7 @@
     </message>
     <message>
         <source>Sample rate not supported</source>
-        <translation>サンプルレートには対応していません</translation>
+        <translation>非対応のサンプルレート</translation>
     </message>
     <message>
         <source>Sashimi for Roku %1</source>
@@ -2677,7 +2677,7 @@
     </message>
     <message>
         <source>SashimiTV channels and the guide</source>
-        <translation>SashimiTVのチャンネルとガイド</translation>
+        <translation>SashimiTVのチャンネルと番組表</translation>
     </message>
     <message>
         <source>SashimiTV channels won't appear</source>
@@ -2773,7 +2773,7 @@
     </message>
     <message>
         <source>See your year on Sashimi</source>
-        <translation>Sashimiでのあなたの1年を見る</translation>
+        <translation>Sashimiでの1年を見る</translation>
     </message>
     <message>
         <source>Seerr Email or Username</source>
@@ -2837,7 +2837,7 @@
     </message>
     <message>
         <source>Server-ranked Continue Watching, Remove from row</source>
-        <translation>サーバ順の「視聴中の番組」、行から削除</translation>
+        <translation>サーバ順の「視聴中の番組」、「行から削除」</translation>
     </message>
     <message>
         <source>Server: %1</source>
@@ -2889,7 +2889,7 @@
     </message>
     <message>
         <source>Show</source>
-        <translation>表示</translation>
+        <translation>番組</translation>
     </message>
     <message>
         <source>Show Quality Badges</source>
@@ -2901,7 +2901,7 @@
     </message>
     <message>
         <source>Show and movie pages stay silent</source>
-        <translation>番組と映画のページには何も表示されません</translation>
+        <translation>番組と映画のページで曲は流れません</translation>
     </message>
     <message>
         <source>Show of the year</source>
@@ -2957,11 +2957,11 @@
     </message>
     <message>
         <source>Sign in to Requests</source>
-        <translation>リクエストにサインイン</translation>
+        <translation>「リクエスト」にサインイン</translation>
     </message>
     <message>
         <source>Sign in to this Requests server?</source>
-        <translation>このリクエストサーバーにサインインしますか？</translation>
+        <translation>このリクエストサーバにサインインしますか？</translation>
     </message>
     <message>
         <source>Sign in with Plex</source>
@@ -3009,7 +3009,7 @@
     </message>
     <message>
         <source>Skip Intro / Skip Credits buttons</source>
-        <translation>イントロをスキップ/クレジットをスキップのボタン</translation>
+        <translation>「イントロをスキップ」/「クレジットをスキップ」ボタン</translation>
     </message>
     <message>
         <source>Skip Intro and Skip Credits won't appear</source>
@@ -3077,11 +3077,11 @@
     </message>
     <message>
         <source>Starts with %1</source>
-        <translation>先頭の文字: %1</translation>
+        <translation>最初の作品: %1</translation>
     </message>
     <message>
         <source>Starts with:  %1</source>
-        <translation>最初の番組:  %1</translation>
+        <translation>最初の作品:  %1</translation>
     </message>
     <message>
         <source>Stereo</source>
@@ -3217,7 +3217,7 @@
     </message>
     <message>
         <source>Take %1 off air?</source>
-        <translation>%1を放送終了にしますか？</translation>
+        <translation>%1の放送を休止しますか？</translation>
     </message>
     <message>
         <source>Thai</source>
@@ -3257,7 +3257,7 @@
     </message>
     <message>
         <source>That email and password didn't work.</source>
-        <translation>そのメールアドレスとパスワードでは使用できませんでした。</translation>
+        <translation>そのメールアドレスとパスワードではサインインできませんでした。</translation>
     </message>
     <message>
         <source>That list is no longer shared.</source>
@@ -3293,7 +3293,7 @@
     </message>
     <message>
         <source>The channel and its guide are removed from every device. The titles stay in your library.</source>
-        <translation>チャンネルとそのガイドはすべてのデバイスから削除されます。作品はライブラリに残ります。</translation>
+        <translation>チャンネルとその番組表はすべてのデバイスから削除されます。作品はライブラリに残ります。</translation>
     </message>
     <message>
         <source>The licence text could not be loaded.</source>
@@ -3617,19 +3617,19 @@
     </message>
     <message>
         <source>Video codec tag not supported</source>
-        <translation>ビデオコーデックタグには対応していません</translation>
+        <translation>非対応のビデオコーデックタグ</translation>
     </message>
     <message>
         <source>Video format not supported</source>
-        <translation>ビデオ形式には対応していません</translation>
+        <translation>非対応のビデオ形式</translation>
     </message>
     <message>
         <source>Video level not supported</source>
-        <translation>ビデオレベルには対応していません</translation>
+        <translation>非対応のビデオレベル</translation>
     </message>
     <message>
         <source>Video profile not supported</source>
-        <translation>ビデオプロファイルには対応していません</translation>
+        <translation>非対応のビデオプロファイル</translation>
     </message>
     <message>
         <source>Video: %1</source>
@@ -3753,19 +3753,19 @@
     </message>
     <message>
         <source>Your %1 Wrapped</source>
-        <translation>あなたの%1 Wrapped</translation>
+        <translation>%1年のWrapped</translation>
     </message>
     <message>
         <source>Your %1 on Sashimi</source>
-        <translation>Sashimiでのあなたの%1</translation>
+        <translation>Sashimiでの%1年</translation>
     </message>
     <message>
         <source>Your %1, wrapped</source>
-        <translation>あなたの%1のまとめ</translation>
+        <translation>%1年のまとめ</translation>
     </message>
     <message>
         <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
-        <translation>Jellyfinサーバーがリクエストのアドレスを%1に設定しました。サインインすると、PlexのサインインまたはSeerrのパスワードがそこに送信されます。信頼できる場合のみ続行してください。</translation>
+        <translation>Jellyfinサーバがリクエストのアドレスを%1に設定しました。サインインすると、PlexのサインインまたはSeerrのパスワードがそこに送信されます。信頼できる場合のみ続行してください。</translation>
     </message>
     <message>
         <source>Your Plex sign-in ended. Try again.</source>
@@ -3777,11 +3777,11 @@
     </message>
     <message>
         <source>Your Requests</source>
-        <translation>あなたのリクエスト</translation>
+        <translation>自分のリクエスト</translation>
     </message>
     <message>
         <source>Your Watchlist</source>
-        <translation>あなたのウォッチリスト</translation>
+        <translation>ウォッチリスト</translation>
     </message>
     <message>
         <source>Your Watchlist now syncs with Plex</source>
@@ -3793,15 +3793,15 @@
     </message>
     <message>
         <source>Your list: %1</source>
-        <translation>あなたのリスト: %1</translation>
+        <translation>自分のリスト: %1</translation>
     </message>
     <message>
         <source>Your lists</source>
-        <translation>あなたのリスト</translation>
+        <translation>自分のリスト</translation>
     </message>
     <message>
         <source>Your server</source>
-        <translation>あなたのサーバ</translation>
+        <translation>自分のサーバ</translation>
     </message>
     <message>
         <source>Your session has expired. Please sign in again.</source>
@@ -3825,7 +3825,7 @@
     </message>
     <message>
         <source>Your viewing style</source>
-        <translation>あなたの視聴スタイル</translation>
+        <translation>視聴スタイル</translation>
     </message>
     <message>
         <source>Yours</source>
@@ -3865,11 +3865,11 @@
     </message>
     <message>
         <source>resets over %1 days</source>
-        <translation>%1日かけてリセット</translation>
+        <translation>%1日ごとにリセット</translation>
     </message>
     <message>
         <source>resets over 1 day</source>
-        <translation>1日かけてリセット</translation>
+        <translation>1日ごとにリセット</translation>
     </message>
     <message>
         <source>resolution</source>
@@ -3925,11 +3925,11 @@
     </message>
     <message>
         <source>your server</source>
-        <translation>あなたのサーバ</translation>
+        <translation>自分のサーバ</translation>
     </message>
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
-        <translation>▲▼ チャンネル     ◀▶ ガイド     OK  情報     OK長押し  オプション</translation>
+        <translation>▲▼ チャンネル     ◀▶ 番組表     OK  情報     OK長押し  オプション</translation>
     </message>
 </context>
 </TS>
