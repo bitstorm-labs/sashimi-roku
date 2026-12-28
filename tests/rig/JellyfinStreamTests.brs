@@ -85,7 +85,7 @@ sub testDirectPlay(t as object)
     eq(t, "direct play: url", r.url, "https://jelly.test/Videos/film/stream.mov?Static=true&MediaSourceId=film&api_key=tok&DeviceId=dev1")
     eq(t, "direct play: how", [r.playMethod, r.streamFormat, r.audioTrack, r.videoCopied], ["DirectPlay", "mp4", "", true])
     eq(t, "direct play: session", r.playSessionId, "s1")
-    eq(t, "direct play: source", [r.bitrate, r.sourceBitrate, r.runTimeTicks, r.videoResolution, r.videoCodec], [10000000, 10000000, 72000000000&, "1080p", "H264"])
+    eq(t, "direct play: source", [r.bitrate, r.sourceBitrate, r.runTimeTicks, r.quality.width, r.quality.height, r.videoCodec], [10000000, 10000000, 72000000000&, 1920, 1080, "H264"])
     eq(t, "direct play: tracks", [r.audioTracks.Count(), r.subtitleTracks.Count(), r.defaultAudioIndex], [1, 0, 1])
     eq(t, "direct play: trickplay", r.trickplay, { "film": {} })
 
@@ -115,7 +115,8 @@ sub testReencode(t as object)
     eq(t, "re-encode: one negotiation", asked(rig).Count(), 1)
     eq(t, "re-encode: how", [r.playMethod, r.streamFormat, r.videoCopied], ["Transcode", "hls", false])
     eq(t, "re-encode: delivers the target's rate", [r.bitrate, r.sourceBitrate], [4000000, 10000000])
-    eq(t, "re-encode: target", [r.targetResolution, r.targetCodec], ["720p", "H264"])
+    eq(t, "re-encode: target", [r.quality.outputWidth, r.quality.outputHeight, r.targetCodec], [1280, 720, "H264"])
+    eq(t, "re-encode: the sound under the clock", [r.quality.audio.codec <> "", r.quality.videoCopied], [true, false])
     eq(t, "re-encode: why", r.transcodeReason, "ContainerBitrateExceedsLimit")
 end sub
 
