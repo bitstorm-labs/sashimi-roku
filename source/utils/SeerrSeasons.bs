@@ -105,8 +105,7 @@ namespace SeerrSeasons
 
     function buttonTitle(p as object) as string
         c = requestSeasons(p).count()
-        if c = 1 then return tr("Request 1 season")
-        return tr("Request %1 seasons").Replace("%1", Seerr.numStr(c))
+        return I18n.count(c, tr("Request 1 season"), tr("Request %1 seasons"), tr("Request 0 seasons"))
     end function
 
     ' A season number toggled; seasons that can't be picked stay as they are.

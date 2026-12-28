@@ -144,8 +144,16 @@
         <translation>%1 de %2 detectados em %3</translation>
     </message>
     <message>
+        <source>%1 of %2 detected on your server</source>
+        <translation>%1 de %2 detectados no seu servidor</translation>
+    </message>
+    <message>
         <source>%1 of %2 found on %3</source>
         <translation>%1 de %2 encontrados em %3</translation>
+    </message>
+    <message>
+        <source>%1 of %2 found on your server</source>
+        <translation>%1 de %2 encontrados no seu servidor</translation>
     </message>
     <message>
         <source>%1 of %2 movie requests left</source>
@@ -332,8 +340,40 @@
         <translation>+%1 mais</translation>
     </message>
     <message>
+        <source>0 available</source>
+        <translation>0 disponível</translation>
+    </message>
+    <message>
+        <source>0 dayparts</source>
+        <translation>0 faixa do dia</translation>
+    </message>
+    <message>
+        <source>0 pending</source>
+        <translation>0 pendente</translation>
+    </message>
+    <message>
+        <source>0 requests</source>
+        <translation>0 solicitação</translation>
+    </message>
+    <message>
+        <source>0 titles</source>
+        <translation>0 título</translation>
+    </message>
+    <message>
+        <source>0 titles added</source>
+        <translation>0 título adicionado</translation>
+    </message>
+    <message>
         <source>1 Season</source>
         <translation>1 temporada</translation>
+    </message>
+    <message>
+        <source>1 available</source>
+        <translation>1 disponível</translation>
+    </message>
+    <message>
+        <source>1 converting</source>
+        <translation>1 convertendo</translation>
     </message>
     <message>
         <source>1 day</source>
@@ -364,8 +404,36 @@
         <translation>1 precisa de atenção</translation>
     </message>
     <message>
+        <source>1 new</source>
+        <translation>1 novo</translation>
+    </message>
+    <message>
+        <source>1 new since you last looked</source>
+        <translation>1 novo desde a última visita</translation>
+    </message>
+    <message>
+        <source>1 not in your library · from %1</source>
+        <translation>1 não está na sua biblioteca · de %1</translation>
+    </message>
+    <message>
+        <source>1 pending</source>
+        <translation>1 pendente</translation>
+    </message>
+    <message>
+        <source>1 processing</source>
+        <translation>1 processando</translation>
+    </message>
+    <message>
         <source>1 provider</source>
         <translation>1 provedor</translation>
+    </message>
+    <message>
+        <source>1 request</source>
+        <translation>1 solicitação</translation>
+    </message>
+    <message>
+        <source>1 result for "%1"</source>
+        <translation>1 resultado para “%1”</translation>
     </message>
     <message>
         <source>1 server couldn't be reached</source>
@@ -378,6 +446,10 @@
     <message>
         <source>1 stream</source>
         <translation>1 transmissão</translation>
+    </message>
+    <message>
+        <source>1 streaming</source>
+        <translation>1 transmitindo</translation>
     </message>
     <message>
         <source>1 title</source>
@@ -394,6 +466,14 @@
     <message>
         <source>10 seconds</source>
         <translation>10 segundos</translation>
+    </message>
+    <message>
+        <source>1m left</source>
+        <translation>1m restante</translation>
+    </message>
+    <message>
+        <source>1s left</source>
+        <translation>1s restante</translation>
     </message>
     <message>
         <source>2 minutes</source>
@@ -768,10 +848,6 @@
         <translation>Capítulos</translation>
     </message>
     <message>
-        <source>Checking %1</source>
-        <translation>Verificando %1</translation>
-    </message>
-    <message>
         <source>Checking %1 more servers...</source>
         <translation>Verificando mais %1 servidores...</translation>
     </message>
@@ -782,6 +858,10 @@
     <message>
         <source>Checking server...</source>
         <translation>Verificando servidor...</translation>
+    </message>
+    <message>
+        <source>Checking your server…</source>
+        <translation>Verificando seu servidor…</translation>
     </message>
     <message>
         <source>Chinese</source>
@@ -952,8 +1032,8 @@
         <translation>Não foi possível alterar. Tente novamente.</translation>
     </message>
     <message>
-        <source>Couldn't check %1</source>
-        <translation>Não foi possível verificar %1</translation>
+        <source>Couldn't check your server</source>
+        <translation>Não foi possível verificar seu servidor</translation>
     </message>
     <message>
         <source>Couldn't connect Plex. Check your connection.</source>
@@ -1020,10 +1100,6 @@
         <translation>Não foi possível carregar suas listas. Verifique sua conexão.</translation>
     </message>
     <message>
-        <source>Couldn't reach %1</source>
-        <translation>Não foi possível acessar %1</translation>
-    </message>
-    <message>
         <source>Couldn't reach %1. Check it's on.</source>
         <translation>Não foi possível acessar %1. Verifique se está ligado.</translation>
     </message>
@@ -1050,6 +1126,10 @@
     <message>
         <source>Couldn't reach the server. Try again.</source>
         <translation>Não foi possível acessar o servidor. Tente novamente.</translation>
+    </message>
+    <message>
+        <source>Couldn't reach your server</source>
+        <translation>Não foi possível acessar seu servidor</translation>
     </message>
     <message>
         <source>Couldn't refresh Home. Check your connection.</source>
@@ -1750,6 +1830,10 @@
     <message>
         <source>Message to %1</source>
         <translation>Mensagem para %1</translation>
+    </message>
+    <message>
+        <source>Message to viewer</source>
+        <translation>Mensagem para o espectador</translation>
     </message>
     <message>
         <source>Metadata refresh started</source>
@@ -2550,6 +2634,10 @@
     <message>
         <source>Request %1 seasons</source>
         <translation>Solicitar %1 temporadas</translation>
+    </message>
+    <message>
+        <source>Request 0 seasons</source>
+        <translation>Solicitar 0 temporada</translation>
     </message>
     <message>
         <source>Request 1 season</source>
@@ -3752,6 +3840,14 @@
         <translation>Você usou todas as suas solicitações de temporadas (%1)</translation>
     </message>
     <message>
+        <source>You've used your only movie request</source>
+        <translation>Você usou sua única solicitação de filme</translation>
+    </message>
+    <message>
+        <source>You've used your only season request</source>
+        <translation>Você usou sua única solicitação de temporada</translation>
+    </message>
+    <message>
         <source>Your %1 Wrapped</source>
         <translation>Seu Wrapped de %1</translation>
     </message>
@@ -3896,12 +3992,8 @@
         <translation>legendas</translation>
     </message>
     <message>
-        <source>this season</source>
-        <translation>esta temporada</translation>
-    </message>
-    <message>
         <source>this stream</source>
-        <translation>esta transmissão</translation>
+        <translation>Esta transmissão</translation>
     </message>
     <message>
         <source>today</source>
@@ -3910,10 +4002,6 @@
     <message>
         <source>video codec</source>
         <translation>codec de vídeo</translation>
-    </message>
-    <message>
-        <source>viewer</source>
-        <translation>espectador</translation>
     </message>
     <message>
         <source>waiting for approval</source>
@@ -3925,7 +4013,7 @@
     </message>
     <message>
         <source>your server</source>
-        <translation>seu servidor</translation>
+        <translation>Seu servidor</translation>
     </message>
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>

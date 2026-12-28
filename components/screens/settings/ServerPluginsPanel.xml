@@ -8,8 +8,6 @@
         <!-- invalid / { loading } / { failed } / { isAdmin, serverName,
              serverVersion, rows } (ServerPlugins.bs). -->
         <field id="state" type="assocarray" onChange="render" />
-        <!-- Who to name while the server can't be asked. -->
-        <field id="fallbackName" type="string" />
         <field id="refresh" type="boolean" alwaysNotify="true" />
         <field id="close" type="boolean" alwaysNotify="true" />
     </interface>

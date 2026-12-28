@@ -2242,7 +2242,6 @@ end sub
 sub confirmSeasonWatch(season as object, index as integer, played as boolean)
     m.seasonAction = { season: season, index: index, played: played }
     name = SeasonPage.seasonName(season)
-    if name = "" then name = tr("this season")
     msg = tr("Mark every episode in %1 as watched?").Replace("%1", name)
     if played then msg = tr("Mark every episode in %1 as unwatched?").Replace("%1", name)
     dialog = createObject("roSGNode", "StandardMessageDialog")

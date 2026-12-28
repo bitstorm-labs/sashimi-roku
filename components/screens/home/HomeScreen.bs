@@ -1375,7 +1375,7 @@ function formatRemaining(item as object) as string
     if hours > 0
         return I18n.fmt(tr("%1h %2m left"), [hours, mins])
     end if
-    return tr("%1m left").Replace("%1", str(mins).Trim())
+    return I18n.minutesLeft(mins)
 end function
 
 ' Re-read Home. Used when a channel turns out to have moved on between the row
@@ -1543,8 +1543,8 @@ function formatTimeLeft(seconds as integer) as string
         mins = Int((seconds MOD 3600) / 60)
         return I18n.fmt(tr("%1h %2m left"), [hours, mins])
     end if
-    if seconds >= 60 then return tr("%1m left").Replace("%1", str(Int(seconds / 60)).Trim())
-    return tr("%1s left").Replace("%1", str(seconds).Trim())
+    if seconds >= 60 then return I18n.minutesLeft(Int(seconds / 60))
+    return I18n.secondsLeft(seconds)
 end function
 
 function makeContinueWatchingRow(items as object) as object

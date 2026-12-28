@@ -818,6 +818,20 @@ namespace AdminDash
         return join(parts, " · ")
     end function
 
+    ' The header's chips for counts().
+    function countTexts(c as object) as object
+        return [
+            I18n.count(c.streaming, tr("1 streaming"), tr("%1 streaming")),
+            I18n.count(c.converting, tr("1 converting"), tr("%1 converting"))
+        ]
+    end function
+
+    ' Send Message's keyboard: to whom, when the session says.
+    function messageTitle(session as dynamic) as string
+        if type(session) = "roAssociativeArray" and isText(session.UserName) and session.UserName <> "" then return tr("Message to %1").Replace("%1", session.UserName)
+        return tr("Message to viewer")
+    end function
+
     ' The Stop confirmation: who, what, where.
     function stopMessage(session as dynamic) as string
         if type(session) <> "roAssociativeArray" then return ""

@@ -302,6 +302,11 @@ There is no English file.
   for two or more (fmt never re-reads a value, so a title "%2" stays).
   Dates, months and weekdays come from `source/utils/I18n.bs`; only it may
   hold a template that is nothing but placeholders ("%1 %2, %3").
+- A count goes through `I18n.count(n, tr("1 title"), tr("%1 titles"), tr("0
+  titles"))`: the text for 0 only where 0 can be shown (French and Portuguese
+  write it like 1). Never put a word such as "your server" into a template;
+  write the whole sentence as its own string. `tests/CountsTests.brs` checks
+  both in every language.
 - A source text has one translation wherever it appears (no contexts), and
   English shows the source itself, so a key can't carry a disambiguator.
 - SceneGraph XML attributes are never translated: set `text` / `title` in
