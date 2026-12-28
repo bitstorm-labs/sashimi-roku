@@ -57,7 +57,7 @@
     </message>
     <message>
         <source>%1 d</source>
-        <translation>hace %1 d</translation>
+        <translation>%1 d</translation>
     </message>
     <message>
         <source>%1 dayparts</source>
@@ -77,7 +77,7 @@
     </message>
     <message>
         <source>%1 h</source>
-        <translation>hace %1 h</translation>
+        <translation>%1 h</translation>
     </message>
     <message>
         <source>%1 hours</source>
@@ -149,11 +149,11 @@
     </message>
     <message>
         <source>%1 of %2 movie requests left</source>
-        <translation>Quedan %1 de %2 solicitudes de películas</translation>
+        <translation>Solicitudes de películas restantes: %1 de %2</translation>
     </message>
     <message>
         <source>%1 of %2 season requests left</source>
-        <translation>Quedan %1 de %2 solicitudes de temporadas</translation>
+        <translation>Solicitudes de temporadas restantes: %1 de %2</translation>
     </message>
     <message>
         <source>%1 of %2 watched</source>
@@ -181,7 +181,7 @@
     </message>
     <message>
         <source>%1 results for "%2"</source>
-        <translation>%1 resultados para "%2"</translation>
+        <translation>%1 resultados para “%2”</translation>
     </message>
     <message>
         <source>%1 seasons</source>
@@ -237,7 +237,7 @@
     </message>
     <message>
         <source>%1% full</source>
-        <translation>%1% lleno</translation>
+        <translation>%1 % lleno</translation>
     </message>
     <message>
         <source>%1, plus %2</source>
@@ -901,7 +901,7 @@
     </message>
     <message>
         <source>Continue Watching falls back to the app's own order</source>
-        <translation>Continuar viendo vuelve al orden propio de la app</translation>
+        <translation>“Continuar viendo” vuelve al orden propio de la app</translation>
     </message>
     <message>
         <source>Continuing</source>
@@ -1141,7 +1141,7 @@
     </message>
     <message>
         <source>Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard.</source>
-        <translation>Las franjas del día, las temporadas y las reglas de género se pueden añadir más tarde en el panel de Jellyfin.</translation>
+        <translation>Las franjas del día, las épocas del año y las reglas de género se pueden añadir más tarde en el panel de Jellyfin.</translation>
     </message>
     <message>
         <source>Daytime viewer</source>
@@ -1845,7 +1845,7 @@
     </message>
     <message>
         <source>Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard.</source>
-        <translation>Nombre, logotipo y los títulos que añadiste. Las franjas del día, las temporadas y las reglas se gestionan en el panel de Jellyfin.</translation>
+        <translation>Nombre, logotipo y los títulos que añadiste. Las franjas del día, las épocas del año y las reglas se gestionan en el panel de Jellyfin.</translation>
     </message>
     <message>
         <source>Never run</source>
@@ -1881,11 +1881,11 @@
     </message>
     <message>
         <source>No channels yet. Channels are created in Jellyfin under Dashboard -&gt; Plugins -&gt; Channels.</source>
-        <translation>Aún no hay canales. Los canales se crean en Jellyfin, en Panel -&gt; Plugins -&gt; Canales.</translation>
+        <translation>Aún no hay canales. Los canales se crean en Jellyfin, en Panel -&gt; Plugins -&gt; Channels.</translation>
     </message>
     <message>
         <source>No channels yet. Press OK to open Manage Channels and create one.</source>
-        <translation>Aún no hay canales. Pulsa OK para abrir Gestionar canales y crear uno.</translation>
+        <translation>Aún no hay canales. Pulsa OK para abrir “Gestionar canales” y crear uno.</translation>
     </message>
     <message>
         <source>No content found on this server.</source>
@@ -1933,7 +1933,7 @@
     </message>
     <message>
         <source>No results found for "%1"</source>
-        <translation>No se encontraron resultados para "%1"</translation>
+        <translation>No se encontraron resultados para “%1”</translation>
     </message>
     <message>
         <source>No servers found. Enter your server address manually.</source>
@@ -1961,7 +1961,7 @@
     </message>
     <message>
         <source>Not connected</source>
-        <translation>Sin conexión</translation>
+        <translation>No conectado</translation>
     </message>
     <message>
         <source>Not detected</source>
@@ -2017,15 +2017,15 @@
     </message>
     <message>
         <source>Nothing on this list yet. Add titles with Add to List on any movie or show.</source>
-        <translation>Aún no hay nada en esta lista. Añade títulos con Añadir a la lista en cualquier película o serie.</translation>
+        <translation>Aún no hay nada en esta lista. Añade títulos con “Añadir a la lista” en cualquier película o serie.</translation>
     </message>
     <message>
         <source>Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.</source>
-        <translation>Aún no hay nada en tu lista de seguimiento. Añade títulos con Añadir a la lista en cualquier película o serie.</translation>
+        <translation>Aún no hay nada en tu lista de seguimiento. Añade títulos con “Añadir a la lista” en cualquier película o serie.</translation>
     </message>
     <message>
         <source>Nothing on your Watchlist yet. Choose + Add to find something.</source>
-        <translation>Aún no hay nada en tu lista de seguimiento. Elige + Añadir para buscar algo.</translation>
+        <translation>Aún no hay nada en tu lista de seguimiento. Elige “+ Añadir” para buscar algo.</translation>
     </message>
     <message>
         <source>Nothing to shuffle in this library</source>
@@ -2313,7 +2313,7 @@
     </message>
     <message>
         <source>Press OK on Search to look for a movie or show on %1.</source>
-        <translation>Pulsa OK en Buscar para buscar una película o serie en %1.</translation>
+        <translation>Pulsa OK en “Buscar” para buscar una película o serie en %1.</translation>
     </message>
     <message>
         <source>Press OK to change</source>
@@ -2445,7 +2445,7 @@
     </message>
     <message>
         <source>Recently Added %1</source>
-        <translation>%1 añadidos recientemente</translation>
+        <translation>Añadido recientemente: %1</translation>
     </message>
     <message>
         <source>Reconnect Plex</source>
@@ -2485,7 +2485,7 @@
     </message>
     <message>
         <source>Remove from Continue Watching</source>
-        <translation>Quitar de Continuar viendo</translation>
+        <translation>Quitar de “Continuar viendo”</translation>
     </message>
     <message>
         <source>Remove from Favorites</source>
@@ -2513,7 +2513,7 @@
     </message>
     <message>
         <source>Removed from Continue Watching</source>
-        <translation>Quitado de Continuar viendo</translation>
+        <translation>Quitado de “Continuar viendo”</translation>
     </message>
     <message>
         <source>Removed from your Watchlist</source>
@@ -2569,7 +2569,7 @@
     </message>
     <message>
         <source>Requested %1</source>
-        <translation>%1 solicitado</translation>
+        <translation>Solicitada: %1</translation>
     </message>
     <message>
         <source>Requesting a code...</source>
@@ -2793,7 +2793,7 @@
     </message>
     <message>
         <source>Select to tick, then Add</source>
-        <translation>Selecciona para marcar y luego Añadir</translation>
+        <translation>Selecciona para marcar y luego “Añadir”</translation>
     </message>
     <message>
         <source>Send</source>
@@ -2837,7 +2837,7 @@
     </message>
     <message>
         <source>Server-ranked Continue Watching, Remove from row</source>
-        <translation>Continuar viendo ordenado por el servidor, Quitar de la fila</translation>
+        <translation>“Continuar viendo” ordenado por el servidor, “Quitar de la fila”</translation>
     </message>
     <message>
         <source>Server: %1</source>
@@ -2869,7 +2869,7 @@
     </message>
     <message>
         <source>Shared</source>
-        <translation>Compartida</translation>
+        <translation>Compartido</translation>
     </message>
     <message>
         <source>Shared by %1</source>
@@ -2889,7 +2889,7 @@
     </message>
     <message>
         <source>Show</source>
-        <translation>Mostrar</translation>
+        <translation>Serie</translation>
     </message>
     <message>
         <source>Show Quality Badges</source>
@@ -2957,7 +2957,7 @@
     </message>
     <message>
         <source>Sign in to Requests</source>
-        <translation>Iniciar sesión en Solicitudes</translation>
+        <translation>Iniciar sesión en “Solicitudes”</translation>
     </message>
     <message>
         <source>Sign in to this Requests server?</source>
@@ -3009,11 +3009,11 @@
     </message>
     <message>
         <source>Skip Intro / Skip Credits buttons</source>
-        <translation>Botones Omitir intro / Omitir créditos</translation>
+        <translation>Botones “Omitir intro” / “Omitir créditos”</translation>
     </message>
     <message>
         <source>Skip Intro and Skip Credits won't appear</source>
-        <translation>Los botones Omitir intro y Omitir créditos no aparecerán</translation>
+        <translation>Los botones “Omitir intro” y “Omitir créditos” no aparecerán</translation>
     </message>
     <message>
         <source>Skip Preview</source>
@@ -3153,7 +3153,7 @@
     </message>
     <message>
         <source>Superseded</source>
-        <translation>Reemplazada</translation>
+        <translation>Reemplazado</translation>
     </message>
     <message>
         <source>Swedish</source>
@@ -3205,7 +3205,7 @@
     </message>
     <message>
         <source>Synced with Plex</source>
-        <translation>Sincronizado con Plex</translation>
+        <translation>Sincronizada con Plex</translation>
     </message>
     <message>
         <source>TC</source>
@@ -3281,7 +3281,7 @@
     </message>
     <message>
         <source>The Channels plugin isn't running on the server.</source>
-        <translation>El plugin Canales no se está ejecutando en el servidor.</translation>
+        <translation>El plugin Channels no se está ejecutando en el servidor.</translation>
     </message>
     <message>
         <source>The Plex code expired. Try again.</source>
@@ -3405,7 +3405,7 @@
     </message>
     <message>
         <source>This server's Channels plugin can't manage channels yet. Update the plugin and try again.</source>
-        <translation>El plugin Canales de este servidor aún no puede gestionar canales. Actualiza el plugin e inténtalo de nuevo.</translation>
+        <translation>El plugin Channels de este servidor aún no puede gestionar canales. Actualiza el plugin e inténtalo de nuevo.</translation>
     </message>
     <message>
         <source>This show has no episodes to add yet.</source>
@@ -3453,7 +3453,7 @@
     </message>
     <message>
         <source>Too many streams</source>
-        <translation>Demasiadas transmisiones</translation>
+        <translation>Demasiadas pistas</translation>
     </message>
     <message>
         <source>Top genre</source>
@@ -3745,11 +3745,11 @@
     </message>
     <message>
         <source>You've used all %1 of your movie requests</source>
-        <translation>Has usado las %1 solicitudes de películas</translation>
+        <translation>Has usado todas tus solicitudes de películas (%1)</translation>
     </message>
     <message>
         <source>You've used all %1 of your season requests</source>
-        <translation>Has usado las %1 solicitudes de temporadas</translation>
+        <translation>Has usado todas tus solicitudes de temporadas (%1)</translation>
     </message>
     <message>
         <source>Your %1 Wrapped</source>
@@ -3761,7 +3761,7 @@
     </message>
     <message>
         <source>Your %1, wrapped</source>
-        <translation>Tu %1, wrapped</translation>
+        <translation>Tu %1, en resumen</translation>
     </message>
     <message>
         <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
@@ -3865,11 +3865,11 @@
     </message>
     <message>
         <source>resets over %1 days</source>
-        <translation>se restablece en %1 días</translation>
+        <translation>se renueva cada %1 días</translation>
     </message>
     <message>
         <source>resets over 1 day</source>
-        <translation>se restablece en 1 día</translation>
+        <translation>se renueva cada día</translation>
     </message>
     <message>
         <source>resolution</source>

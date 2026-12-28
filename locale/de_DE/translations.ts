@@ -237,7 +237,7 @@
     </message>
     <message>
         <source>%1% full</source>
-        <translation>%1% voll</translation>
+        <translation>%1 % voll</translation>
     </message>
     <message>
         <source>%1, plus %2</source>
@@ -505,7 +505,7 @@
     </message>
     <message>
         <source>Already on %1</source>
-        <translation>Bereits auf %1</translation>
+        <translation>Bereits in %1</translation>
     </message>
     <message>
         <source>Already on this list</source>
@@ -737,7 +737,7 @@
     </message>
     <message>
         <source>Cancel Request</source>
-        <translation>Anfrage abbrechen</translation>
+        <translation>Anfrage zurückziehen</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -1025,11 +1025,11 @@
     </message>
     <message>
         <source>Couldn't reach %1. Check it's on.</source>
-        <translation>%1 nicht erreichbar. Prüfe, ob es eingeschaltet ist.</translation>
+        <translation>%1 nicht erreichbar. Prüfe, ob er eingeschaltet ist.</translation>
     </message>
     <message>
         <source>Couldn't reach %1. Check that it's on and try again.</source>
-        <translation>%1 nicht erreichbar. Prüfe, ob es eingeschaltet ist, und versuche es erneut.</translation>
+        <translation>%1 nicht erreichbar. Prüfe, ob er eingeschaltet ist, und versuche es erneut.</translation>
     </message>
     <message>
         <source>Couldn't reach Plex. Try again.</source>
@@ -1141,7 +1141,7 @@
     </message>
     <message>
         <source>Dayparts, seasons and genre rules can be added later in the Jellyfin dashboard.</source>
-        <translation>Tageszeiten, Staffeln und Genre-Regeln kannst du später im Jellyfin-Dashboard hinzufügen.</translation>
+        <translation>Tageszeiten, Saisonzeiten und Genre-Regeln kannst du später im Jellyfin-Dashboard hinzufügen.</translation>
     </message>
     <message>
         <source>Daytime viewer</source>
@@ -1545,11 +1545,11 @@
     </message>
     <message>
         <source>It syncs with %1 now.</source>
-        <translation>Es wird jetzt mit %1 synchronisiert.</translation>
+        <translation>Sie wird jetzt mit %1 synchronisiert.</translation>
     </message>
     <message>
         <source>It syncs with another Plex account now.</source>
-        <translation>Es wird jetzt mit einem anderen Plex-Konto synchronisiert.</translation>
+        <translation>Sie wird jetzt mit einem anderen Plex-Konto synchronisiert.</translation>
     </message>
     <message>
         <source>It's private now</source>
@@ -1673,7 +1673,7 @@
     </message>
     <message>
         <source>Longest streak</source>
-        <translation>Längste Serie</translation>
+        <translation>Meiste Tage in Folge</translation>
     </message>
     <message>
         <source>Lowering quality for your connection...</source>
@@ -1793,11 +1793,11 @@
     </message>
     <message>
         <source>Move Earlier</source>
-        <translation>Früher verschieben</translation>
+        <translation>Nach vorn verschieben</translation>
     </message>
     <message>
         <source>Move Later</source>
-        <translation>Später verschieben</translation>
+        <translation>Nach hinten verschieben</translation>
     </message>
     <message>
         <source>Move to End</source>
@@ -1845,7 +1845,7 @@
     </message>
     <message>
         <source>Name, logo and the titles you added. Dayparts, seasons and rules live in the Jellyfin dashboard.</source>
-        <translation>Name, Logo und die Titel, die du hinzugefügt hast. Tageszeiten, Staffeln und Regeln findest du im Jellyfin-Dashboard.</translation>
+        <translation>Name, Logo und die Titel, die du hinzugefügt hast. Tageszeiten, Saisonzeiten und Regeln findest du im Jellyfin-Dashboard.</translation>
     </message>
     <message>
         <source>Never run</source>
@@ -2469,7 +2469,7 @@
     </message>
     <message>
         <source>Remote</source>
-        <translation>Fernbedienung</translation>
+        <translation>Extern</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -2569,7 +2569,7 @@
     </message>
     <message>
         <source>Requested %1</source>
-        <translation>%1 angefragt</translation>
+        <translation>Angefragt: %1</translation>
     </message>
     <message>
         <source>Requesting a code...</source>
@@ -2837,7 +2837,7 @@
     </message>
     <message>
         <source>Server-ranked Continue Watching, Remove from row</source>
-        <translation>Vom Server sortiertes „Weiterschauen“, aus Reihe entfernen</translation>
+        <translation>Vom Server sortiertes „Weiterschauen“, „Aus Reihe entfernen“</translation>
     </message>
     <message>
         <source>Server: %1</source>
@@ -2957,7 +2957,7 @@
     </message>
     <message>
         <source>Sign in to Requests</source>
-        <translation>Bei Anfragen anmelden</translation>
+        <translation>Bei „Anfragen“ anmelden</translation>
     </message>
     <message>
         <source>Sign in to this Requests server?</source>
@@ -3745,15 +3745,15 @@
     </message>
     <message>
         <source>You've used all %1 of your movie requests</source>
-        <translation>Du hast alle %1 deiner Filmanfragen verbraucht</translation>
+        <translation>Du hast alle deine Filmanfragen verbraucht (%1)</translation>
     </message>
     <message>
         <source>You've used all %1 of your season requests</source>
-        <translation>Du hast alle %1 deiner Staffelanfragen verbraucht</translation>
+        <translation>Du hast alle deine Staffelanfragen verbraucht (%1)</translation>
     </message>
     <message>
         <source>Your %1 Wrapped</source>
-        <translation>Dein %1 Wrapped</translation>
+        <translation>Dein Wrapped %1</translation>
     </message>
     <message>
         <source>Your %1 on Sashimi</source>
@@ -3761,7 +3761,7 @@
     </message>
     <message>
         <source>Your %1, wrapped</source>
-        <translation>Dein %1, wrapped</translation>
+        <translation>Dein %1 im Rückblick</translation>
     </message>
     <message>
         <source>Your Jellyfin server set the Requests address to %1. Signing in sends your Plex sign-in or Seerr password there. Continue only if you trust it.</source>
@@ -3865,11 +3865,11 @@
     </message>
     <message>
         <source>resets over %1 days</source>
-        <translation>wird in %1 Tagen zurückgesetzt</translation>
+        <translation>Limit wird alle %1 Tage zurückgesetzt</translation>
     </message>
     <message>
         <source>resets over 1 day</source>
-        <translation>wird in 1 Tag zurückgesetzt</translation>
+        <translation>Limit wird jeden Tag zurückgesetzt</translation>
     </message>
     <message>
         <source>resolution</source>
