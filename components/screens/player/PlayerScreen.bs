@@ -20,6 +20,7 @@ import "pkg:/source/utils/TrackMemory.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/Measure.bs"
 import "pkg:/source/utils/Redact.bs"
+import "pkg:/source/utils/ServerClock.bs"
 
 ' tvOS PlayerViewModel parity on Roku. Design rules learned the hard way:
 '  - The screen NEVER gives remote focus to a child node. Every key lands in
@@ -116,6 +117,7 @@ sub init()
     m.nextUpTimer.repeat = true
     m.nextUpTimer.observeFieldScoped("fire", "onNextUpTick")
     m.guide = invalid
+    m.breakAwaitsTime = false
     m.rollRetries = 0
     m.rollRetryTimer = CreateObject("roSGNode", "Timer")
     m.rollRetryTimer.duration = 2
@@ -348,7 +350,11 @@ sub onItemDataChanged()
     ' Tuned during a break between slots: the programme starts when its slot
     ' opens, so hold on the Up Next card until then instead of streaming.
     ctx = m.top.channelContext
-    if isChannelMode() and ctx.breakUntil <> invalid and ctx.breakUntil > CreateObject("roDateTime").AsSeconds()
+    if isChannelMode() and ctx.breakUntil <> invalid and ctx.breakUntil > 0 and (not ServerClock.known() or ctx.breakUntil > ServerClock.now())
+        ' A break's own answer doesn't say what time it is. When no earlier
+        ' one did, the guide asked for here does; until then this device's
+        ' clock may count down, but not end the break.
+        m.breakAwaitsTime = not ServerClock.known()
         showUpNext(data, ctx)
         enqueue({ action: "getGuide", hours: 4 })
         return
@@ -3212,6 +3218,7 @@ end function
 ' A four-hour guide (long enough to see past a feature film) carries the whole line-up in channel order and what each
 ' station has on now and next, so it serves both the banner and flipping.
 sub onStationGuide(r as object)
+    m.breakAwaitsTime = false
     if not r.success or r.rows = invalid or r.rows.count() = 0 then return
     m.stations = r.rows
     if not isChannelMode() then return
@@ -3250,7 +3257,7 @@ sub showStationBanner(row as object)
     nameY = 78
     if m.stationBugUri = "" then nameY = 0
     m.top.findNode("stationBugName").translation = [0, nameY]
-    m.top.findNode("bannerClock").text = bannerClock(CreateObject("roDateTime").AsSeconds())
+    m.top.findNode("bannerClock").text = bannerClock(ServerClock.now())
     status = ""
     if m.stationPausedAt >= 0
         status = tr("PAUSED")
@@ -3259,20 +3266,10 @@ sub showStationBanner(row as object)
     end if
     m.top.findNode("bannerStatus").text = status
 
-    now = CreateObject("roDateTime").AsSeconds()
-    current = invalid
-    upNext = invalid
-    ' The server clips the airing programme's start to ITS clock, which can
-    ' run a few seconds ahead of this one — so "on now" is the first programme
-    ' not yet over, allowing a little skew, rather than a strict start <= now.
-    for each prog in row.programs
-        if prog.endEpoch <= now then continue for
-        if current = invalid and upNext = invalid and prog.startEpoch <= now + 120
-            current = prog
-        else if upNext = invalid
-            upNext = prog
-        end if
-    end for
+    now = ServerClock.now()
+    onAir = ServerClock.onAndNext(row.programs, now)
+    current = onAir.current
+    upNext = onAir.upNext
 
     nowText = ""
     timesText = ""
@@ -3372,6 +3369,8 @@ sub toggleStationInfo()
 end sub
 
 sub toggleStationPause()
+    ' How long the pause lasted: the device's own clock at both ends, since the
+    ' server's time can be corrected in between.
     nowSecs = CreateObject("roDateTime").AsSeconds()
     if m.stationPausedAt >= 0
         m.behindLiveSecs = m.behindLiveSecs + (nowSecs - m.stationPausedAt)
@@ -3571,9 +3570,13 @@ sub fillUpNextStation(channelId as string)
 end sub
 
 sub tickUpNext()
-    nowSecs = CreateObject("roDateTime").AsSeconds()
+    nowSecs = ServerClock.now()
     left = m.upNextUntil - nowSecs
     m.top.findNode("upNextClock").text = bannerClock(nowSecs)
+    if left <= 0 and m.breakAwaitsTime
+        m.top.findNode("upNextCountdown").text = ""
+        return
+    end if
     if left <= 0
         ' The slot has opened: play the programme from its beginning.
         hideUpNext()

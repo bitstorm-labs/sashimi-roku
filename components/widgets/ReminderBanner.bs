@@ -1,5 +1,6 @@
 import "pkg:/source/utils/TimeFormat.bs"
 import "pkg:/source/utils/Reminders.bs"
+import "pkg:/source/utils/ServerClock.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/I18n.bs"
 
@@ -16,6 +17,10 @@ sub init()
     ' Keyed by reminder key: each reminder rings once per app session.
     m.shown = {}
     m.current = invalid
+    m.pending = invalid
+    ' The server asked for its time, and whether that answer is still out.
+    m.timeAskedOf = ""
+    m.awaitsTime = false
     m.checkTimer.observeFieldScoped("fire", "check")
     m.hideTimer.observeFieldScoped("fire", "hide")
     m.apiTask.observeFieldScoped("response", "onApiResponse")
@@ -33,8 +38,14 @@ sub onActiveChanged()
 end sub
 
 sub check()
-    if m.current <> invalid then return
-    now = CreateObject("roDateTime").AsSeconds()
+    if m.current <> invalid or m.awaitsTime then return
+    if needsTime()
+        m.timeAskedOf = m.global.serverUrl
+        m.awaitsTime = true
+        m.apiTask.request = { action: "getGuide", hours: 1 }
+        return
+    end if
+    now = ServerClock.now()
     r = Reminders.due(now, m.shown)
     if r = invalid then return
     m.shown[r.key] = true
@@ -56,6 +67,14 @@ sub check()
     m.hideTimer.control = "start"
 end sub
 
+' A reminder is set and no channel answer has said what time it is on the
+' server (Home's row is off, or hasn't loaded yet): ask, once per server. A
+' guide that can't be read leaves this device's clock.
+function needsTime() as boolean
+    if ServerClock.known() or m.pending <> invalid then return false
+    return m.timeAskedOf <> m.global.serverUrl and Reminders.anyStored()
+end function
+
 sub hide()
     m.hideTimer.control = "stop"
     m.panel.visible = false
@@ -76,7 +95,13 @@ end sub
 
 sub onApiResponse()
     resp = m.apiTask.response
-    if resp = invalid or m.pending = invalid then return
+    if resp = invalid then return
+    if resp.action = "getGuide"
+        m.awaitsTime = false
+        if m.top.active then check()
+        return
+    end if
+    if m.pending = invalid then return
     if resp.action = "getChannelNowPlaying"
         if resp.offAir = true or resp.nowPlaying = invalid or resp.nowPlaying.ItemId = invalid
             m.pending = invalid

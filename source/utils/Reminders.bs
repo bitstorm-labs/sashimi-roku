@@ -1,9 +1,10 @@
 import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/ServerClock.bs"
 
 ' Programme reminders, kept per device in the registry. A reminder is for one
 ' airing — a channel and a start time — not for a title, because a channel can
 ' air the same thing again on another day and only the one asked for should
-' ring.
+' ring. Starts are the server's times, so they are held against its clock.
 namespace Reminders
 
     ' How early the banner appears, and how long after the start it still
@@ -16,13 +17,21 @@ namespace Reminders
     end function
 
     ' Every live reminder, soonest first. Reminders past their grace period are
-    ' dropped here, so the list never grows without bound.
+    ' dropped here, so the list never grows without bound; for good only once
+    ' the server's time is known, or a clock that is ahead would lose one that
+    ' has yet to ring.
     function all() as object
         list = Registry.readJson("reminders", "list")
         if list = invalid or type(list) <> "roArray" then return []
-        live = liveOf(list, CreateObject("roDateTime").AsSeconds())
-        if live.count() <> list.count() then save(live)
+        live = liveOf(list, ServerClock.now())
+        if live.count() <> list.count() and ServerClock.known() then save(live)
         return live
+    end function
+
+    ' Whether anything is stored, over or not.
+    function anyStored() as boolean
+        list = Registry.readJson("reminders", "list")
+        return list <> invalid and type(list) = "roArray" and list.count() > 0
     end function
 
     ' The pure half of all(): what of `list` has not passed its grace period,

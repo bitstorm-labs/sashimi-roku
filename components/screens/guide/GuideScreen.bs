@@ -6,6 +6,7 @@ import "pkg:/source/utils/Reminders.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
 import "pkg:/source/utils/GuideWindow.bs"
+import "pkg:/source/utils/ServerClock.bs"
 ' The Stations guide: channels down, time across.
 '
 ' Focus is managed by hand rather than by a RowList. The cells are not uniform —
@@ -396,7 +397,7 @@ sub updateFocus()
     for r = 0 to m.cells.count() - 1
         for c = 0 to m.cells[r].count() - 1
             cell = m.cells[r][c]
-            airing = (cell.prog.startEpoch <= now and now < cell.prog.endEpoch)
+            airing = ServerClock.isOn(cell.prog, now)
             focused = (hasFocus and r = m.rowIndex and c = m.colIndex)
 
             ' What is on now reads as filled; everything later is a quieter
@@ -468,12 +469,14 @@ sub positionNowLine()
 end sub
 
 sub updateClock()
+    now = nowEpoch()
     dt = CreateObject("roDateTime")
+    dt.FromSeconds(now)
     dt.ToLocalTime()
     ' Short form: the long one overran its label and ran off the screen edge.
     ' Built from I18n rather than AsDateStringNoParam, which is English only.
     day = I18n.weekdayName(dt.GetDayOfWeek()) + " " + I18n.longDate(dt.GetYear(), dt.GetMonth(), dt.GetDayOfMonth())
-    m.clockLabel.text = day + "  " + clockText(nowEpoch())
+    m.clockLabel.text = day + "  " + clockText(now)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -800,7 +803,7 @@ sub activate()
 
     ' Only what is on right now can be tuned to; anything later opens its
     ' detail instead, because you cannot watch what has not aired.
-    if prog.startEpoch > now or now >= prog.endEpoch
+    if not ServerClock.isOn(prog, now)
         showDetail(m.rows[m.rowIndex], prog)
         return
     end if
@@ -872,8 +875,9 @@ function offsetFor(epoch as integer) as integer
     return Int(((epoch - m.windowStart) / 60.0) * PX_PER_MIN)
 end function
 
+' Now by the server's clock, which the schedule runs on.
 function nowEpoch() as integer
-    return CreateObject("roDateTime").AsSeconds()
+    return ServerClock.now()
 end function
 
 function clockText(epoch as integer) as string

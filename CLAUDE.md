@@ -213,6 +213,11 @@ takes the remote with it (`onFocusDelegate` forwards it to the live grid).
 `source/utils/GuideWindow.bs` is where the Stations guide's time window
 starts after a reload (kept unless it is the first load or already past)
 and which jump chip stays picked.
+`source/utils/ServerClock.bs` is the time by the server's clock, which the
+channel schedule runs on: every answer that gives it away (`getNowPlaying`,
+`doGetGuide`) corrects `m.global.serverClock`, and whatever holds a
+programme's times against "now" (guide, break card, station banner,
+reminders) asks `ServerClock.now()`, never roDateTime.
 `source/utils/Exif.bs` reads a JPEG's EXIF orientation from its first bytes and the Poster rotation that draws it upright: Jellyfin serves a user's avatar as the uploaded file whatever size is asked for, and Roku ignores the tag, so the side menu's `getAvatar` saves the file to tmp:/ and turns it.
 `source/utils/Entities.bs` decodes the HTML character references some
 metadata leaves in overviews (`&#34;`, `&#39;`, `&amp;`) before they are drawn.
@@ -273,7 +278,7 @@ to end: `JellyfinStreamTests` and `PlexStreamTests` (every PlaybackInfo / decisi
 request a stream takes, second asks included, and the answer the player gets),
 `PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key),
 `EpisodeSwitchTests` (Previous / Next Episode and the Episodes menu, on both
-servers) and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
+servers), `ChannelClockTests` (channels on a device whose clock is off) and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
 the Plex address race). A test scripts answers with `rig.on(method, urlPart,
 [...])`, lets the tasks work with `rig.run()` and reads what went out with
 `rig.sent(urlPart)`. Only `JellyfinApi` tasks run; timers fire when a test sets

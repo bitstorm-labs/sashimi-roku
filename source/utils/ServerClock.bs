@@ -1,0 +1,114 @@
+' The time by the server's clock, which is the one SashimiTV's schedule runs
+' on (#410). The guide lists what is on from the moment it was asked for: by a
+' device clock a few seconds behind, that programme has yet to start. Whatever
+' compares a programme's times with "now" asks now() here, never roDateTime.
+'
+' Every channel answer that says what time it is (JellyfinApi) corrects
+' m.global.serverClock = { url, ahead }. A break's NowPlaying doesn't say, so
+' the last answer that did counts until the next. Kept with the server's
+' address: another server's clock is another clock.
+namespace ServerClock
+
+    function deviceNow() as integer
+        return CreateObject("roDateTime").AsSeconds()
+    end function
+
+    ' The server's time now; the device's until an answer has told.
+    function now() as integer
+        return deviceNow() + ahead()
+    end function
+
+    ' Whether the active server has said what time it is.
+    function known() as boolean
+        return isFor(m.global.serverClock, m.global.serverUrl)
+    end function
+
+    ' Seconds the server's clock is ahead of the device's; behind, below zero.
+    function ahead() as integer
+        clock = m.global.serverClock
+        if not isFor(clock, m.global.serverUrl) then return 0
+        return clock.ahead
+    end function
+
+    function isFor(clock as dynamic, url as dynamic) as boolean
+        if clock = invalid or clock.url = invalid or url = invalid then return false
+        return clock.url = url
+    end function
+
+    ' ---------- learning it (task thread) ----------
+
+    ' Taken before a request to the active server; answered() closes it.
+    function asking() as object
+        return { url: m.global.serverUrl, askedAt: deviceNow(), answeredAt: 0 }
+    end function
+
+    ' serverEpoch: the server's time in that answer, 0 when it didn't say.
+    sub answered(asked as object, serverEpoch as integer)
+        ' A request that named its own server says nothing about the active one.
+        if serverEpoch <= 0 or m.httpServer <> invalid then return
+        had = isFor(m.global.serverClock, asked.url)
+        before = 0
+        if had then before = m.global.serverClock.ahead
+        after = aheadAfter(before, serverEpoch, asked.askedAt, asked.answeredAt)
+        if had and after = before then return
+        m.global.serverClock = { url: asked.url, ahead: after }
+    end sub
+
+    ' ---------- pure ----------
+
+    ' How far ahead the server is, given what was believed and an answer that
+    ' said serverEpoch. The server read its clock somewhere between the
+    ' device's askedAt and answeredAt, so only a belief outside of that is
+    ' wrong, and moves no further than it has to.
+    function aheadAfter(believed as integer, serverEpoch as integer, askedAt as integer, answeredAt as integer) as integer
+        least = serverEpoch - answeredAt
+        most = serverEpoch - askedAt
+        if believed < least then return least
+        if believed > most then return most
+        return believed
+    end function
+
+    ' When the server made this guide: a programme under way (joinSeconds in)
+    ' is listed from then. 0 when nothing is.
+    function guideTime(rows as object) as integer
+        found = 0
+        for each row in rows
+            if row.programs.count() > 0
+                first = row.programs[0]
+                if first.joinSeconds > 0 and (found = 0 or first.startEpoch < found) then found = first.startEpoch
+            end if
+        end for
+        return found
+    end function
+
+    ' When the server gave a NowPlaying answer: joinSeconds into a programme
+    ' that began at startEpoch, plus the part of a second isoToEpoch drops
+    ' from startIso. 0 for a break, which gives the next programme's start.
+    function nowPlayingTime(startEpoch as integer, startIso as string, joinSeconds as dynamic, isBreak as boolean) as integer
+        if isBreak or startEpoch <= 0 or joinSeconds = invalid then return 0
+        part = 0.0
+        dot = Instr(1, startIso, ".")
+        if dot > 0 then part = Val("0" + Mid(startIso, dot, 4))
+        return startEpoch + Int(joinSeconds + part)
+    end function
+
+    function isOn(prog as object, nowSecs as integer) as boolean
+        return prog.startEpoch <= nowSecs and nowSecs < prog.endEpoch
+    end function
+
+    ' What a channel has on and what follows, from its programmes in order.
+    ' Either is invalid when there is none.
+    function onAndNext(programs as object, nowSecs as integer) as object
+        found = { current: invalid, upNext: invalid }
+        for each prog in programs
+            if isOn(prog, nowSecs)
+                found.current = prog
+            else if prog.startEpoch > nowSecs
+                found.upNext = prog
+                exit for
+            end if
+        end for
+        return found
+    end function
+
+end namespace
