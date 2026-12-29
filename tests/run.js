@@ -71,6 +71,7 @@ const suites = {
     'ScreenTasksTests.brs': ['out/source/utils/ScreenTasks.brs'],
     'RedactTests.brs': ['out/source/utils/Redact.brs'],
     'GuideWindowTests.brs': ['out/source/utils/GuideWindow.brs'],
+    'ServerClockTests.brs': ['out/source/utils/ServerClock.brs'],
     'ServersTests.brs': ['out/source/utils/ServerKind.brs', 'out/source/utils/Servers.brs'],
     'ViewModeTests.brs': ['out/source/utils/ViewMode.brs'],
     'SignInErrorTests.brs': ['out/source/utils/SignInError.brs'],

@@ -25,6 +25,7 @@ import "pkg:/source/utils/TaskGuard.bs"
 import "pkg:/source/utils/Redact.bs"
 import "pkg:/source/utils/Exif.bs"
 import "pkg:/source/utils/NextEpisode.bs"
+import "pkg:/source/utils/ServerClock.bs"
 
 ' Newest-video lookup for a YouTube row (doGetNewestChannelVideos): enough
 ' recent episodes to reach every channel on the row in one call.
@@ -879,13 +880,26 @@ sub doGetNextUp(request as object)
     end if
 end sub
 
+' A channel's NowPlaying, which also says what time it is on the server.
+function getNowPlaying(channelId as string, meta as object, timeoutMs = 0 as integer) as dynamic
+    asked = ServerClock.asking()
+    result = Http.getJson(Http.apiUrl("/VirtualChannels/" + UrlEncode.component(channelId) + "/NowPlaying"), meta, timeoutMs)
+    asked.answeredAt = ServerClock.deviceNow()
+    if result <> invalid and type(result) = "roAssociativeArray"
+        startIso = valueOr(result.StartUtc, "")
+        isBreak = (result.IsBreak <> invalid and result.IsBreak = true)
+        ServerClock.answered(asked, ServerClock.nowPlayingTime(isoToEpoch(startIso), startIso, result.StartPositionSeconds, isBreak))
+    end if
+    return result
+end function
+
 ' What a channel is airing right now.
 '
 ' 204 means off air — a real state, not a failure. The channel stays in the
 ' list because it will be back; only its card changes.
 sub doGetChannelNowPlaying(request as object)
     meta = {}
-    result = Http.getJson(Http.apiUrl("/VirtualChannels/" + UrlEncode.component(request.channelId) + "/NowPlaying"), meta)
+    result = getNowPlaying(request.channelId, meta)
     offAir = (meta.statusCode = 204)
     ' Between slots (plugin 0.9+): the programme starts at StartUtc, from the
     ' top. Carried as an epoch so every tune path can hand it to the player.
@@ -940,7 +954,7 @@ sub doGetChannelCards()
         if id = "" then continue for
 
         meta = {}
-        now = Http.getJson(Http.apiUrl("/VirtualChannels/" + UrlEncode.component(id) + "/NowPlaying"), meta, CHANNEL_NOW_TIMEOUT_MS)
+        now = getNowPlaying(id, meta, CHANNEL_NOW_TIMEOUT_MS)
         card = {
             channelId: id,
             channelLogo: valueOr(channel.Logo, ""),
@@ -1039,7 +1053,9 @@ sub doGetGuide(request as object)
     hours = 3
     if request.hours <> invalid then hours = request.hours
     guideMeta = {}
+    asked = ServerClock.asking()
     rows = Http.getJson(Http.apiUrl("/VirtualChannels/Guide") + "?hours=" + str(hours).Trim(), guideMeta)
+    asked.answeredAt = ServerClock.deviceNow()
     if rows = invalid or type(rows) <> "roArray" or rows.count() = 0
         ' No plugin (404) or no channels is an empty guide; a timeout or a
         ' server error is a guide that could not be read.
@@ -1104,6 +1120,8 @@ sub doGetGuide(request as object)
             programs: programs
         })
     end for
+    ' Before the answer: the screen reads the clock as it draws the guide.
+    ServerClock.answered(asked, ServerClock.guideTime(out))
 
     #if DEBUG
         print "[API] Guide rows: " + str(out.count()).Trim()

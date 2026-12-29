@@ -42,6 +42,8 @@ sub init()
         memoryTier: budget.tier
         memoryLimitKb: budget.limitKb
         reminderShowing: false
+        ' How far the server's clock is ahead of this device's (ServerClock).
+        serverClock: {}
         ' The launch probe found none of the active Plex server's addresses
         ' answering: its library read waits the probe's 3 s, not 30 s.
         plexUnreachable: false
