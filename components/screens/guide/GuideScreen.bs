@@ -606,12 +606,11 @@ sub buildChips()
     m.chips = []
     m.chipNodes = []
     now = nowEpoch()
-    midnight = localMidnight(now)
     m.chips.push({ label: tr("Now"), target: now })
-    tonight = midnight + 18 * 3600
+    tonight = localDayAt(now, 0, 18)
     if tonight > now then m.chips.push({ label: tr("Tonight"), target: tonight })
     for d = 1 to 6
-        t = localDayAt(midnight, d, 18)
+        t = localDayAt(now, d, 18)
         m.chips.push({ label: weekdayShort(t), target: t })
     end for
     ' Only there while something is set; it is the way to clear them all.
@@ -754,25 +753,25 @@ function indexAfter(cells as object, epoch as integer) as integer
     return cells.count() - 1
 end function
 
-function localOffset() as integer
-    utc = CreateObject("roDateTime")
-    local = CreateObject("roDateTime")
-    local.ToLocalTime()
-    return local.AsSeconds() - utc.AsSeconds()
+' Seconds local time is ahead of UTC at `epoch`: its own, not today's, or a
+' clock change later in the week puts that day an hour off.
+function localOffset(epoch as integer) as integer
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(epoch)
+    dt.ToLocalTime()
+    return dt.AsSeconds() - epoch
 end function
 
-' Epoch of the local midnight that starts the day containing `epoch`.
-function localMidnight(epoch as integer) as integer
-    off = localOffset()
-    return Int((epoch + off) / 86400) * 86400 - off
+' The number of the local day `epoch` falls on.
+function localDay(epoch as integer) as integer
+    return Int((epoch + localOffset(epoch)) / 86400)
 end function
 
-' Epoch of `hour`:00 local, `days` after the day starting at `midnight`.
-' Recomputes the offset for that day so a DST change mid-week does not put
-' Saturday's prime time at 17:00 or 19:00.
-function localDayAt(midnight as integer, days as integer, hour as integer) as integer
-    guess = midnight + days * 86400 + hour * 3600
-    return localMidnight(guess) + hour * 3600
+' Epoch of `hour`:00 local, `days` after the day `epoch` falls on. The offset
+' at `epoch` finds a moment on that day, whose own offset then counts.
+function localDayAt(epoch as integer, days as integer, hour as integer) as integer
+    wall = (localDay(epoch) + days) * 86400 + hour * 3600
+    return wall - localOffset(wall - localOffset(epoch))
 end function
 
 function weekdayShort(epoch as integer) as string
@@ -890,7 +889,7 @@ end function
 ' "13:55" today; "Sat 18:00" any other day — a week of guide makes a bare
 ' time ambiguous.
 function startText(epoch as integer) as string
-    if localMidnight(epoch) = localMidnight(nowEpoch()) then return clockText(epoch)
+    if localDay(epoch) = localDay(nowEpoch()) then return clockText(epoch)
     return weekdayShort(epoch) + " " + clockText(epoch)
 end function
 

@@ -19,6 +19,7 @@ sub main()
     testReminderKept(t)
     testReminderGuideFails(t)
     testOtherServer(t)
+    testClockChange(t)
     finish(t)
 end sub
 
@@ -237,4 +238,26 @@ sub testOtherServer(t as object)
     rig.global().serverUrl = "https://second.test"
     player = tuneToBreak(rig, deviceTime() + 90)
     eq(t, "after a server switch the first one's clock is out", near(secondsLeft(player), 90), true)
+end sub
+
+function utc(text as string) as integer
+    dt = CreateObject("roDateTime")
+    dt.FromISO8601String(text)
+    return dt.AsSeconds()
+end function
+
+' The day buttons go to 18:00 on their own day, whatever today's offset is.
+' The clocks go forward on 14 March 2027 and back on 7 November 2027.
+sub testClockChange(t as object)
+    rig = channelServer()
+    rig.zone("America/New_York")
+    guide = CreateObject("roSGNode", "GuideScreen")
+    spring = utc("2027-03-13T05:00:00")
+    autumn = utc("2027-11-06T04:00:00")
+    eq(t, "the day before the clocks go forward", iso(rig.call(guide, "localDayAt", [spring, 0, 18])), "2027-03-13T23:00:00.0000000Z")
+    eq(t, "the day they go forward", iso(rig.call(guide, "localDayAt", [spring, 1, 18])), "2027-03-14T22:00:00.0000000Z")
+    eq(t, "days after", iso(rig.call(guide, "localDayAt", [spring, 5, 18])), "2027-03-18T22:00:00.0000000Z")
+    eq(t, "the day before they go back", iso(rig.call(guide, "localDayAt", [autumn, 0, 18])), "2027-11-06T22:00:00.0000000Z")
+    eq(t, "the day they go back", iso(rig.call(guide, "localDayAt", [autumn, 1, 18])), "2027-11-07T23:00:00.0000000Z")
+    eq(t, "from that day itself", iso(rig.call(guide, "localDayAt", [utc("2027-03-14T05:00:00"), 0, 18])), "2027-03-14T22:00:00.0000000Z")
 end sub

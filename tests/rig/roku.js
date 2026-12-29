@@ -385,13 +385,15 @@ const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
         routes = []; sent = []; unexpected = []; registry = {}; tasks.length = 0;
-        device = { ...plainDevice }; said = []; uuids = 0; now = 0;
+        device = { ...plainDevice }; process.env.TZ = 'UTC'; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
     // device({ audio, video, out, mode, link, sink }): what differs from the plain one.
     ['device', 'o', (_, o) => {
         for (const [k, v] of o.elements) device[k] = v instanceof RoArray ? v.getElements().map(text) : text(v);
     }],
+    // zone(name): the Roku's time zone, UTC unless a test says otherwise.
+    ['zone', 's', (_, name) => { process.env.TZ = name.value; }],
     // on(method, part, answers): answers for urls containing part, first
     // match wins. Each is { code, body, afterMs } or { never: true }; body is
     // a string or a value sent as JSON.
