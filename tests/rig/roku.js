@@ -207,7 +207,7 @@ class UrlTransfer extends Component {
 // Flush says false, and so does every later one of any section until it fits
 // again. With 0 to 3 bytes left Flush says true and stores nothing; whether a
 // read then shows it differs, so rig.forgets(true) makes it the other way.
-let registry = {}, stored = {}, room = Infinity, reads = 0, flushes = 0, refused = '', forgets = false;
+let registry = {}, stored = {}, room = Infinity, reads = 0, flushes = 0, refused = '', refusedFlush = '', meanwhile = null, forgets = false;
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const used = () => Object.entries(registry).filter(([, sec]) => Object.keys(sec).length).reduce((sum, [name, sec]) => sum + bytes(name)
@@ -215,9 +215,14 @@ const used = () => Object.entries(registry).filter(([, sec]) => Object.keys(sec)
 const flush = (name) => {
     flushes++;
     const left = room - used();
-    if (name === refused || left < 0) return false;
+    if (name === refused || name === refusedFlush || left < 0) return false;
     if (left > 3) stored = copy(registry);
     else if (forgets) registry = copy(stored);
+    if (meanwhile) {
+        const write = meanwhile;
+        meanwhile = null;
+        write();
+    }
     return true;
 };
 class RegistrySection extends Component {
@@ -408,7 +413,7 @@ function runTask(interpreter, node) {
 const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
-        routes = []; sent = []; unexpected = []; registry = {}; stored = {}; room = Infinity; refused = ''; forgets = false; tasks.length = 0;
+        routes = []; sent = []; unexpected = []; registry = {}; stored = {}; room = Infinity; refused = ''; refusedFlush = ''; meanwhile = null; forgets = false; tasks.length = 0;
         device = { ...plainDevice }; process.env.TZ = 'UTC'; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
@@ -473,6 +478,13 @@ const rigMethods = [
     // that section, whatever room there is; "" ends it.
     ['flushes', '', () => new Int32(flushes)],
     ['forgets', 'b', (_, yes) => { forgets = yes.toBoolean(); }],
+    // refuseFlush(section): Write works there and Flush says false.
+    // meanwhile(section, key, value): another thread stores this right after
+    // the next Flush.
+    ['refuseFlush', 's', (_, section) => { refusedFlush = section.value; }],
+    ['meanwhile', 'sss', (_, section, key, value) => {
+        meanwhile = () => { for (const r of [registry, stored]) (r[section.value] ||= {})[key.value] = value.value; };
+    }],
     ['refuse', 's', (_, section) => { refused = section.value; }],
     ['room', 'i', (_, n) => { room = n.getValue(); }],
     ['reads', '', () => new Int32(reads)],

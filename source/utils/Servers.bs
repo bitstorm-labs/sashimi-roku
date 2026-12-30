@@ -231,10 +231,6 @@ namespace Servers
         return invalid
     end function
 
-    ' Remove a server; if it was active, activate the first remaining one with
-    ' a login (an expired first entry stranded people on the welcome screen with
-    ' no Cancel while a working login sat further down), else the first.
-    ' Returns true if a server remains active, false if none left.
     ' What the device kept for a removed login and nothing else needs: its
     ' Continue Watching hides (HiddenStore's key) and the link readings of
     ' addresses no other saved server uses. Left behind, every server ever
@@ -278,25 +274,39 @@ namespace Servers
         return "stay"
     end function
 
+    ' Remove a server; if it was active, activate the first remaining one with
+    ' a login (an expired first entry stranded people on the welcome screen with
+    ' no Cancel while a working login sat further down), else the first.
+    ' False when it could not be stored: it is still saved then, and still the
+    ' active one if it was.
     function remove(id as string) as boolean
-        split = withoutServer(getAll(), id)
-        out = split.remaining
-        removed = split.removed
-        wasActive = (getActiveId() = id)
+        return removeAll([id])
+    end function
+
+    ' The same for several: all of them, or none.
+    function removeAll(ids as object) as boolean
+        activeId = getActiveId()
+        wasActive = false
+        out = getAll()
+        gone = []
+        for each id in ids
+            split = withoutServer(out, id)
+            out = split.remaining
+            if split.removed <> invalid then gone.push(split.removed)
+            if id = activeId then wasActive = true
+        end for
         changes = [listChange(out)]
         if wasActive and out.count() > 0
-            fallback = pickFallback(out, id)
+            fallback = pickFallback(out, activeId)
             if fallback = invalid then fallback = out[0]
             changes.Append(activationWrites(fallback))
         end if
-        ' Not stored: it is still saved, and still the active one if it was.
-        if not Registry.writeAll(changes) then return true
-        if removed <> invalid then forgetLocalState(removed, out)
-        if wasActive and out.count() = 0
-            ' Last server removed: clear the list too, not just "auth"
-            Registry.clearAllAuth()
-            return false
-        end if
+        if not Registry.writeAll(changes) then return false
+        for each removed in gone
+            forgetLocalState(removed, out)
+        end for
+        ' Last server removed: clear the list too, not just "auth"
+        if wasActive and out.count() = 0 then Registry.clearAllAuth()
         return true
     end function
 

@@ -14,6 +14,8 @@ namespace Registry
     ' Bytes a write has to leave free. With only 0 to 3 left a Roku can answer
     ' that it stored something and not have done so.
     const SPARE = 16
+    ' Free bytes that leave no doubt: a full registry isn't why something failed.
+    const PLENTY = 256
 
     ' False when the value did not stick, and what was there before still is.
     ' The registry is small: 32 KB, compressed, for everything in it.
@@ -52,7 +54,7 @@ namespace Registry
     ' what Roku keeps beside the values: dropping settings too early costs less
     ' than losing a sign-in.
     function fits(changes as object) as boolean
-        need = 256
+        need = PLENTY
         bytes = CreateObject("roByteArray")
         for each c in changes
             if c.value <> invalid
@@ -94,14 +96,22 @@ namespace Registry
         end for
         if undo.Count() = 0 then return true
         flushed = written and flushAll(sections)
-        if flushed and (not writes or CreateObject("roRegistry").GetSpaceAvailable() >= SPARE) and holds(changes) then return true
+        if flushed
+            free = CreateObject("roRegistry").GetSpaceAvailable()
+            ' With plenty left a Flush that says true is right: another value read
+            ' back is what another thread has written since.
+            if free >= PLENTY then return true
+            if (not writes or free >= SPARE) and holds(changes) then return true
+        end if
 
         for each u in undo
             sec = CreateObject("roRegistrySection", u.section)
             if u.value = invalid then sec.Delete(u.key) else sec.Write(u.key, u.value)
         end for
-        ' After a Flush that failed the old values are what is stored.
-        if flushed then flushAll(sections)
+        ' Also after a Flush that failed: an earlier section's may have stored.
+        for each name in sections
+            sections[name].Flush()
+        end for
         return false
     end function
 

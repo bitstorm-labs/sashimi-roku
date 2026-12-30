@@ -18,6 +18,11 @@ sub main()
     testNothingDroppedInVain(t)
     testRemoveRefused(t)
     testRequestsSignInRefused(t)
+    testAnotherThread(t)
+    testSecondFlushRefused(t)
+    testRemoveRevokes(t)
+    testSignOutRevokes(t)
+    testPlexSignOutRefused(t)
     finish(t)
 end sub
 
@@ -376,4 +381,83 @@ sub testRequestsSignInRefused(t as object)
     h.rig.call(task, "SeerrStore_saveSignIn", [{ id: 2, name: long(100) }, long(100), "local"])
     eq(t, "requests: the session and who it is go together", [h.rig.call(task, "SeerrStore_cookie", []), h.rig.call(task, "SeerrStore_savedUser", []).id], ["ann-session", 1])
     eq(t, "requests: the next small thing is stored", canStore(h), true)
+end sub
+
+' The sync task stores the same key between this thread's Flush and its look at
+' what was stored.
+sub testAnotherThread(t as object)
+    h = household([login("ann")])
+    h.rig.store("settings", "note", "old")
+    h.rig.meanwhile("settings", "note", "theirs")
+    eq(t, "another thread: not called full", h.rig.call(h.settings, "Registry_write", ["settings", "note", "mine"]), true)
+    eq(t, "another thread: its value stays", h.rig.stored("settings", "note"), "theirs")
+end sub
+
+' The first section's Flush has stored both, and then the second's fails.
+sub testSecondFlushRefused(t as object)
+    ann = login("ann")
+    h = household([ann, login("bob")])
+    h.rig.refuseFlush("servers")
+    eq(t, "second flush: said so", h.rig.call(h.settings, "Servers_activate", ["bob"]), invalid)
+    eq(t, "second flush: ann is what a restart finds", signedIn(h), signedInAs(ann))
+end sub
+
+' The tokens this Roku signed out with, in order.
+function revoked(h as object) as object
+    h.rig.run()
+    out = []
+    for each r in h.rig.sent("/Sessions/Logout")
+        out.push(r.url + " " + FormatJson(r.headers))
+    end for
+    return out
+end function
+
+' Settings > Servers > Remove.
+sub testRemoveRevokes(t as object)
+    h = household([login("ann"), login("bob")])
+    h.rig.call(h.settings, "openServersManager", [])
+    h.rig.refuse("servers")
+    h.rig.call(h.settings, "removeServer", ["bob"])
+    eq(t, "remove refused: bob isn't signed out", revoked(h).Count(), 0)
+    has(t, "remove refused: said so", FormatJson(h.rig.global().toastMessage), "storage for apps is full")
+    h.rig.refuse("")
+    h.rig.call(h.settings, "removeServer", ["bob"])
+    sent = revoked(h)
+    eq(t, "removed: one sign-out", sent.Count(), 1)
+    has(t, "removed: at bob's server", sent.Peek(), "https://bob.test")
+    has(t, "removed: with bob's token", sent.Peek(), "tok-bob")
+    h.rig.call(h.settings, "removeServer", ["ann"])
+    sent = revoked(h)
+    eq(t, "removed the last: signed out too", sent.Count(), 2)
+    has(t, "removed the last: with ann's token", sent.Peek(), "tok-ann")
+    eq(t, "removed the last: the app is told", h.settings.signOut, true)
+    eq(t, "removed the last: nothing is left", h.rig.stored("servers", "list") + h.rig.stored("auth", "authToken"), "")
+end sub
+
+' Settings > Sign Out.
+sub testSignOutRevokes(t as object)
+    h = household([login("ann"), login("bob")])
+    screen = h.scene.createChild("SettingsScreen")
+    dialog = CreateObject("roSGNode", "Node")
+    dialog.addFields({ buttonSelected: 1, close: false })
+    h.scene.dialog = dialog
+    h.rig.call(screen, "onSignOutButton", [])
+    sent = revoked(h)
+    eq(t, "sign out: both sessions", sent.Count(), 2)
+    eq(t, "sign out: the app is told", screen.signOut, true)
+    eq(t, "sign out: nothing is left", h.rig.stored("servers", "list") + h.rig.stored("auth", "authToken"), "")
+end sub
+
+' Settings > Plex account > Sign Out of Plex.
+sub testPlexSignOutRefused(t as object)
+    plex = { id: "px", kind: "plex", name: "Plex", url: "", uri: "https://plex.test", token: "tok-px", accessToken: "tok-px", userId: "user-px", userName: "px", machineId: "mach", connections: [] }
+    h = household([login("ann"), plex])
+    h.rig.store("plex", "token", "tok-px")
+    h.rig.refuse("servers")
+    h.rig.call(h.scene, "onSignOutPlex", [])
+    eq(t, "plex refused: the account stays", h.rig.stored("plex", "token"), "tok-px")
+    has(t, "plex refused: said so", FormatJson(h.rig.global().toastMessage), "storage for apps is full")
+    h.rig.refuse("")
+    h.rig.call(h.scene, "onSignOutPlex", [])
+    eq(t, "plex signed out: the account and its server are gone", [h.rig.stored("plex", "token"), ParseJson(h.rig.stored("servers", "list")).Count()], ["", 1])
 end sub

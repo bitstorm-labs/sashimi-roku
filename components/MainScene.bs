@@ -644,10 +644,15 @@ end sub
 sub onSignOutPlex()
     activeWasPlex = (ServerKind.kindOf(Servers.get(Servers.getActiveId())) = "plex")
     signOutSeerr = Seerr.signOutWithPlex(m.global.seerrState, SeerrStore.signInMethod())
-    PlexAccount.clear()
+    ids = []
     for each s in Servers.getAll()
-        if ServerKind.kindOf(s) = "plex" then Servers.remove(s.id)
+        if ServerKind.kindOf(s) = "plex" then ids.push(s.id)
     end for
+    if not Servers.removeAll(ids)
+        SettingsSyncLocal.sayFull()
+        return
+    end if
+    PlexAccount.clear()
     m.global.toastMessage = { message: tr("Signed out of Plex.") }
     m.plexSignOutWasActive = activeWasPlex
     if not signOutSeerr
@@ -857,7 +862,7 @@ sub onPlexRemoveServer(event as object)
     if id = invalid or id = "" then return
     m.top.signalBeacon("AppDialogComplete")
     dismissAuthScreen()
-    Servers.remove(id)
+    if not Servers.remove(id) then SettingsSyncLocal.sayFull()
     if hasSavedSession()
         m.switchedFromId = ""
         clearAllScreens()
