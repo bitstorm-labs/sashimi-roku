@@ -76,7 +76,8 @@ namespace AccountSettings
             a = accountOfLogin(s)
             if a <> "" and not contains(accounts, a) then accounts.push(a)
         end for
-        Registry.write("settings", Registry.LOGINS_KEY, accounts.Join(","))
+        saved = accounts.Join(",")
+        if Registry.read("settings", Registry.LOGINS_KEY) <> saved then Registry.write("settings", Registry.LOGINS_KEY, saved)
         upgrade(accounts)
     end sub
 
@@ -133,27 +134,51 @@ namespace AccountSettings
     ' it is known whose they are, so an entry this Roku had already passed
     ' over does not change it now.
     sub upgrade(accounts as object)
-        if Registry.read("settings", UPGRADED_KEY) <> "" then return
+        if Registry.read("settings", UPGRADED_KEY) <> ""
+            ' Back after a while on the version before, which wrote its own.
+            if hasOld() then endOld()
+            return
+        end if
         old = []
         for each s in SettingsSync.specs()
             v = Registry.read("settings", s.local)
             if v <> "" and s.kind <> "menu" then old.push({ key: s.local, value: v })
         end for
         seen = seenBefore(accounts.Count() > 1)
-        done = handOut(accounts, old, seen)
-        sec = CreateObject("roRegistrySection", "settings")
-        if sec = invalid then return
-        ' One Flush: the old values are gone exactly when they are handed out.
-        for each v in old
-            sec.Delete(v.key)
-        end for
-        sec.Delete(STAMPS_KEY)
-        sec.Delete("settingsSyncSeeded")
-        sec.Write(UPGRADED_KEY, "true")
-        sec.Flush()
+        done = handOut(accounts, old, seen, false)
+        ' Not kept: the old values are still there, and the next session goes
+        ' on with the accounts that haven't got them.
+        if not endOld() then return
         ' No room for both copies: again, now that the old one is gone.
-        if not done then handOut(accounts, old, seen)
+        if not done then handOut(accounts, old, seen, true)
     end sub
+
+    function oldKeys() as object
+        names = [STAMPS_KEY, "settingsSyncSeeded"]
+        for each s in SettingsSync.specs()
+            names.push(s.local)
+        end for
+        return names
+    end function
+
+    function hasOld() as boolean
+        sec = CreateObject("roRegistrySection", "settings")
+        for each key in oldKeys()
+            if sec.Exists(key) then return true
+        end for
+        return false
+    end function
+
+    ' One Flush: the old values are gone exactly when it is known that they
+    ' were handed out. False when it did not stick.
+    function endOld() as boolean
+        sec = CreateObject("roRegistrySection", "settings")
+        for each key in oldKeys()
+            sec.Delete(key)
+        end for
+        if not sec.Write(UPGRADED_KEY, "true") then return false
+        return sec.Flush()
+    end function
 
     ' The old stamps, as far as they say something about what every account is
     ' shown. With several logins a dated one may be another person's change,
@@ -172,20 +197,27 @@ namespace AccountSettings
         return seen
     end function
 
-    function handOut(accounts as object, old as object, seen as object) as boolean
-        ok = true
+    ' An account's marks go last and say that it has its values: it is left
+    ' alone from then on, with what was changed since. isLast: there is no
+    ' other try, so what fits is all there will be.
+    function handOut(accounts as object, old as object, seen as object, isLast as boolean) as boolean
+        done = true
         for each account in accounts
-            if not saveMarks(account, {}, seen) then ok = false
-            for each v in old
-                if v.key = ROWS_KEY
-                    config = ParseJSON(v.value)
-                    if type(config) = "roArray" and not saveRows(account, config) then ok = false
-                else if not write(account, v.key, v.value)
-                    ok = false
-                end if
-            end for
+            if read(account, STAMPS_KEY) = ""
+                ok = true
+                for each v in old
+                    if v.key = ROWS_KEY
+                        config = ParseJSON(v.value)
+                        if type(config) = "roArray" and not saveRows(account, config) then ok = false
+                    else if not write(account, v.key, v.value)
+                        ok = false
+                    end if
+                end for
+                if ok or isLast then ok = saveMarks(account, {}, seen) and ok
+                if not ok then done = false
+            end if
         end for
-        return ok
+        return done
     end function
 
 end namespace

@@ -22,6 +22,10 @@ sub main()
     testSignInNeverLost(t)
     testSettingThatDoesNotFit(t)
     testUpgradeInAFullRegistry(t)
+    testFailedSignInWithRoom(t)
+    testUpgradeThatDoesNotStick(t)
+    testBackFromTheVersionBefore(t)
+    testStartWritesNothing(t)
     testDefaultsTakeNoRoom(t)
     testReadCost(t)
     testPlex(t)
@@ -444,6 +448,75 @@ sub testUpgradeInAFullRegistry(t as object)
     eq(t, "full upgrade: ann's", h.rig.call(h.settings, "AccountSettings_read", [accountOf(h, "ann"), "resumeThresholdSeconds"]), "600")
     eq(t, "full upgrade: the rows", h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")]).Count(), 23)
     eq(t, "full upgrade: the old copy is gone", h.rig.stored("settings", "homeRowOrder") + h.rig.stored("settings", "resumeThresholdSeconds"), "")
+end sub
+
+' A write can fail for another reason than room, and then nothing is dropped.
+sub testFailedSignInWithRoom(t as object)
+    h = household()
+    choose(h, "autoSkipIntro", "true")
+    h.rig.store("accountSettings", "autoSkipIntro|1", "true")
+    h.rig.store("search", "recent", "[]")
+    h.rig.refuse("auth")
+    h.rig.call(h.settings, "Registry_saveAuth", ["https://new.example.com", hex(90), hex(92), "somebody new"])
+    eq(t, "failed with room: a removed login keeps its settings", h.rig.stored("accountSettings", "autoSkipIntro|1"), "true")
+    eq(t, "failed with room: ann too", shown(h, "autoSkipIntro"), "true")
+    eq(t, "failed with room: and the searches", h.rig.stored("search", "recent"), "[]")
+end sub
+
+' The update can't be marked as done, so it runs again.
+sub testUpgradeThatDoesNotStick(t as object)
+    h = household()
+    old = oldInstall()
+    for each k in old
+        h.rig.store("settings", k, old[k])
+    end for
+    h.rig.call(h.settings, "Registry_deleteKey", ["settings", "settingsPerAccount"])
+    h.rig.call(h.settings, "Registry_deleteSection", ["accountSettings"])
+    h.rig.refuse("settings")
+    switchTo(h, "ann")
+    eq(t, "not stuck: ann has the old values", shown(h, "resumeThresholdSeconds"), "600")
+    choose(h, "resumeThresholdSeconds", "60")
+    switchTo(h, "bob")
+    switchTo(h, "ann")
+    eq(t, "not stuck: her change stays", shown(h, "resumeThresholdSeconds"), "60")
+    h.rig.refuse("")
+    switchTo(h, "bob")
+    switchTo(h, "ann")
+    eq(t, "stuck later: her change stays", shown(h, "resumeThresholdSeconds"), "60")
+    sync(h)
+    eq(t, "stuck later: and is sent", written(h, "ann"), "resumeThresholdSeconds=60")
+    eq(t, "stuck later: the old copy is gone", h.rig.stored("settings", "resumeThresholdSeconds") + h.rig.stored("settings", "settingsSyncStamps"), "")
+end sub
+
+' The version before writes its own copy again.
+sub testBackFromTheVersionBefore(t as object)
+    h = household()
+    choose(h, "resumeThresholdSeconds", "60")
+    old = oldInstall()
+    old["homeRowOrder"] = "[]"
+    for each k in old
+        h.rig.store("settings", k, old[k])
+    end for
+    h.rig.store("settings", "maxBitrateMbps", "8")
+    switchTo(h, "ann")
+    left = ""
+    for each k in old
+        left = left + h.rig.stored("settings", k)
+    end for
+    eq(t, "updated again: its copy is gone", left, "")
+    eq(t, "updated again: ann's is as it was", shown(h, "resumeThresholdSeconds"), "60")
+    eq(t, "updated again: the Roku's own settings stay", h.rig.stored("settings", "maxBitrateMbps"), "8")
+end sub
+
+sub testStartWritesNothing(t as object)
+    h = household()
+    logins = [login("ann"), login("bob")]
+    before = h.rig.flushes()
+    h.rig.call(h.settings, "AccountSettings_enter", [accountOf(h, "ann"), logins])
+    eq(t, "the same logins: no flush", h.rig.flushes() - before, 0)
+    logins.Pop()
+    h.rig.call(h.settings, "AccountSettings_enter", [accountOf(h, "ann"), logins])
+    eq(t, "one fewer: kept", h.rig.stored("settings", "settingsLogins"), accountOf(h, "ann"))
 end sub
 
 ' What a setting is already is not stored again.

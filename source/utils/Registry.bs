@@ -21,17 +21,32 @@ namespace Registry
 
     ' Several keys ({ key, value }) with one Flush. A full registry makes room
     ' first: for anything at the cost of what removed logins had set, and for a
-    ' sign-in at the cost of whatever can be set, or fetched, again.
+    ' sign-in at the cost of whatever can be set, or fetched, again. A write
+    ' that failed though it fits drops nothing: more room wouldn't help it.
     function writeAll(section as string, pairs as object) as boolean
         if put(section, pairs) then return true
         lastStep = 1
         if isSignIn(section) then lastStep = 4
         for i = 1 to lastStep
+            if fits(pairs) then return false
             if makeRoom(i)
                 if put(section, pairs) then return true
             end if
         end for
         return false
+    end function
+
+    ' Counted as if nothing of it were stored yet, and with some to spare for
+    ' what Roku keeps beside the values: dropping settings too early costs less
+    ' than losing a sign-in.
+    function fits(pairs as object) as boolean
+        need = 256
+        bytes = CreateObject("roByteArray")
+        for each p in pairs
+            bytes.FromAsciiString(p.key + p.value)
+            need = need + bytes.Count()
+        end for
+        return CreateObject("roRegistry").GetSpaceAvailable() >= need
     end function
 
     function put(section as string, pairs as object) as boolean
