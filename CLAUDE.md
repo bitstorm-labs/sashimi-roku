@@ -146,18 +146,26 @@ card, the buttons and the one-row poster strip).
 `source/utils/SettingsSync.bs` is settings sync across devices (DisplayPreferences
 `sashimi-settings`, the shared V1-V11 vectors): each setting's `{"v","t"}`
 entry (t is epoch ms, a LongInteger: kept as digits, never through FormatJson),
-newest-t-wins reconcile, seeding at stamp 1, the body that keeps other keys,
+newest-t-wins reconcile (a value nobody changed since has no stamp and is
+never written; it was seeded at stamp 1 once), the body that keeps other keys,
 `homeRowOrder` <-> the shared `homeRows` layout and (phase 2, vectors S1-S6)
 the `sideMenu` combined order with each destination's `rail` as `menu` (both
 keys applied as one config, the newer one deciding the rows' order; Downloads
-and unknown ids carried through on write; seeded only for a menu toggle off
-or a top other than Search then Watchlist; `layoutChanges` says which key an
+and unknown ids carried through on write; `layoutChanges` says which key an
 editor save stamps), and the Resume Threshold options and default (unset is
 30 s). `SettingsSyncLocal` holds the registry side (its `layoutConfig()` is
 `RailItems.withBuiltIns`'d so a synced order never fights the Search
-migration; `settingsSyncSeeded` lets a key added later seed once) and
+migration) and
 `SettingsSyncTask` (owned by MainScene) every request; a change calls
 `SettingsSyncLocal.recordChange(key)` (or `recordKeys`) after writing it.
+`source/utils/AccountSettings.bs` is where those settings, `homeRowOrder` and
+the stamps live: one set per login (`<setting>|<user>@<server>`), so nobody's
+choices are shown or written as another's. Never read or write a synced key
+through `Registry` directly: `AppSettings.read` / `write` pick the account,
+the sync task names the one its request is for, and Home the one it was built
+for. The logins saved at the update (`settingsInheritedBy`) still read the old
+device-wide values until they choose their own; a later one starts from the
+defaults. A new synced key also goes into `AccountSettings.KEYS`.
 `source/utils/PlayerSession.bs` decides which API answers a player that has
 already closed still acts on (only the watch-state writes; never anything
 that would start the Video node again off-screen) and which position it

@@ -1,5 +1,5 @@
 ' Which destinations the side menu (rail) lists, and in what order. The Home
-' rows config (Registry "settings"/"homeRowOrder", edited in Settings > Home &
+' rows config (AccountSettings, "homeRowOrder"; edited in Settings > Home &
 ' Side Menu) carries a second flag per destination, `rail`, independent of its
 ' Home `visible` flag: hiding a row from Home says nothing about the menu, and
 ' the other way round. Pure functions only, so tests/RailItemsTests.brs can run

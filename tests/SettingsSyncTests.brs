@@ -19,7 +19,6 @@ sub main()
     testResumePicker(t)
     testSideMenuVectors(t)
     testSideMenu(t)
-    testSideMenuSeeding(t)
     testLayoutChanges(t)
     testServerSnapshot(t)
 
@@ -185,14 +184,10 @@ sub testVectors(t as object)
     remote = [{ id: "library:b", on: true }, { id: "hero", on: true }, { id: "continueWatching", on: false }, { id: "library:a", on: true }]
     eq(t, "V9 new library after a", layoutStr(SettingsSync_applyLayout(config, remote)), "library_b/on hero/on cw/off library_a/on library_new/on")
 
-    ' V10: first run seeds explicit settings at 1, defaults get nothing.
-    local = { autoSkipIntro: "true", showQualityBadges: "" }
-    stamps = SettingsSync_seedStamps(local, invalid)
-    eq(t, "V10 explicit seeded", stampStr(stamps, "autoSkipIntro"), "1")
-    eq(t, "V10 default unseeded", stampStr(stamps, "showQualityBadges"), "none")
-    r = SettingsSync_reconcile(local, invalid, stamps, {})
-    eq(t, "V10 write", r.writes.autoSkipIntro, "{""v"":true,""t"":1}")
-    eq(t, "V10 only explicit written", writeKeys(r), "autoSkipIntro")
+    ' V10: a first run writes nothing, whatever is set here: it may be
+    ' anybody's choice (settings are per account since; it used to seed at 1).
+    r = SettingsSync_reconcile({ autoSkipIntro: "true", showQualityBadges: "" }, rokuConfig(), {}, {})
+    eq(t, "V10 no write", writeKeys(r), "")
 
     ' V11: unreadable JSON is ignored without a crash, and not overwritten.
     eq(t, "V11 decode", SettingsSync_decodeEntry("{not json"), invalid)
@@ -287,12 +282,6 @@ sub testStamps(t as object)
     eq(t, "round trip big", stampStr(s, "autoSkipIntro"), "1762963200000")
     eq(t, "round trip 1", stampStr(s, "homeRows"), "1")
     eq(t, "empty map is not absent", type(SettingsSync_decodeStamps("{}")), "roAssociativeArray")
-
-    ' A layout seeds only when it shows a choice.
-    eq(t, "default layout unseeded", stampStr(SettingsSync_seedStamps({}, [{ id: "hero", kind: "hero" }, { id: "cw", kind: "cw", visible: true }]), "homeRows"), "none")
-    eq(t, "hidden row seeds", stampStr(SettingsSync_seedStamps({}, rokuConfig()), "homeRows"), "1")
-    moved = [{ id: "cw", kind: "cw" }, { id: "hero", kind: "hero" }]
-    eq(t, "moved hero seeds", stampStr(SettingsSync_seedStamps({}, moved), "homeRows"), "1")
 end sub
 
 ' ---------- Reconcile ----------
@@ -619,35 +608,6 @@ sub testSideMenu(t as object)
     eq(t, "sm wire", SettingsSync_decodeEntry(r.writes.sideMenu).v[2].DoesExist("menu"), false)
     ' Not part of the plain settings.
     eq(t, "sm not a local value", SettingsSync_specForLocal("homeRowOrder").key, "homeRows")
-end sub
-
-sub testSideMenuSeeding(t as object)
-    eq(t, "default menu unseeded", stampStr(SettingsSync_seedStamps({}, menuConfig()), "sideMenu"), "none")
-    cfg = menuConfig()
-    cfg[1].rail = false
-    eq(t, "menu off seeds", stampStr(SettingsSync_seedStamps({}, cfg), "sideMenu"), "1")
-    cfg = menuConfig()
-    cfg.Unshift(cfg.Pop())
-    eq(t, "moved to the top seeds", stampStr(SettingsSync_seedStamps({}, cfg), "sideMenu"), "1")
-    cfg = menuConfig()
-    tmp = cfg[0]
-    cfg[0] = cfg[8]
-    cfg[8] = tmp
-    eq(t, "lists on top seeds", cfg[0].id + ":" + stampStr(SettingsSync_seedStamps({}, cfg), "sideMenu"), "lists:1")
-    ' Library order alone (Home rewrites it), or where the migrations put
-    ' Requests, SashimiTV, Lists and the Dashboard, is not a choice.
-    cfg = menuConfig()
-    tmp = cfg[6]
-    cfg[6] = cfg[7]
-    cfg[7] = tmp
-    eq(t, "library order unseeded", stampStr(SettingsSync_seedStamps({}, cfg), "sideMenu"), "none")
-    migrated = RailItems_withBuiltIns([{ id: "hero", kind: "hero", visible: true }, { id: "cw", kind: "cw", visible: true }, { id: "library_m", kind: "library", libraryId: "m", visible: true }])
-    eq(t, "migrated order unseeded", stampStr(SettingsSync_seedStamps({}, migrated), "sideMenu"), "none")
-    ' Upgrading from phase 1 (stamps already seeded): only the new key seeds.
-    cfg = menuConfig()
-    cfg[0].rail = false
-    seeds = SettingsSync_seedStamps({ autoSkipIntro: "true" }, cfg, 1)
-    eq(t, "phase 2 seeds only sideMenu", stampStr(seeds, "sideMenu") + "," + stampStr(seeds, "autoSkipIntro") + "," + stampStr(seeds, "homeRows"), "1,none,none")
 end sub
 
 sub testLayoutChanges(t as object)

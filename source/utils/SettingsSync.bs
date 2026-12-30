@@ -22,9 +22,6 @@ namespace SettingsSync
     const PREFS_CLIENT = "sashimi"
     const SCHEMA = "1"
     const LAYOUT_LOCAL_KEY = "homeRowOrder"
-    ' Which keys the stamp map has been seeded for: 1 = phase 1's (v1.7.4),
-    ' 2 = sideMenu too. A device seeded at 1 seeds only the keys added since.
-    const SEED_VERSION = 2
 
     ' Every synced setting: its shared key, the Roku registry key, the kind of
     ' value, and the default an unset registry key reads as (AppSettings).
@@ -45,7 +42,7 @@ namespace SettingsSync
             { key: "useEpisodeRatings", local: "useEpisodeRatings", kind: "bool", def: "false" }
             { key: "use24HourTime", local: "use24HourTime", kind: "bool", def: "false" }
             { key: "homeRows", local: "homeRowOrder", kind: "layout", def: "" }
-            { key: "sideMenu", local: "homeRowOrder", kind: "menu", def: "", since: 2 }
+            { key: "sideMenu", local: "homeRowOrder", kind: "menu", def: "" }
         ]
     end function
 
@@ -173,7 +170,7 @@ namespace SettingsSync
     ' ---------- Stamps ----------
 
     ' The stored stamp map, or invalid when there is none yet (or it is
-    ' unreadable): that is what makes the next reconcile seed it.
+    ' unreadable): what the server has wins then.
     function decodeStamps(raw as dynamic) as dynamic
         if not isStr(raw) or raw = "" then return invalid
         parsed = ParseJson(raw)
@@ -193,63 +190,6 @@ namespace SettingsSync
             out[k] = stamps[k].ToStr()
         end for
         return FormatJson(out)
-    end function
-
-    ' First reconcile after the upgrade: a setting set on this device gets
-    ' stamp 1 (published if the server has nothing newer), one still at its
-    ' default gets none (so a fresh install never overwrites anything).
-    ' `fromVersion` is the SEED_VERSION the stamps were last seeded at: only
-    ' keys added since then are seeded (0 = no stamp map yet, every key).
-    function seedStamps(local as object, layoutConfig as dynamic, fromVersion = 0 as integer) as object
-        stamps = {}
-        one = longOf(1)
-        for each s in specs()
-            since = 1
-            if s.since <> invalid then since = s.since
-            if since <= fromVersion then continue for
-            if s.kind = "layout"
-                if layoutCustomised(layoutConfig) then stamps[s.key] = one
-            else if s.kind = "menu"
-                if menuCustomised(layoutConfig) then stamps[s.key] = one
-            else if isStr(local[s.local]) and local[s.local] <> ""
-                stamps[s.key] = one
-            end if
-        end for
-        return stamps
-    end function
-
-    ' Home writes its row config itself on every load, so "stored" says
-    ' nothing about a choice. A hidden row, or a first two rows other than
-    ' the hero then Continue Watching (the order Home starts from), does.
-    function layoutCustomised(config as dynamic) as boolean
-        rows = localLayout(config)
-        for each r in rows
-            if not r.on then return true
-        end for
-        if rows.Count() >= 1 and rows[0].id <> "hero" then return true
-        if rows.Count() >= 2 and rows[1].id <> "continueWatching" then return true
-        return false
-    end function
-
-    ' The same caution for the side menu: Home rewrites the list on every
-    ' load and each migration put its entry somewhere of its own (Requests
-    ' and SashimiTV after Continue Watching, Lists and the Dashboard at the
-    ' end, the library order the server's), so only what no migration does
-    ' counts: a destination off in the menu, or a top of the menu other than
-    ' Search then the Watchlist (where the default and the Search migration
-    ' both put them).
-    function menuCustomised(config as dynamic) as boolean
-        if type(config) <> "roArray" then return false
-        top = []
-        for each c in config
-            if RailItems.isDestination(c)
-                if not RailItems.inRail(c) then return true
-                top.Push(RailItems.kindOf(c))
-            end if
-        end for
-        if top.Count() >= 1 and top[0] <> "search" then return true
-        if top.Count() >= 2 and top[1] <> "watchlist" then return true
-        return false
     end function
 
     ' Which layout keys an edit of homeRowOrder changed, before -> after:

@@ -1,0 +1,115 @@
+import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/ServerKind.bs"
+
+' The settings each person has of their own on this Roku: the synced ones
+' (SettingsSync.specs), the Home & Side Menu config and the settings sync
+' stamps. One value for the device showed, and wrote, one person's choices as
+' the next one's.
+'
+' Registry section "accountSettings", key "<setting>|<user>@<server>". A
+' setting an account never chose reads as "", the default, even when somebody
+' else chose it here.
+'
+' Before this there was one value per setting, in the section "settings",
+' and nobody knows whose. The accounts saved then (INHERIT_KEY) keep reading
+' those until they choose their own; the stamps from then are dropped, so
+' nothing is written to an account until somebody changes it there.
+namespace AccountSettings
+
+    const SECTION = "accountSettings"
+    const INHERIT_KEY = "settingsInheritedBy"
+    const ROWS_KEY = "homeRowOrder"
+    const STAMPS_KEY = "settingsSyncStamps"
+    ' SettingsSync.specs' registry keys (AccountSettingsTests holds the two
+    ' together): a string, since every clock time drawn asks.
+    const KEYS = "|autoPlayNextEpisode|autoSkipIntro|autoSkipCredits|resumeThresholdSeconds|forceDirectPlay|subtitlesDefaultOn|preferredAudioLanguage|preferredSubtitleLanguage|tvShuffleMode|defaultViewMode|showQualityBadges|showReviewRatings|useEpisodeRatings|use24HourTime|homeRowOrder|"
+
+    function isPerAccount(key as string) as boolean
+        return Instr(1, KEYS, "|" + key + "|") > 0
+    end function
+
+    ' A Plex server is known by its saved entry (its address changes), a
+    ' Jellyfin one by its address, so signing out and in again is no change.
+    function accountOf(kind as string, serverId as string, serverUrl as string, userId as string) as string
+        if userId = "" then return ""
+        return userId + "@" + ServerKind.hiddenServerKey(kind, serverId, serverUrl)
+    end function
+
+    ' Whoever is signed in now, "" for nobody.
+    function current() as string
+        return accountOf(Registry.getServerKind(), Registry.read("servers", "activeId"), Registry.getServerUrl(), Registry.getUserId())
+    end function
+
+    function saved(logins as object) as object
+        out = []
+        for each s in logins
+            account = accountOf(ServerKind.kindOf(s), ServerKind.text(s.id), ServerKind.text(s.url), ServerKind.text(s.userId))
+            if account <> "" then out.push(account)
+        end for
+        return out
+    end function
+
+    function read(account as string, key as string) as string
+        own = key + "|" + account
+        sec = CreateObject("roRegistrySection", SECTION)
+        ' An empty value is a choice too (a language back on Default).
+        if sec <> invalid and sec.Exists(own) then return sec.Read(own)
+        if key <> STAMPS_KEY and inherits(account) then return Registry.read("settings", key)
+        return ""
+    end function
+
+    function write(account as string, key as string, value as string) as boolean
+        return Registry.write(SECTION, key + "|" + account, value)
+    end function
+
+    ' Nobody signed in yet reads as before, and so does everybody until
+    ' upgrade() has run.
+    function inherits(account as string) as boolean
+        if account = "" then return true
+        list = Registry.readJson("settings", INHERIT_KEY)
+        if type(list) <> "roArray" then return true
+        return contains(list, account)
+    end function
+
+    function contains(list as object, account as string) as boolean
+        for each a in list
+            if a = account then return true
+        end for
+        return false
+    end function
+
+    ' Once, at the first session after the update, before anything is synced.
+    ' The old values stay where they are.
+    sub upgrade(accounts as object)
+        if Registry.read("settings", INHERIT_KEY) <> "" then return
+        Registry.deleteKey("settings", STAMPS_KEY)
+        Registry.deleteKey("settings", "settingsSyncSeeded")
+        Registry.writeJson("settings", INHERIT_KEY, accounts)
+    end sub
+
+    ' What is kept for logins no longer saved goes: the channel has 32 KB.
+    sub prune(accounts as object)
+        sec = CreateObject("roRegistrySection", SECTION)
+        if sec = invalid then return
+        changed = false
+        for each key in sec.GetKeyList()
+            if not contains(accounts, key.Mid(Instr(1, key, "|")))
+                sec.Delete(key)
+                changed = true
+            end if
+        end for
+        if changed then sec.Flush()
+    end sub
+
+    ' The Home & Side Menu config as stored, or invalid without one.
+    function rows(account as string) as dynamic
+        raw = read(account, ROWS_KEY)
+        if raw = "" then return invalid
+        return ParseJSON(raw)
+    end function
+
+    function saveRows(account as string, config as object) as boolean
+        return write(account, ROWS_KEY, FormatJSON(config))
+    end function
+
+end namespace

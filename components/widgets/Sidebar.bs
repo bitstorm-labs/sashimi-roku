@@ -2,6 +2,7 @@ import "pkg:/source/utils/Ui.bs"
 import "pkg:/source/utils/ImageUrl.bs"
 import "pkg:/source/utils/YouTube.bs"
 import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/AccountSettings.bs"
 import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Caps.bs"
@@ -282,7 +283,7 @@ sub buildItems()
     m.items = []
     available = { requests: Seerr.menuAvailable(m.global.seerrState), dashboard: m.global.isAdministrator = true }
     kind = m.global.serverKind
-    for each id in RailItems.ids(libraryIds, Registry.readJson("settings", "homeRowOrder"), available)
+    for each id in RailItems.ids(libraryIds, AccountSettings.rows(AccountSettings.current()), available)
         ' SashimiTV, Lists, Watchlist and the Dashboard are Jellyfin's.
         if pool.DoesExist(id) and Caps.showsDestination(kind, id) then m.items.push(pool[id])
     end for

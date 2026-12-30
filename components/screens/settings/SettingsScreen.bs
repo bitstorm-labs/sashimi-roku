@@ -10,6 +10,7 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/Watchlist.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
+import "pkg:/source/utils/AccountSettings.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
@@ -717,7 +718,7 @@ end function
 
 
 ' ---------- Home & Side Menu editor ----------
-' Config stored in Registry "settings"/"homeRowOrder" as a JSON array of
+' Config stored per account (AccountSettings, "homeRowOrder") as a JSON array of
 ' {id, kind ("hero"/"cw"/"fintv"/"requests"/"library"/"list"/"search"/"lists"/"watchlist"/"dashboard"),
 ' libraryId, listId,
 ' name, visible, rail};
@@ -729,7 +730,7 @@ end function
 ' is saved. OK toggles Home, Options (*) the side menu, Left/Right move.
 
 sub openHomeRowsEditor()
-    cfg = Registry.readJson("settings", "homeRowOrder")
+    cfg = AccountSettings.rows(AccountSettings.current())
     if cfg = invalid or type(cfg) <> "roArray" or cfg.count() = 0
         m.global.toastMessage = { message: tr("Visit the Home tab first to load your libraries") }
         return
@@ -921,14 +922,15 @@ end function
 sub saveHomeRows()
     hidden = []
     if m.hrHidden <> invalid then hidden = m.hrHidden
-    before = SettingsSyncLocal.layoutConfig()
+    account = AccountSettings.current()
+    before = SettingsSyncLocal.layoutConfig(account)
     capsHidden = []
     if m.hrCapsHidden <> invalid then capsHidden = m.hrCapsHidden
-    Registry.writeJson("settings", "homeRowOrder", RailItems.mergeHidden(RailItems.mergeHidden(m.hrConfig, capsHidden), hidden))
+    AccountSettings.saveRows(account, RailItems.mergeHidden(RailItems.mergeHidden(m.hrConfig, capsHidden), hidden))
     ' WORK-106: a moved row or a Home toggle stamps homeRows, a move or a
     ' menu toggle stamps sideMenu; closing the editor with nothing changed,
     ' or with only what a migration added (both sides have it), stamps none.
-    SettingsSyncLocal.recordKeys(SettingsSync.layoutChanges(before, SettingsSyncLocal.layoutConfig()))
+    SettingsSyncLocal.recordKeys(SettingsSync.layoutChanges(before, SettingsSyncLocal.layoutConfig(account)))
 end sub
 
 sub closeHomeRowsEditor()

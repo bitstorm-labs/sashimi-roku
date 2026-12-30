@@ -124,6 +124,7 @@ T.RoMessagePort.prototype.wait = function wait(_, ms) {
     if (due.length && (ms === 0 || due[0].at <= now + ms)) {
         const next = due.shift();
         now = Math.max(now, next.at);
+        if (next.meanwhile) for (const [k, v] of next.meanwhile.elements) T.mGlobal.set(str(k), v);
         return next.event;
     }
     if (ms === 0) throw new Parked('idle');
@@ -193,7 +194,7 @@ class UrlTransfer extends Component {
         const answer = answerTo(req);
         if (answer.never) return BrsBoolean.True;
         this.event = new UrlEvent(this.id, answer);
-        (this.port.due ||= []).push({ at: now + answer.afterMs, event: this.event });
+        (this.port.due ||= []).push({ at: now + answer.afterMs, event: this.event, meanwhile: answer.meanwhile });
         return BrsBoolean.True;
     }
 }
@@ -396,7 +397,8 @@ const rigMethods = [
     ['zone', 's', (_, name) => { process.env.TZ = name.value; }],
     // on(method, part, answers): answers for urls containing part, first
     // match wins. Each is { code, body, afterMs } or { never: true }; body is
-    // a string or a value sent as JSON.
+    // a string or a value sent as JSON. meanwhile: m.global fields that change
+    // just before it arrives.
     ['on', 'sso', (_, verb, part, answers) => {
         const list = answers.getElements().map((a) => {
             const body = get(a, 'body');
@@ -404,6 +406,7 @@ const rigMethods = [
                 never: get(a, 'never') !== undefined,
                 code: num(get(a, 'code'), 200),
                 afterMs: num(get(a, 'afterMs'), 0),
+                meanwhile: get(a, 'meanwhile'),
                 body: body === undefined || T.isStringComp(body) ? text(body) : toJson(body),
             };
         });

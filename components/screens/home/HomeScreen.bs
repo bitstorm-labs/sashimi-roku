@@ -9,12 +9,16 @@ import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/ListsModel.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
+import "pkg:/source/utils/AccountSettings.bs"
 import "pkg:/source/utils/Wrapped.bs"
 import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/HomeLoad.bs"
 import "pkg:/source/utils/I18n.bs"
 
 sub init()
+    ' Whose Home this is: an answer that comes after a switch still belongs
+    ' to them.
+    m.account = AccountSettings.current()
     ' What the active server offers. Home is rebuilt on every server switch
     ' (MainScene.clearAllScreens), so this holds for the screen's life. On
     ' Plex: no SashimiTV (Stations), Wrapped or shared-list rows.
@@ -705,7 +709,7 @@ function placeRequestsRow() as integer
         if key = invalid then key = ""
         shown.push(key)
     end for
-    at = HomeLoad.insertAt(Registry.readJson("settings", "homeRowOrder"), "requests", shown)
+    at = HomeLoad.insertAt(AccountSettings.rows(m.account), "requests", shown)
     m.rowContent.insertChild(row, at)
     return at
 end function
@@ -739,7 +743,7 @@ sub applyRowOrder()
         byKey[key] = m.rowContent.getChild(i)
     end for
     ' Wrapped leads whatever the Home & Side Menu order says (decision 2).
-    order = Wrapped.pinFirst(RailItems.homeOrder(Registry.readJson("settings", "homeRowOrder"), keys))
+    order = Wrapped.pinFirst(RailItems.homeOrder(AccountSettings.rows(m.account), keys))
     same = true
     for i = 0 to n - 1
         if order[i] <> keys[i] then same = false
@@ -917,7 +921,7 @@ end sub
 ' gate the hero / Continue Watching rows. (tvOS homeScreenRowOrder parity:
 ' applyRowOrder draws every row in the config's order.)
 sub applyHomeRowConfig()
-    rawSaved = Registry.read("settings", "homeRowOrder")
+    rawSaved = AccountSettings.read(m.account, AccountSettings.ROWS_KEY)
     saved = invalid
     if rawSaved <> "" then saved = ParseJSON(rawSaved)
     if saved = invalid or type(saved) <> "roArray" then saved = []
@@ -975,7 +979,7 @@ sub applyHomeRowConfig()
     ' added/renamed/removed — writing unconditionally meant a flash commit
     ' (Registry.write Flush()es) on every refresh.
     mergedRaw = FormatJSON(merged)
-    if mergedRaw <> rawSaved then Registry.write("settings", "homeRowOrder", mergedRaw)
+    if mergedRaw <> rawSaved then AccountSettings.write(m.account, AccountSettings.ROWS_KEY, mergedRaw)
 
     ' apply: visibility gates + library order
     m.heroEnabled = true
@@ -1811,7 +1815,7 @@ sub insertRowLive(row as object)
     end for
     key = row.rowKey
     if key = invalid then key = ""
-    at = HomeLoad.insertAt(Registry.readJson("settings", "homeRowOrder"), key, shown)
+    at = HomeLoad.insertAt(AccountSettings.rows(m.account), key, shown)
     focused = currentFocus()
     m.rowContent.insertChild(row, at)
     relayoutRows()
@@ -2214,17 +2218,17 @@ sub syncListConfig(rows as object)
     for each r in rows
         titles.push({ id: r.id, title: ListsModel.rowTitle(r.name, r.ownerName, r.isMine = true) })
     end for
-    config = Registry.readJson("settings", "homeRowOrder")
+    config = AccountSettings.rows(m.account)
     if config = invalid or type(config) <> "roArray" then return
     updated = ListsModel.withListRows(config, titles)
-    if not ListsModel.sameConfig(config, updated) then Registry.writeJson("settings", "homeRowOrder", updated)
+    if not ListsModel.sameConfig(config, updated) then AccountSettings.saveRows(m.account, updated)
 end sub
 
 ' Insert this load's list rows (once) where the config puts them among the
 ' rows on screen. Returns whether anything was inserted.
 function placeListRows() as boolean
     if m.listRows = invalid or m.listRows.count() = 0 or m.rowContent = invalid then return false
-    config = Registry.readJson("settings", "homeRowOrder")
+    config = AccountSettings.rows(m.account)
     if config = invalid or type(config) <> "roArray" then return false
     shown = []
     for i = 0 to m.rowContent.getChildCount() - 1
