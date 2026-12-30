@@ -77,11 +77,12 @@ namespace SeerrStore
     ' was made ("plex" or "local"); "" (a launch re-check) keeps the stored
     ' one.
     sub saveSignIn(user as object, sessionCookie as string, method = "" as string)
-        sec = CreateObject("roRegistrySection", SECTION)
-        sec.Write(Seerr.cookieKey(server()), sessionCookie)
-        sec.Write("user", FormatJSON(user))
-        if method <> "" then sec.Write("method", method)
-        sec.Flush()
+        pairs = [
+            { key: Seerr.cookieKey(server()), value: sessionCookie }
+            { key: "user", value: FormatJSON(user) }
+        ]
+        if method <> "" then pairs.push({ key: "method", value: method })
+        Registry.writeAll(SECTION, pairs)
     end sub
 
     ' How the current Requests session was made: "plex", "local", or ""

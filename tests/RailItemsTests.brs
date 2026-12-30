@@ -26,6 +26,7 @@ sub main()
     testUserPlacementWins(t)
     testHideSearch(t)
     testInsertLibrary(t)
+    testPacked(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -65,6 +66,26 @@ function baseConfig() as object
         lib("yt", true, true)
     ]
 end function
+
+' What is stored of the config reads back as the same rows and switches.
+sub testPacked(t as object)
+    config = RailItems_defaults([lib("m", false, true), lib("tv", true, false)])
+    config.push({ id: "list_9", kind: "list", listId: "9", name: "From Marge: Films", visible: false })
+    config.push({ id: "later", kind: "later", name: "Not known here", visible: false })
+    config[2].visible = false
+    config[0].rail = false
+    stored = FormatJson(RailItems_packed(config))
+    has = Instr(1, stored, "[""~search"",""watchlist"",""!hero"",""cw"",""fintv"",""!l:m:m"",""~l:tv:tv"",""lists"",""requests"",""dashboard"",""!i:9:From Marge: Films"",{") = 1
+    eq(t, "packed", has, true)
+    back = RailItems_unpacked(ParseJson(stored))
+    eq(t, "unpacked: as many", back.Count(), config.Count())
+    for i = 0 to config.Count() - 1
+        eq(t, "unpacked " + config[i].id, back[i].id + back[i].kind + back[i].name, config[i].id + config[i].kind + config[i].name)
+        eq(t, "unpacked " + config[i].id + " switches", RailItems_flagOn(back[i].visible) = RailItems_flagOn(config[i].visible) and RailItems_flagOn(back[i].rail) = RailItems_flagOn(config[i].rail), true)
+    end for
+    eq(t, "nothing stored", RailItems_unpacked(invalid), invalid)
+    eq(t, "unreadable entries are skipped", RailItems_unpacked(["", "l:", "nope", 3]).Count(), 0)
+end sub
 
 sub testDefaults(t as object)
     eq(t, "no config lists everything", joined(RailItems_ids(["m", "tv"], invalid)), "home,search,watchlist,fintv,lib:m,lib:tv,lists,settings")

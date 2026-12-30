@@ -1,20 +1,28 @@
 import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/AccountSettings.bs"
 import "pkg:/source/utils/StreamQuality.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 
-' Persisted app settings (Registry section "settings") with tvOS defaults.
+' Persisted app settings (Registry section "settings", or AccountSettings for
+' those each person has of their own) with tvOS defaults.
 ' Playback (Pass 4) reads these; SettingsScreen writes them.
 namespace AppSettings
 
     function read(key as string, defaultValue as string) as string
-        v = Registry.read("settings", key)
+        if AccountSettings.isPerAccount(key)
+            v = AccountSettings.read(AccountSettings.current(), key)
+        else
+            v = Registry.read("settings", key)
+        end if
         if v = "" then return defaultValue
         return v
     end function
 
-    sub write(key as string, value as string)
-        Registry.write("settings", key, value)
-    end sub
+    ' False when it could not be kept.
+    function write(key as string, value as string) as boolean
+        if AccountSettings.isPerAccount(key) then return AccountSettings.write(AccountSettings.current(), key, value)
+        return Registry.write("settings", key, value)
+    end function
 
     ' 0 = Auto; otherwise the Maximum Bitrate cap in bits/sec. The registry
     ' key keeps its Mbps name and unit for installs that already wrote it.

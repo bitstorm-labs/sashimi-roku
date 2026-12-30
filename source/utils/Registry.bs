@@ -1,19 +1,94 @@
 namespace Registry
 
+    ' What each login has set for itself (AccountSettings), and the accounts
+    ' of the saved logins ("settings" section).
+    const SETTINGS = "accountSettings"
+    const LOGINS_KEY = "settingsLogins"
+
     function read(section as string, key as string) as string
         sec = CreateObject("roRegistrySection", section)
         if sec = invalid then return ""
         return sec.Read(key)
     end function
 
-    ' False when the value did not stick. The registry holds 32 KB per
-    ' channel; past that Write/Flush fail, and a dropped result made saved
-    ' servers vanish or a login not survive a relaunch with no word said.
+    ' False when the value did not stick. The registry is small (Roku's docs
+    ' say 32 KB, compressed, for all channels of one developer id; count on
+    ' 16); past that Write/Flush fail, and a dropped result made saved servers
+    ' vanish or a login not survive a relaunch with no word said.
     function write(section as string, key as string, value as string) as boolean
+        return writeAll(section, [{ key: key, value: value }])
+    end function
+
+    ' Several keys ({ key, value }) with one Flush. A full registry makes room
+    ' first: for anything at the cost of what removed logins had set, and for a
+    ' sign-in at the cost of whatever can be set, or fetched, again. A write
+    ' that failed though it fits drops nothing: more room wouldn't help it.
+    function writeAll(section as string, pairs as object) as boolean
+        if put(section, pairs) then return true
+        lastStep = 1
+        if isSignIn(section) then lastStep = 4
+        for i = 1 to lastStep
+            if fits(pairs) then return false
+            if makeRoom(i)
+                if put(section, pairs) then return true
+            end if
+        end for
+        return false
+    end function
+
+    ' Counted as if nothing of it were stored yet, and with some to spare for
+    ' what Roku keeps beside the values: dropping settings too early costs less
+    ' than losing a sign-in.
+    function fits(pairs as object) as boolean
+        need = 256
+        bytes = CreateObject("roByteArray")
+        for each p in pairs
+            bytes.FromAsciiString(p.key + p.value)
+            need = need + bytes.Count()
+        end for
+        return CreateObject("roRegistry").GetSpaceAvailable() >= need
+    end function
+
+    function put(section as string, pairs as object) as boolean
         sec = CreateObject("roRegistrySection", section)
         if sec = invalid then return false
-        if not sec.Write(key, value) then return false
+        for each p in pairs
+            if not sec.Write(p.key, p.value) then return false
+        end for
         return sec.Flush()
+    end function
+
+    function isSignIn(section as string) as boolean
+        return section = "auth" or section = "servers" or section = "plex" or section = "seerr" or section = "device"
+    end function
+
+    ' 1: the settings of logins no longer saved. 2: of everybody but whoever
+    ' is signed in. 3: all of them. 4: what the app only remembers to save
+    ' itself or the viewer some time. False when there was nothing to drop.
+    function makeRoom(stage as integer) as boolean
+        if stage = 4
+            dropped = false
+            for each section in ["trackMemory", "throughput", "search"]
+                if CreateObject("roRegistrySection", section).GetKeyList().Count() > 0
+                    deleteSection(section)
+                    dropped = true
+                end if
+            end for
+            return dropped
+        end if
+        keep = ","
+        if stage = 1 then keep = "," + read("settings", LOGINS_KEY) + ","
+        if stage < 3 and m.global <> invalid and m.global.hasField("settingsAccount") then keep = keep + m.global.settingsAccount + ","
+        sec = CreateObject("roRegistrySection", SETTINGS)
+        dropped = false
+        for each key in sec.GetKeyList()
+            if Instr(1, keep, "," + key.Mid(Instr(1, key, "|")) + ",") = 0
+                sec.Delete(key)
+                dropped = true
+            end if
+        end for
+        if dropped then sec.Flush()
+        return dropped
     end function
 
     sub deleteKey(section as string, key as string)
@@ -69,13 +144,12 @@ namespace Registry
     end function
 
     sub saveAuth(serverUrl as string, authToken as string, userId as string, userName as string)
-        sec = CreateObject("roRegistrySection", "auth")
-        if sec = invalid then return
-        sec.Write("serverUrl", serverUrl)
-        sec.Write("authToken", authToken)
-        sec.Write("userId", userId)
-        sec.Write("userName", userName)
-        sec.Flush()
+        writeAll("auth", [
+            { key: "serverUrl", value: serverUrl }
+            { key: "authToken", value: authToken }
+            { key: "userId", value: userId }
+            { key: "userName", value: userName }
+        ])
     end sub
 
     sub clearAuth()

@@ -2,6 +2,7 @@ import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/AppSettings.bs"
+import "pkg:/source/utils/AccountSettings.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/SeerrStore.bs"
@@ -26,6 +27,8 @@ sub init()
     m.global.addFields({
         serverUrl: ""
         serverKind: "jellyfin"
+        ' Whose settings are shown (AccountSettings.current).
+        settingsAccount: ""
         authToken: ""
         userId: ""
         deviceId: ""
@@ -709,6 +712,25 @@ end sub
 
 ' ---------- Settings sync (WORK-106) ----------
 
+' Whoever is signed in now has settings of their own (AccountSettings): the
+' ones the app mirrors into m.global become theirs, before Home is built.
+sub enterAccount()
+    entered = m.global.settingsAccount
+    m.global.settingsAccount = ""
+    account = AccountSettings.current()
+    m.global.settingsAccount = account
+    AccountSettings.enter(account, Servers.getAll())
+    if entered = account then return
+    readMirroredSettings()
+    m.global.sessionViewMode = ""
+end sub
+
+sub readMirroredSettings()
+    m.global.showQualityBadges = (AppSettings.read("showQualityBadges", "true") = "true")
+    m.global.showReviewRatings = (AppSettings.read("showReviewRatings", "true") = "true")
+    m.global.useEpisodeRatings = (AppSettings.read("useEpisodeRatings", "false") = "true")
+end sub
+
 sub onSettingsSyncPing()
     if not Caps.forKind(m.global.serverKind).settingsSync then return
     m.syncTask.trigger = true
@@ -719,17 +741,10 @@ end sub
 sub onSettingsSynced()
     r = m.syncTask.result
     if r = invalid or r.applied = invalid then return
+    readMirroredSettings()
     for each key in r.applied
-        if key = "showQualityBadges"
-            m.global.showQualityBadges = (AppSettings.read("showQualityBadges", "true") = "true")
-        else if key = "showReviewRatings"
-            m.global.showReviewRatings = (AppSettings.read("showReviewRatings", "true") = "true")
-        else if key = "useEpisodeRatings"
-            m.global.useEpisodeRatings = (AppSettings.read("useEpisodeRatings", "false") = "true")
-        else if key = "defaultViewMode"
-            ' A new default is the newer decision (as in Settings).
-            m.global.sessionViewMode = ""
-        end if
+        ' A new default is the newer decision (as in Settings).
+        if key = "defaultViewMode" then m.global.sessionViewMode = ""
     end for
     ' The side menu rebuilds and Home redraws its rows in the new order.
     if r.homeRows = true then m.global.homeRowsVersion = m.global.homeRowsVersion + 1
@@ -895,6 +910,7 @@ end sub
 ' kind "jellyfin". A kind or token left over from a Plex server sent the next
 ' Jellyfin sign-in to Plex, or the Plex token along with it.
 sub onSignOut()
+    m.global.settingsAccount = ""
     if not hasSavedSession() then restoreSession()
     showAuthScreen()
 end sub
@@ -1050,6 +1066,7 @@ sub onChannelManagerDone()
 end sub
 
 sub enterMainUI()
+    enterAccount()
     can = Caps.forKind(m.global.serverKind)
     ' The probe downloads up to 8 MB; at launch that competes with Home's own
     ' requests on the 15 s budget (cert 3.2), so it waits for the first Home

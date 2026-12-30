@@ -1,19 +1,18 @@
+import "pkg:/source/utils/AccountSettings.bs"
+import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 
 ' The device side of settings sync (SettingsSync holds the rules): the
-' registry values, this device's stamps and the on/off toggle, none of which
-' is ever synced itself. Used from the render thread (a setting changed here)
+' registry values and stamps of one account (AccountSettings; the reconcile
+' names its own, so a switch meanwhile can't mix two people's) and this
+' device's on/off toggle, which is never synced itself. Used from the render thread (a setting changed here)
 ' and from SettingsSyncTask (a reconcile), so every stamp write re-reads the
 ' map first instead of trusting a copy.
 namespace SettingsSyncLocal
 
     const ENABLED_KEY = "settingsSyncEnabled"
-    const STAMPS_KEY = "settingsSyncStamps"
-    ' SettingsSync.SEED_VERSION the stamps were seeded at; absent beside a
-    ' stamp map means v1.7.4's (1).
-    const SEEDED_KEY = "settingsSyncSeeded"
 
     function enabled() as boolean
         return Registry.read("settings", ENABLED_KEY) <> "false"
@@ -27,10 +26,10 @@ namespace SettingsSyncLocal
     end function
 
     ' Every synced setting's stored string, "" when never set.
-    function localValues() as object
+    function localValues(account as string) as object
         out = {}
         for each s in SettingsSync.specs()
-            if s.kind <> "layout" and s.kind <> "menu" then out[s.local] = Registry.read("settings", s.local)
+            if s.kind <> "layout" and s.kind <> "menu" then out[s.local] = AccountSettings.read(account, s.local)
         end for
         return out
     end function
@@ -41,36 +40,33 @@ namespace SettingsSyncLocal
     ' result saved with, what that one-time migration would make anyway,
     ' and the migration never runs over it afterwards. invalid or empty
     ' stays as it is: no config means Home hasn't loaded yet.
-    function layoutConfig() as dynamic
-        cfg = Registry.readJson("settings", SettingsSync.LAYOUT_LOCAL_KEY)
+    function layoutConfig(account as string) as dynamic
+        cfg = AccountSettings.rows(account)
         if type(cfg) <> "roArray" or cfg.count() = 0 then return cfg
         return RailItems.withBuiltIns(cfg)
     end function
 
-    ' The stamp map, seeded (and saved) the first time it is asked for, and
-    ' for keys added since it was (sideMenu, after v1.7.4) -- never over a
-    ' stamp it already has.
-    function stamps() as object
-        stored = SettingsSync.decodeStamps(Registry.read("settings", STAMPS_KEY))
-        version = 0
-        if stored <> invalid
-            version = 1
-            raw = Registry.read("settings", SEEDED_KEY)
-            if raw <> "" then version = raw.toInt()
-        end if
-        if stored <> invalid and version >= SettingsSync.SEED_VERSION then return stored
-        if stored = invalid then stored = {}
-        seeded = SettingsSync.seedStamps(localValues(), layoutConfig(), version)
-        for each k in seeded
-            if not stored.DoesExist(k) then stored[k] = seeded[k]
-        end for
-        saveStamps(stored)
-        Registry.write("settings", SEEDED_KEY, StrI(SettingsSync.SEED_VERSION))
-        return stored
+    ' When each value here was last changed or received. An account that never
+    ' changed one has none, and nothing is written to it: what this Roku shows
+    ' it may be the default, or from before settings were kept per account.
+    function stamps(account as string) as object
+        return AccountSettings.marks(account).stamps
     end function
 
-    sub saveStamps(map as object)
-        Registry.write("settings", STAMPS_KEY, SettingsSync.encodeStamps(map))
+    function saveStamps(account as string, map as object) as boolean
+        return AccountSettings.saveMarks(account, map, AccountSettings.marks(account).seen)
+    end function
+
+    ' A setting this device's person chose: kept, stamped and pushed. False,
+    ' and said, when this Roku has no room for it.
+    function choose(localKey as string, value as string) as boolean
+        ok = AppSettings.write(localKey, value)
+        if ok then recordChange(localKey) else sayFull()
+        return ok
+    end function
+
+    sub sayFull()
+        m.global.toastMessage = { message: tr("Couldn't save that. This Roku's storage for apps is full.") }
     end sub
 
     ' Call after writing a setting this device's person chose. Unsynced keys
@@ -86,7 +82,8 @@ namespace SettingsSyncLocal
     ' homeRows and sideMenu.
     sub recordKeys(sharedKeys as object)
         if sharedKeys.count() = 0 then return
-        map = stamps()
+        account = AccountSettings.current()
+        map = stamps(account)
         now = nowMs()
         request = false
         for each k in sharedKeys
@@ -94,7 +91,7 @@ namespace SettingsSyncLocal
             map = change.stamps
             request = change.request
         end for
-        saveStamps(map)
+        if not saveStamps(account, map) then sayFull()
         if request then requestSync()
     end sub
 

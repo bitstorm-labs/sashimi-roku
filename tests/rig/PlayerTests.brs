@@ -95,7 +95,7 @@ end function
 ' Roku drops a track set before the content: the rig's Video does too.
 sub testMkvTrack(t as object)
     rig = jellyfin()
-    rig.store("settings", "forceDirectPlay", "true")
+    rig.store("accountSettings", "forceDirectPlay|", "true")
     player = open(rig, [info("s1", "mkv")])
     v = player.findNode("video")
     eq(t, "mkv: started", [v.control, v.content.streamFormat], ["play", "mkv"])
@@ -165,7 +165,7 @@ end sub
 
 sub testPickSubtitle(t as object)
     rig = jellyfin()
-    rig.store("settings", "forceDirectPlay", "true")
+    rig.store("accountSettings", "forceDirectPlay|", "true")
     player = open(rig, [info("s1", "mkv"), info("s2", "mkv", "DirectPlayError")])
     playing(player, 50)
     choose(t, rig, player, "Subtitles", "English subs")
@@ -178,7 +178,7 @@ end sub
 ' A picked quality wins over Always Play Original.
 sub testPickQuality(t as object)
     rig = jellyfin()
-    rig.store("settings", "forceDirectPlay", "true")
+    rig.store("accountSettings", "forceDirectPlay|", "true")
     player = open(rig, [info("s1", "mkv"), info("s2", "mkv", "ContainerBitrateExceedsLimit")])
     eq(t, "quality: first uncapped", lastBody(rig).MaxStreamingBitrate, 1000000000)
     playing(player, 50)
@@ -188,7 +188,7 @@ sub testPickQuality(t as object)
 
     ' So does one from Settings, from the start.
     rig = jellyfin()
-    rig.store("settings", "forceDirectPlay", "true")
+    rig.store("accountSettings", "forceDirectPlay|", "true")
     rig.store("settings", "maxBitrateMbps", "8")
     open(rig, [info("s1", "mkv", "ContainerBitrateExceedsLimit")])
     eq(t, "quality from Settings", [lastBody(rig).MaxStreamingBitrate, lastBody(rig).EnableTranscoding], [8000000, true])
@@ -204,13 +204,13 @@ end sub
 ' answer plays.
 sub testPreferredLanguage(t as object)
     rig = jellyfin()
-    rig.store("settings", "preferredAudioLanguage", "fr")
+    rig.store("accountSettings", "preferredAudioLanguage|", "fr")
     player = open(rig, [info("s1", "mkv", "ContainerNotSupported"), info("s2", "mkv", "ContainerNotSupported")])
     eq(t, "language: asked again with the track", [asked(rig).Count(), param(asked(rig)[1].url, "AudioStreamIndex")], [2, "2"])
     eq(t, "language: plays the second", param(player.findNode("video").content.url, "PlaySessionId"), "s2")
 
     rig = jellyfin()
-    rig.store("settings", "preferredAudioLanguage", "en")
+    rig.store("accountSettings", "preferredAudioLanguage|", "en")
     open(rig, [info("s1", "mkv", "ContainerNotSupported")])
     eq(t, "language: already the server's choice", asked(rig).Count(), 1)
 end sub
@@ -263,7 +263,7 @@ end sub
 ' Roku raises no error for a track nothing can play.
 sub testSilentFile(t as object)
     rig = jellyfin()
-    rig.store("settings", "forceDirectPlay", "true")
+    rig.store("accountSettings", "forceDirectPlay|", "true")
     player = open(rig, [info("s1", "mkv"), info("s2", "mkv", "AudioCodecNotSupported")])
     v = player.findNode("video")
     v.audioFormat = "none"

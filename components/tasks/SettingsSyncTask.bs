@@ -1,5 +1,6 @@
+import "pkg:/source/utils/AccountSettings.bs"
+import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/Http.bs"
-import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/SettingsSync.bs"
 import "pkg:/source/utils/SettingsSyncLocal.bs"
 
@@ -29,6 +30,8 @@ sub taskLoop()
 end sub
 
 sub reconcile()
+    ' Asked for on a Jellyfin server, and a Plex one is active by now.
+    if not Caps.forKind(m.global.serverKind).settingsSync then return
     signedIn = m.global.serverUrl <> "" and m.global.authToken <> "" and m.global.userId <> ""
     if not SettingsSync.shouldRequest(SettingsSyncLocal.enabled(), signedIn) then return
     ' Http reads its url and token from m.httpServer while it is set.
@@ -40,16 +43,19 @@ end sub
 
 sub reconcileWith(server as object)
     path = SettingsSync.prefsPath(server.userId)
-    before = SettingsSyncLocal.stamps()
-    config = SettingsSyncLocal.layoutConfig()
+    ' Whose settings these are goes by who the requests are for, not by who is
+    ' signed in when a line below runs.
+    account = AccountSettings.accountOf("jellyfin", "", server.url, server.userId)
+    before = SettingsSyncLocal.stamps(account)
+    config = SettingsSyncLocal.layoutConfig(account)
     r = Http.send("GET", path)
     if not r.ok or type(r.data) <> "roAssociativeArray" then return
     if not SettingsSync.sameServer(server, m.global.serverUrl, m.global.userId) then return
-    plan = SettingsSync.reconcile(SettingsSyncLocal.localValues(), config, before, SettingsSync.customPrefsOf(r.data))
+    plan = SettingsSync.reconcile(SettingsSyncLocal.localValues(account), config, before, SettingsSync.customPrefsOf(r.data), AccountSettings.marks(account).seen)
 
     ' A setting changed on the remote while this ran has a newer stamp now:
     ' that change wins over the value read a moment ago.
-    current = SettingsSyncLocal.stamps()
+    current = SettingsSyncLocal.stamps(account)
     appliedKeys = []
     homeRows = false
     for each a in plan.apply
@@ -58,17 +64,20 @@ sub reconcileWith(server as object)
         fresh = sameStamp(before, current, a.key)
         if type(a.value) = "roArray" then fresh = sameStamp(before, current, "homeRows") and sameStamp(before, current, "sideMenu")
         if fresh
+            ' No room: not stamped either, so it is taken again next time.
             if type(a.value) = "roArray"
-                Registry.writeJson("settings", a.local, a.value)
-                homeRows = true
+                kept = AccountSettings.saveRows(account, a.value)
+                if kept then homeRows = true
             else
-                Registry.write("settings", a.local, a.value)
+                kept = AccountSettings.write(account, a.local, a.value)
             end if
-            appliedKeys.push(a.local)
-            current[a.key] = a.t
+            if kept
+                appliedKeys.push(a.local)
+                current[a.key] = a.t
+            end if
         end if
     end for
-    if appliedKeys.count() > 0 then SettingsSyncLocal.saveStamps(current)
+    if appliedKeys.count() > 0 then SettingsSyncLocal.saveStamps(account, current)
 
     ' DisplayPreferences has no compare-and-set, so another device writing
     ' between this GET and POST can be overwritten. Neither loss sticks: the

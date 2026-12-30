@@ -371,7 +371,7 @@ namespace StreamQuality
     ' SUSTAINED_SAMPLE_LIMIT of them.
     ' The stored link readings without those of these server addresses, wired
     ' or not. Readings are kept per address, so every server ever added left
-    ' its keys in the 32 KB registry until this ran on removal.
+    ' its keys in the small registry until this ran on removal.
     function withoutLinkRates(rates as dynamic, addresses as object) as object
         out = {}
         if type(rates) <> "roAssociativeArray" then return out

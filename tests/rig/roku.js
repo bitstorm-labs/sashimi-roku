@@ -124,6 +124,7 @@ T.RoMessagePort.prototype.wait = function wait(_, ms) {
     if (due.length && (ms === 0 || due[0].at <= now + ms)) {
         const next = due.shift();
         now = Math.max(now, next.at);
+        if (next.meanwhile) for (const [k, v] of next.meanwhile.elements) T.mGlobal.set(str(k), v);
         return next.event;
     }
     if (ms === 0) throw new Parked('idle');
@@ -193,23 +194,36 @@ class UrlTransfer extends Component {
         const answer = answerTo(req);
         if (answer.never) return BrsBoolean.True;
         this.event = new UrlEvent(this.id, answer);
-        (this.port.due ||= []).push({ at: now + answer.afterMs, event: this.event });
+        (this.port.due ||= []).push({ at: now + answer.afterMs, event: this.event, meanwhile: answer.meanwhile });
         return BrsBoolean.True;
     }
 }
 
 // ---------- the registry ----------
-let registry = {};
+// Unlimited unless a test says how much it holds (rig.room), counted as
+// Roku can store it at worst: every byte of the names, keys and values, and
+// 4 more for each key.
+let registry = {}, room = Infinity, reads = 0, flushes = 0, refused = '';
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
+const used = () => Object.entries(registry).reduce((sum, [name, sec]) => sum + bytes(name)
+    + Object.entries(sec).reduce((n, [k, v]) => n + bytes(k) + bytes(v) + 4, 0), 0);
 class RegistrySection extends Component {
     constructor(name) {
         const sec = () => (registry[name] ||= {});
         super('roRegistrySection', [
-            ['read', 's', (_, k) => str(sec()[k.value] ?? '')],
-            ['write', 'ss', (_, k, v) => { sec()[k.value] = v.value; return BrsBoolean.True; }],
+            ['read', 's', (_, k) => { reads++; return str(sec()[k.value] ?? ''); }],
+            ['write', 'ss', (_, k, v) => {
+                if (name === refused) return BrsBoolean.False;
+                const before = sec()[k.value];
+                sec()[k.value] = v.value;
+                if (used() <= room) return BrsBoolean.True;
+                if (before === undefined) delete sec()[k.value]; else sec()[k.value] = before;
+                return BrsBoolean.False;
+            }],
             ['exists', 's', (_, k) => BrsBoolean.from(k.value in sec())],
-            ['delete', 's', (_, k) => { delete sec()[k.value]; return BrsBoolean.True; }],
+            ['delete', 's', (_, k) => { if (name !== refused) delete sec()[k.value]; return BrsBoolean.from(name !== refused); }],
             ['getKeyList', '', () => new RoArray(Object.keys(sec()).map(str))],
-            ['flush', '', () => BrsBoolean.True],
+            ['flush', '', () => { flushes++; return BrsBoolean.from(name !== refused); }],
         ]);
     }
 }
@@ -384,7 +398,7 @@ function runTask(interpreter, node) {
 const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
-        routes = []; sent = []; unexpected = []; registry = {}; tasks.length = 0;
+        routes = []; sent = []; unexpected = []; registry = {}; room = Infinity; refused = ''; tasks.length = 0;
         device = { ...plainDevice }; process.env.TZ = 'UTC'; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
@@ -396,7 +410,8 @@ const rigMethods = [
     ['zone', 's', (_, name) => { process.env.TZ = name.value; }],
     // on(method, part, answers): answers for urls containing part, first
     // match wins. Each is { code, body, afterMs } or { never: true }; body is
-    // a string or a value sent as JSON.
+    // a string or a value sent as JSON. meanwhile: m.global fields that change
+    // just before it arrives.
     ['on', 'sso', (_, verb, part, answers) => {
         const list = answers.getElements().map((a) => {
             const body = get(a, 'body');
@@ -404,6 +419,7 @@ const rigMethods = [
                 never: get(a, 'never') !== undefined,
                 code: num(get(a, 'code'), 200),
                 afterMs: num(get(a, 'afterMs'), 0),
+                meanwhile: get(a, 'meanwhile'),
                 body: body === undefined || T.isStringComp(body) ? text(body) : toJson(body),
             };
         });
@@ -437,6 +453,15 @@ const rigMethods = [
     ['unexpected', '', () => str(unexpected.join('\n'))],
     ['global', '', () => T.mGlobal],
     ['stored', 'ss', (_, section, key) => str(registry[section.value]?.[key.value] ?? '')],
+    // room(bytes): the registry holds no more than this; Write says false past
+    // it. used(): what it holds now. reads(): how often it was read.
+    // flushes(): how often it was flushed. refuse(section): nothing sticks in
+    // that section, whatever room there is; "" ends it.
+    ['flushes', '', () => new Int32(flushes)],
+    ['refuse', 's', (_, section) => { refused = section.value; }],
+    ['room', 'i', (_, n) => { room = n.getValue(); }],
+    ['reads', '', () => new Int32(reads)],
+    ['used', '', () => new Int32(used())],
     ['store', 'sss', (_, section, key, value) => { (registry[section.value] ||= {})[key.value] = value.value; }],
 ];
 
@@ -454,6 +479,9 @@ T.extendBrsObjects([
     ['roAppMemoryMonitor', () => invalid],
     ['roTestRig', () => new Component('roTestRig', rigMethods)],
 ]);
+T.BrsObjects.set('roRegistry', () => new Component('roRegistry', [
+    ['getSpaceAvailable', '', () => new Int32(Math.min(room, 32768) - used())],
+]));
 T.BrsObjects.set('roRegistrySection', (_, name) => new RegistrySection(name.value), 1);
 
 const app = process.env.SASHIMI_TEST_APP || path.join(root, 'out');

@@ -176,8 +176,8 @@ namespace Servers
         if markAdministrator(list, id, isAdmin) then saveAll(list)
     end sub
 
-    ' True when the entry's flag changed (so a save is worth the registry's
-    ' 32 KB).
+    ' True when the entry's flag changed (so a save is worth a
+    ' flash commit).
     function markAdministrator(list as object, id as string, isAdmin as boolean) as boolean
         changed = false
         for each s in list
@@ -245,7 +245,7 @@ namespace Servers
     ' What the device kept for a removed login and nothing else needs: its
     ' Continue Watching hides (HiddenStore's key) and the link readings of
     ' addresses no other saved server uses. Left behind, every server ever
-    ' added kept its keys in the channel's 32 KB registry.
+    ' added kept its keys in the small registry.
     sub forgetLocalState(removed as object, remaining as object)
         kind = ServerKind.kindOf(removed)
         Registry.deleteKey("cwHidden", ContinueWatching.hiddenStoreKey(ServerKind.hiddenServerKey(kind, strOf(removed.id), strOf(removed.url)), strOf(removed.userId)))

@@ -20,9 +20,11 @@ namespace PlexAccount
     ' Parameter names must not match this namespace's functions: bsc would
     ' compile them as the function (tests/shadowing.js).
     sub save(tok as string, name as string, accountId as string)
-        Registry.write(SECTION, "token", tok)
-        Registry.write(SECTION, "username", name)
-        Registry.write(SECTION, "id", accountId)
+        Registry.writeAll(SECTION, [
+            { key: "token", value: tok }
+            { key: "username", value: name }
+            { key: "id", value: accountId }
+        ])
     end sub
 
     sub clear()

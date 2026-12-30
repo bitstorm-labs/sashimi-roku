@@ -4019,5 +4019,9 @@
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
         <translation>▲▼ チャンネル     ◀▶ 番組表     OK  情報     OK長押し  オプション</translation>
     </message>
+    <message>
+        <source>Couldn't save that. This Roku's storage for apps is full.</source>
+        <translation>保存できませんでした。このRokuのアプリ用ストレージがいっぱいです。</translation>
+    </message>
 </context>
 </TS>

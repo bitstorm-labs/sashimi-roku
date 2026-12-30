@@ -4019,5 +4019,9 @@
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
         <translation>▲▼ canais     ◀▶ guia     OK  info     segure OK  opções</translation>
     </message>
+    <message>
+        <source>Couldn't save that. This Roku's storage for apps is full.</source>
+        <translation>Não foi possível salvar. O armazenamento de apps deste Roku está cheio.</translation>
+    </message>
 </context>
 </TS>
