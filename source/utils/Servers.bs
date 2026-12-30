@@ -16,7 +16,11 @@ namespace Servers
 
     ' False when the registry refused the list (see Registry.write).
     function saveAll(list as object) as boolean
-        return Registry.writeJson("servers", "list", list)
+        return Registry.writeAll([listChange(list)])
+    end function
+
+    function listChange(list as object) as object
+        return { section: "servers", key: "list", value: FormatJSON(list) }
     end function
 
     function getActiveId() as string
@@ -36,27 +40,21 @@ namespace Servers
             userId: Registry.getUserId()
             userName: Registry.getUserName()
         }
-        saveAll([entry])
-        Registry.write("servers", "activeId", entry.id)
+        Registry.writeAll([listChange([entry]), { section: "servers", key: "activeId", value: entry.id }])
     end sub
 
-    ' Append the CURRENT Registry auth (just written by a login) as a server
-    ' entry and mark it active. Duplicates (same url+user) update in place.
-    ' False when the list could not be saved.
-    function addFromCurrentAuth() as boolean
+    ' A new sign-in { url, token, userId, userName }, saved in the list and
+    ' made the active login. Duplicates (same url+user) update in place. False
+    ' when it could not be stored, and then nothing has changed.
+    function saveLogin(auth as object) as boolean
         list = getAll()
-        auth = {
-            url: Registry.getServerUrl()
-            token: Registry.getAuthToken()
-            userId: Registry.getUserId()
-            userName: Registry.getUserName()
-        }
         entry = upsertLogin(list, auth, CreateObject("roDeviceInfo").GetRandomUUID())
-        if not saveAll(list) then return false
-        return Registry.write("servers", "activeId", entry.id)
+        changes = [listChange(list)]
+        changes.Append(activationWrites(entry))
+        return Registry.writeAll(changes)
     end function
 
-    ' The pure half of addFromCurrentAuth: the list gains (or refreshes, for
+    ' The pure half of saveLogin: the list gains (or refreshes, for
     ' the same url + user) the entry for `auth` { url, token, userId,
     ' userName }; newId names a new one. Returns the entry.
     function upsertLogin(list as object, auth as object, newId as string) as object
@@ -77,17 +75,12 @@ namespace Servers
     end function
 
     ' Make a saved server the active one: rewrite the single-auth keys.
-    ' Returns the entry (invalid if unknown).
+    ' Returns the entry: invalid if unknown, or when it could not be stored, and
+    ' then the login before it is still the active one.
     function activate(id as string) as dynamic
-        for each s in getAll()
-            if s.id = id
-                for each w in activationWrites(s)
-                    Registry.write(w.section, w.key, w.value)
-                end for
-                return s
-            end if
-        end for
-        return invalid
+        entry = get(id)
+        if entry = invalid or not Registry.writeAll(activationWrites(entry)) then return invalid
+        return entry
     end function
 
     ' What activating an entry writes, as { section, key, value } in order.
@@ -289,18 +282,17 @@ namespace Servers
         split = withoutServer(getAll(), id)
         out = split.remaining
         removed = split.removed
-        saveAll(out)
+        wasActive = (getActiveId() = id)
+        changes = [listChange(out)]
+        if wasActive and out.count() > 0
+            fallback = pickFallback(out, id)
+            if fallback = invalid then fallback = out[0]
+            changes.Append(activationWrites(fallback))
+        end if
+        ' Not stored: it is still saved, and still the active one if it was.
+        if not Registry.writeAll(changes) then return true
         if removed <> invalid then forgetLocalState(removed, out)
-        if getActiveId() = id
-            if out.count() > 0
-                fallback = usableFallback(id)
-                if fallback <> invalid
-                    activate(fallback.id)
-                else
-                    activate(out[0].id)
-                end if
-                return true
-            end if
+        if wasActive and out.count() = 0
             ' Last server removed: clear the list too, not just "auth"
             Registry.clearAllAuth()
             return false

@@ -57,43 +57,57 @@ namespace SettingsSyncLocal
         return AccountSettings.saveMarks(account, map, AccountSettings.marks(account).seen)
     end function
 
-    ' A setting this device's person chose: kept, stamped and pushed. False,
-    ' and said, when this Roku has no room for it.
+    ' A setting this device's person chose: kept, stamped and pushed, or none
+    ' of it. False, and said, when this Roku has no room for it.
     function choose(localKey as string, value as string) as boolean
+        spec = SettingsSync.specForLocal(localKey)
+        if spec <> invalid then return recordKeys([spec.key], [AccountSettings.change(AccountSettings.current(), localKey, value)])
         ok = AppSettings.write(localKey, value)
-        if ok then recordChange(localKey) else sayFull()
+        if not ok then sayFull()
         return ok
+    end function
+
+    ' The same for the Home & Side Menu config. A moved row or a Home toggle
+    ' stamps homeRows, a move or a menu toggle sideMenu; nothing changed, or
+    ' only what a migration added (both sides have it), stamps none.
+    function saveLayout(config as object) as boolean
+        account = AccountSettings.current()
+        rows = AccountSettings.rowsChange(account, config)
+        after = RailItems.withBuiltIns(RailItems.unpacked(ParseJSON(rows.value)))
+        return recordKeys(SettingsSync.layoutChanges(layoutConfig(account), after), [rows])
     end function
 
     sub sayFull()
         m.global.toastMessage = { message: tr("Couldn't save that. This Roku's storage for apps is full.") }
     end sub
 
-    ' Call after writing a setting this device's person chose. Unsynced keys
-    ' are ignored; with sync off the stamp is still kept (pushed later).
-    sub recordChange(localKey as string)
-        spec = SettingsSync.specForLocal(localKey)
-        if spec = invalid then return
-        recordKeys([spec.key])
-    end sub
-
-    ' The same by shared key, several stamped with one time and one request:
-    ' an edit of homeRowOrder (SettingsSync.layoutChanges) can change both
-    ' homeRows and sideMenu.
-    sub recordKeys(sharedKeys as object)
-        if sharedKeys.count() = 0 then return
-        account = AccountSettings.current()
-        map = stamps(account)
-        now = nowMs()
+    ' Changes of the current account's (AccountSettings.change), kept together
+    ' with the stamps of the settings they are, by shared key: a value without
+    ' its stamp would give way to an older one. With sync off the stamps are
+    ' still kept (pushed later).
+    function recordKeys(sharedKeys as object, changes = [] as object) as boolean
+        all = []
+        all.Append(changes)
         request = false
-        for each k in sharedKeys
-            change = SettingsSync.recordChange(map, k, now, enabled())
-            map = change.stamps
-            request = change.request
-        end for
-        if not saveStamps(account, map) then sayFull()
+        if sharedKeys.count() > 0
+            account = AccountSettings.current()
+            marks = AccountSettings.marks(account)
+            map = marks.stamps
+            now = nowMs()
+            for each k in sharedKeys
+                change = SettingsSync.recordChange(map, k, now, enabled())
+                map = change.stamps
+                request = change.request
+            end for
+            all.push(AccountSettings.marksChange(account, map, marks.seen))
+        end if
+        if not Registry.writeAll(all)
+            sayFull()
+            return false
+        end if
         if request then requestSync()
-    end sub
+        return true
+    end function
 
     ' Asks MainScene's SettingsSyncTask for a reconcile.
     sub requestSync()

@@ -1,5 +1,5 @@
 import "pkg:/source/utils/Http.bs"
-import "pkg:/source/utils/Registry.bs"
+import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/Confirm.bs"
 import "pkg:/source/utils/PlainHttp.bs"
 import "pkg:/source/utils/TaskGuard.bs"
@@ -334,17 +334,17 @@ sub onDiscoverPressed()
 end sub
 
 sub onServersDiscovered()
-    servers = m.discoveryTask.servers
+    found = m.discoveryTask.servers
     showStatus("")
 
-    if servers = invalid or servers.count() = 0
+    if found = invalid or found.count() = 0
         showStatus(tr("No servers found. Enter your server address manually."))
         m.formButtons.setFocus(true)
         return
     end if
 
     content = CreateObject("roSGNode", "ContentNode")
-    for each server in servers
+    for each server in found
         item = content.createChild("ContentNode")
         item.title = server.serverName
         item.description = server.serverUrl
@@ -679,18 +679,13 @@ end sub
 ' The one place a session is persisted, whichever way it was obtained. Password
 ' and Quick Connect responses carry the same fields by design.
 sub completeLogin(response as object)
-    Registry.saveAuth(
-        response.serverUrl,
-        response.accessToken,
-        response.userId,
-        response.userName
-    )
+    if not Servers.saveLogin({ url: response.serverUrl, token: response.accessToken, userId: response.userId, userName: response.userName })
+        showStatus(tr("Couldn't save the server on this Roku. Remove a server you no longer use, then try again."))
+        return
+    end if
     ' Signed in: nothing on this screen needs the password any more.
     m.password = ""
     m.pendingPassword = ""
-    ' A Jellyfin sign-in: clear any Plex kind left by the previous active server.
-    Registry.write("auth", "serverKind", "jellyfin")
-
     m.global.serverKind = "jellyfin"
     m.global.serverUrl = response.serverUrl
     m.global.authToken = response.accessToken

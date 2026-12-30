@@ -393,7 +393,8 @@ function finishSignIn(res as object, method as string) as object
     c = Seerr.sessionCookie(res.headers)
     if c = "" then return { success: false, error: Seerr.errorMessage("noSession", res.code, invalid), kind: "noSession" }
     if not Seerr.isAA(res.data) then return { success: false, error: Seerr.errorMessage("decoding", res.code, invalid), kind: "decoding" }
-    SeerrStore.saveSignIn(res.data, c, method)
+    ' Whoever signed in before is still stored, and requests would go out as them.
+    if not SeerrStore.saveSignIn(res.data, c, method) then return { success: false, error: tr("Couldn't save that. This Roku's storage for apps is full."), kind: "storage" }
     SeerrStore.publishSignedIn(res.data)
     doPublicSettings()
     return { success: true }

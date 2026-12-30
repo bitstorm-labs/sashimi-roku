@@ -3,6 +3,7 @@ import "pkg:/source/utils/Servers.bs"
 import "pkg:/source/utils/ServerKind.bs"
 import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/AccountSettings.bs"
+import "pkg:/source/utils/SettingsSyncLocal.bs"
 import "pkg:/source/utils/HeroTrailer.bs"
 import "pkg:/source/utils/DetailNav.bs"
 import "pkg:/source/utils/SeerrStore.bs"
@@ -29,6 +30,7 @@ sub init()
         serverKind: "jellyfin"
         ' Whose settings are shown (AccountSettings.current).
         settingsAccount: ""
+        settingsLogins: ""
         authToken: ""
         userId: ""
         deviceId: ""
@@ -417,9 +419,11 @@ sub onSwitchServer()
         return
     end if
     previousId = Servers.getActiveId()
+    if Servers.activate(id) = invalid
+        SettingsSyncLocal.sayFull()
+        return
+    end if
     if previousId <> id then m.switchedFromId = previousId
-    entry = Servers.activate(id)
-    if entry = invalid then return
     clearAllScreens()
     openActiveSession(false)
 end sub
@@ -501,6 +505,8 @@ sub resolveDone(pending as object, uri as string)
         Servers.setPlexUri(pending.id, uri)
         Servers.activate(pending.id)
         restoreSession()
+        ' For now either way, should the address not have been stored.
+        m.global.serverUrl = uri
     end if
     finishOpen(pending.deepLink, pending.detailItem)
 end sub
@@ -865,8 +871,10 @@ end sub
 sub onPlexAdded(event as object)
     id = event.getData()
     if id = invalid or id = "" then return
-    entry = Servers.activate(id)
-    if entry = invalid then return
+    if Servers.activate(id) = invalid
+        SettingsSyncLocal.sayFull()
+        return
+    end if
     m.top.signalBeacon("AppDialogComplete")
     m.switchedFromId = ""
     dismissAuthScreen()
@@ -893,11 +901,6 @@ end sub
 
 sub onLoginSuccess()
     m.top.signalBeacon("AppDialogComplete")
-    ' Record/refresh this login in the multi-server list. The login works for
-    ' now either way; a full registry only costs it the next relaunch.
-    if not Servers.addFromCurrentAuth()
-        m.global.toastMessage = { message: tr("Couldn't save the server on this Roku. Remove a server you no longer use, then try again.") }
-    end if
     m.switchedFromId = ""
     dismissAuthScreen()
     enterMainUI()
@@ -1294,9 +1297,12 @@ end sub
 sub onDetailSwitchServer(event as object)
     req = event.getData()
     if req = invalid or req.serverId = invalid or req.item = invalid then return
-    entry = Servers.activate(req.serverId)
-    if entry = invalid
+    if Servers.get(req.serverId) = invalid
         m.global.toastMessage = { message: tr("That server is no longer saved.") }
+        return
+    end if
+    if Servers.activate(req.serverId) = invalid
+        SettingsSyncLocal.sayFull()
         return
     end if
     clearAllScreens()

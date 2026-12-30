@@ -254,7 +254,10 @@ sub onKeyboardButton()
         end if
         ' Only while signed out: a session belongs to the server that issued it.
         if signedIn() then return
-        SeerrStore.setServer(url)
+        if not SeerrStore.setServer(url)
+            showError(tr("Couldn't save that. This Roku's storage for apps is full."))
+            return
+        end if
         m.global.seerrServer = url
         if m.global.seerrState = "expired" then SeerrStore.publishSignedOut()
         m.task.request = { action: "publicSettings" }

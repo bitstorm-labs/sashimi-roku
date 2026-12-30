@@ -1,4 +1,5 @@
 import "pkg:/source/utils/LanguagePrefs.bs"
+import "pkg:/source/utils/Registry.bs"
 
 ' The subtitle and audio picks a viewer made for an item, kept after the
 ' player closes so the item, or another episode of its series, opens with
@@ -190,13 +191,11 @@ namespace TrackMemory
     end function
 
     sub save(store as object)
-        sec = CreateObject("roRegistrySection", "trackMemory")
         if store.Count() = 0
-            sec.Delete("entries")
+            Registry.deleteKey("trackMemory", "entries")
         else
-            sec.Write("entries", FormatJSON(store))
+            Registry.writeJson("trackMemory", "entries", store)
         end if
-        sec.Flush()
     end sub
 
 end namespace

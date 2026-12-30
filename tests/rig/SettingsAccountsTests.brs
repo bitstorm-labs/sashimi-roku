@@ -92,8 +92,7 @@ sub switchTo(h as object, id as string)
 end sub
 
 sub choose(h as object, key as string, value as string)
-    h.rig.call(h.settings, "AppSettings_write", [key, value])
-    h.rig.call(h.settings, "SettingsSyncLocal_recordChange", [key])
+    h.rig.call(h.settings, "SettingsSyncLocal_choose", [key, value])
 end sub
 
 function shown(h as object, key as string) as string
@@ -407,13 +406,10 @@ sub testSignInNeverLost(t as object)
     h.rig.room(h.rig.used())
 
     long = hex(90) + hex(91)
-    h.rig.call(h.settings, "Registry_saveAuth", ["https://new.example.com", long, hex(92), "somebody new"])
+    eq(t, "full: the login is saved", h.rig.call(h.settings, "Servers_saveLogin", [{ url: "https://new.example.com", token: long, userId: hex(92), userName: "somebody new" }]), true)
     eq(t, "full: the token is kept", h.rig.stored("auth", "authToken"), long)
     eq(t, "full: a removed login's settings went", h.rig.call(h.settings, "AccountSettings_read", [accounts[5], "autoSkipIntro"]), "")
     eq(t, "full: a saved one's did not", h.rig.call(h.settings, "AccountSettings_read", [accounts[4], "autoSkipIntro"]), "true")
-
-    h.rig.room(h.rig.used())
-    eq(t, "full: and the login is saved", h.rig.call(h.settings, "Servers_addFromCurrentAuth", []), true)
     eq(t, "full: with the others", ParseJson(h.rig.stored("servers", "list")).Count(), 6)
     eq(t, "full: whoever is signed in keeps theirs", h.rig.call(h.settings, "AccountSettings_read", [accounts[0], "autoSkipIntro"]), "true")
 end sub
@@ -457,7 +453,7 @@ sub testFailedSignInWithRoom(t as object)
     h.rig.store("accountSettings", "autoSkipIntro|1", "true")
     h.rig.store("search", "recent", "[]")
     h.rig.refuse("auth")
-    h.rig.call(h.settings, "Registry_saveAuth", ["https://new.example.com", hex(90), hex(92), "somebody new"])
+    h.rig.call(h.settings, "Servers_saveLogin", [{ url: "https://new.example.com", token: hex(90), userId: hex(92), userName: "somebody new" }])
     eq(t, "failed with room: a removed login keeps its settings", h.rig.stored("accountSettings", "autoSkipIntro|1"), "true")
     eq(t, "failed with room: ann too", shown(h, "autoSkipIntro"), "true")
     eq(t, "failed with room: and the searches", h.rig.stored("search", "recent"), "[]")

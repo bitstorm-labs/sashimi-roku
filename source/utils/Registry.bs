@@ -11,26 +11,38 @@ namespace Registry
         return sec.Read(key)
     end function
 
-    ' False when the value did not stick. The registry is small (Roku's docs
-    ' say 32 KB, compressed, for all channels of one developer id; count on
-    ' 16); past that Write/Flush fail, and a dropped result made saved servers
-    ' vanish or a login not survive a relaunch with no word said.
+    ' Bytes a write has to leave free. With only 0 to 3 left a Roku can answer
+    ' that it stored something and not have done so.
+    const SPARE = 16
+
+    ' False when the value did not stick, and what was there before still is.
+    ' The registry is small: 32 KB, compressed, for everything in it.
     function write(section as string, key as string, value as string) as boolean
-        return writeAll(section, [{ key: key, value: value }])
+        return writeAll([{ section: section, key: key, value: value }])
     end function
 
-    ' Several keys ({ key, value }) with one Flush. A full registry makes room
-    ' first: for anything at the cost of what removed logins had set, and for a
-    ' sign-in at the cost of whatever can be set, or fetched, again. A write
-    ' that failed though it fits drops nothing: more room wouldn't help it.
-    function writeAll(section as string, pairs as object) as boolean
-        if put(section, pairs) then return true
+    ' Several changes ({ section, key, value }; an invalid value deletes the
+    ' key): all of them, or none. A full registry makes room first: for
+    ' anything at the cost of what removed logins had set, and for a sign-in at
+    ' the cost of whatever can be set, or fetched, again. Nothing is dropped
+    ' unless the write then sticks. One that failed though it fits isn't tried
+    ' again: more room wouldn't help it.
+    function writeAll(changes as object) as boolean
+        if commit(changes) then return true
+        if fits(changes) then return false
         lastStep = 1
-        if isSignIn(section) then lastStep = 4
+        for each c in changes
+            if isSignIn(c.section) then lastStep = 4
+        end for
+        drops = []
         for i = 1 to lastStep
-            if fits(pairs) then return false
-            if makeRoom(i)
-                if put(section, pairs) then return true
+            more = droppable(i)
+            if more.Count() > drops.Count()
+                drops = more
+                attempt = []
+                attempt.Append(drops)
+                attempt.Append(changes)
+                if commit(attempt) then return true
             end if
         end for
         return false
@@ -39,56 +51,108 @@ namespace Registry
     ' Counted as if nothing of it were stored yet, and with some to spare for
     ' what Roku keeps beside the values: dropping settings too early costs less
     ' than losing a sign-in.
-    function fits(pairs as object) as boolean
+    function fits(changes as object) as boolean
         need = 256
         bytes = CreateObject("roByteArray")
-        for each p in pairs
-            bytes.FromAsciiString(p.key + p.value)
-            need = need + bytes.Count()
+        for each c in changes
+            if c.value <> invalid
+                bytes.FromAsciiString(c.key + c.value)
+                need = need + bytes.Count()
+            end if
         end for
         return CreateObject("roRegistry").GetSpaceAvailable() >= need
     end function
 
-    function put(section as string, pairs as object) as boolean
-        sec = CreateObject("roRegistrySection", section)
-        if sec = invalid then return false
-        for each p in pairs
-            if not sec.Write(p.key, p.value) then return false
+    ' All of the changes, or none. On a full registry Write answers true and
+    ' Flush false, and what was written stays in memory, where it fails every
+    ' later Flush of any section: so it is taken back out. What is stored
+    ' already is not written again.
+    function commit(changes as object) as boolean
+        undo = []
+        sections = {}
+        writes = false
+        written = true
+        for each c in changes
+            sec = CreateObject("roRegistrySection", c.section)
+            old = invalid
+            if sec.Exists(c.key) then old = sec.Read(c.key)
+            if c.value = invalid
+                if old <> invalid
+                    undo.Unshift({ section: c.section, key: c.key, value: old })
+                    sections[c.section] = sec
+                    sec.Delete(c.key)
+                end if
+            else if old = invalid or old <> c.value
+                undo.Unshift({ section: c.section, key: c.key, value: old })
+                sections[c.section] = sec
+                writes = true
+                if not sec.Write(c.key, c.value)
+                    written = false
+                    exit for
+                end if
+            end if
         end for
-        return sec.Flush()
+        if undo.Count() = 0 then return true
+        flushed = written and flushAll(sections)
+        if flushed and (not writes or CreateObject("roRegistry").GetSpaceAvailable() >= SPARE) and holds(changes) then return true
+
+        for each u in undo
+            sec = CreateObject("roRegistrySection", u.section)
+            if u.value = invalid then sec.Delete(u.key) else sec.Write(u.key, u.value)
+        end for
+        ' After a Flush that failed the old values are what is stored.
+        if flushed then flushAll(sections)
+        return false
+    end function
+
+    ' The first Flush stores every section, as far as was seen on a Roku; the
+    ' docs only promise its own.
+    function flushAll(sections as object) as boolean
+        for each name in sections
+            if not sections[name].Flush() then return false
+        end for
+        return true
+    end function
+
+    function holds(changes as object) as boolean
+        for each c in changes
+            sec = CreateObject("roRegistrySection", c.section)
+            if c.value = invalid
+                if sec.Exists(c.key) then return false
+            else if sec.Read(c.key) <> c.value
+                return false
+            end if
+        end for
+        return true
     end function
 
     function isSignIn(section as string) as boolean
         return section = "auth" or section = "servers" or section = "plex" or section = "seerr" or section = "device"
     end function
 
-    ' 1: the settings of logins no longer saved. 2: of everybody but whoever
-    ' is signed in. 3: all of them. 4: what the app only remembers to save
-    ' itself or the viewer some time. False when there was nothing to drop.
-    function makeRoom(stage as integer) as boolean
-        if stage = 4
-            dropped = false
-            for each section in ["trackMemory", "throughput", "search"]
-                if CreateObject("roRegistrySection", section).GetKeyList().Count() > 0
-                    deleteSection(section)
-                    dropped = true
-                end if
-            end for
-            return dropped
-        end if
+    ' The deletes that make room. 1: the settings of logins no longer saved.
+    ' 2: of everybody but whoever is signed in. 3: all of them. 4: what the app
+    ' only remembers to save itself or the viewer some time, too.
+    function droppable(stage as integer) as object
+        out = []
         keep = ","
-        if stage = 1 then keep = "," + read("settings", LOGINS_KEY) + ","
+        if stage = 1
+            keep = "," + read("settings", LOGINS_KEY) + ","
+            ' The saved list is an old one when a full registry refused it.
+            if m.global <> invalid and m.global.hasField("settingsLogins") then keep = keep + m.global.settingsLogins + ","
+        end if
         if stage < 3 and m.global <> invalid and m.global.hasField("settingsAccount") then keep = keep + m.global.settingsAccount + ","
-        sec = CreateObject("roRegistrySection", SETTINGS)
-        dropped = false
-        for each key in sec.GetKeyList()
-            if Instr(1, keep, "," + key.Mid(Instr(1, key, "|")) + ",") = 0
-                sec.Delete(key)
-                dropped = true
-            end if
+        for each key in CreateObject("roRegistrySection", SETTINGS).GetKeyList()
+            if Instr(1, keep, "," + key.Mid(Instr(1, key, "|")) + ",") = 0 then out.Push({ section: SETTINGS, key: key, value: invalid })
         end for
-        if dropped then sec.Flush()
-        return dropped
+        if stage = 4
+            for each section in ["trackMemory", "throughput", "search"]
+                for each key in CreateObject("roRegistrySection", section).GetKeyList()
+                    out.Push({ section: section, key: key, value: invalid })
+                end for
+            end for
+        end if
+        return out
     end function
 
     sub deleteKey(section as string, key as string)
@@ -142,15 +206,6 @@ namespace Registry
     function getUserName() as string
         return read("auth", "userName")
     end function
-
-    sub saveAuth(serverUrl as string, authToken as string, userId as string, userName as string)
-        writeAll("auth", [
-            { key: "serverUrl", value: serverUrl }
-            { key: "authToken", value: authToken }
-            { key: "userId", value: userId }
-            { key: "userName", value: userName }
-        ])
-    end sub
 
     sub clearAuth()
         deleteSection("auth")

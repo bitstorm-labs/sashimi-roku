@@ -157,15 +157,22 @@ editor save stamps), and the Resume Threshold options and default (unset is
 30 s). `SettingsSyncLocal` holds the registry side (its `layoutConfig()` is
 `RailItems.withBuiltIns`'d so a synced order never fights the Search
 migration) and
-`SettingsSyncTask` (owned by MainScene) every request; a change calls
-`SettingsSyncLocal.recordChange(key)` (or `recordKeys`) after writing it.
+`SettingsSyncTask` (owned by MainScene) every request; a change goes
+through `SettingsSyncLocal.choose` (or `saveLayout`), which stores the value and
+its stamp together or neither, and only then asks for a sync.
 `source/utils/AccountSettings.bs` is where those settings, `homeRowOrder` and
 the stamps live: one set per login (`<setting>|<account>`, a short number made of the user and
 the server, so signing out and in again is no change), so nobody's choices are
 shown or written as another's. The registry is small (count on 16 KB):
 defaults aren't stored, the config is packed (`RailItems.packed`), a write can
 fail (`SettingsSyncLocal.choose` says so) and `Registry.writeAll` drops
-settings, a removed login's first, before it fails a sign-in. Never read or write a synced key
+settings, a removed login's first, before it fails a sign-in. Never `Write` to a
+section directly: on a full registry (measured, OS 16.0.4) `Write` says true,
+`Flush` false, and the value stays in memory and fails every later `Flush` of
+any section. `Registry.writeAll` takes all its changes, across sections, or puts
+back what was there, and leaves 16 bytes free, since with 0 to 3 left `Flush`
+can say true and store nothing. What belongs together (a login, its list entry
+and `activeId`) goes in one call, and a caller given false changes nothing else. Never read or write a synced key
 through `Registry` directly: `AppSettings.read` / `write` pick the account,
 the sync task names the one its request is for, and Home the one it was built
 for. The update hands the old device-wide values to every login saved then and
@@ -291,8 +298,9 @@ to end: `JellyfinStreamTests` and `PlexStreamTests` (every PlaybackInfo / decisi
 request a stream takes, second asks included, and the answer the player gets),
 `PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key),
 `EpisodeSwitchTests` (Previous / Next Episode and the Episodes menu, on both
-servers), `ChannelClockTests` (channels on a device whose clock is off) and `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
-the Plex address race). A test scripts answers with `rig.on(method, urlPart,
+servers), `ChannelClockTests` (channels on a device whose clock is off), `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
+the Plex address race), `SettingsAccountsTests` (several people on one Roku) and
+`FullRegistryTests` (storage nearly full; `rig.room`, `rig.restart`). A test scripts answers with `rig.on(method, urlPart,
 [...])`, lets the tasks work with `rig.run()` and reads what went out with
 `rig.sent(urlPart)`. Only `JellyfinApi` tasks run; timers fire when a test sets
 `fire`. A task handles its latest request per `run()`, and its answer reaches
