@@ -33,9 +33,9 @@ namespace SeerrStore
         Registry.write(SECTION, "locked", url)
     end sub
 
-    sub setServer(url as string)
-        Registry.write(SECTION, "server", url)
-    end sub
+    function setServer(url as string) as boolean
+        return Registry.write(SECTION, "server", url)
+    end function
 
     ' Server-set Requests addresses the viewer agreed to sign in to
     ' (Seerr.credentialsNeedConfirm).
@@ -75,15 +75,15 @@ namespace SeerrStore
 
     ' A sign-in: the cookie for this server and who it is. method is how it
     ' was made ("plex" or "local"); "" (a launch re-check) keeps the stored
-    ' one.
-    sub saveSignIn(user as object, sessionCookie as string, method = "" as string)
+    ' one. False when it could not be stored; the one before it stays then.
+    function saveSignIn(user as object, sessionCookie as string, method = "" as string) as boolean
         pairs = [
-            { key: Seerr.cookieKey(server()), value: sessionCookie }
-            { key: "user", value: FormatJSON(user) }
+            { section: SECTION, key: Seerr.cookieKey(server()), value: sessionCookie }
+            { section: SECTION, key: "user", value: FormatJSON(user) }
         ]
-        if method <> "" then pairs.push({ key: "method", value: method })
-        Registry.writeAll(SECTION, pairs)
-    end sub
+        if method <> "" then pairs.push({ section: SECTION, key: "method", value: method })
+        return Registry.writeAll(pairs)
+    end function
 
     ' How the current Requests session was made: "plex", "local", or ""
     ' (none, or saved before this was kept).

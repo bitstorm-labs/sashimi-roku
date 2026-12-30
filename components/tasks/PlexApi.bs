@@ -127,7 +127,7 @@ namespace PlexApi
         ' The code stays linked while plex.tv's account answer is awaited:
         ' the next poll reads both again.
         if user = invalid then return { success: true, waiting: true, warning: Seerr.plexPinMessage("unreachable") }
-        PlexAccount.save(tok, user.username, user.id)
+        if not PlexAccount.save(tok, user.username, user.id) then return { success: false, error: tr("Couldn't save that. This Roku's storage for apps is full."), kind: "storage" }
         return { success: true, linked: true, username: user.username }
     end function
 
@@ -146,7 +146,7 @@ namespace PlexApi
         if not r.ok then return { success: false, error: tr("Couldn't reach plex.tv. Try again.") }
         if PlexAccount.id() = ""
             user = PlexHttp.fetchUser(tok)
-            if user <> invalid then PlexAccount.save(tok, user.username, user.id)
+            if user <> invalid and not PlexAccount.save(tok, user.username, user.id) then return { success: false, error: tr("Couldn't save that. This Roku's storage for apps is full.") }
         end if
         return {
             success: true

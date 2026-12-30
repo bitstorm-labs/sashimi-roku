@@ -19,13 +19,14 @@ namespace PlexAccount
 
     ' Parameter names must not match this namespace's functions: bsc would
     ' compile them as the function (tests/shadowing.js).
-    sub save(tok as string, name as string, accountId as string)
-        Registry.writeAll(SECTION, [
-            { key: "token", value: tok }
-            { key: "username", value: name }
-            { key: "id", value: accountId }
+    ' False when it could not be stored; the sign-in before it stays then.
+    function save(tok as string, name as string, accountId as string) as boolean
+        return Registry.writeAll([
+            { section: SECTION, key: "token", value: tok }
+            { section: SECTION, key: "username", value: name }
+            { section: SECTION, key: "id", value: accountId }
         ])
-    end sub
+    end function
 
     sub clear()
         Registry.deleteSection(SECTION)

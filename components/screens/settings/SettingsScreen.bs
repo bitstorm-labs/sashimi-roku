@@ -568,10 +568,10 @@ sub activateRow(index as integer)
         setRowValue(index, currentValueLabel(item))
     else if item.kind = "picker"
         idx = (pickerIndex(item) + 1) mod item.options.count()
-        SettingsSyncLocal.choose(item.key, item.options[idx].value)
+        ok = SettingsSyncLocal.choose(item.key, item.options[idx].value)
         ' A new default is the newer decision, so it replaces a mode picked in
         ' the player earlier this session (same rule as the Apple client).
-        if item.key = "defaultViewMode" then m.global.sessionViewMode = ""
+        if ok and item.key = "defaultViewMode" then m.global.sessionViewMode = ""
         setRowValue(index, currentValueLabel(item))
     else if item.kind = "servers"
         openServersManager()
@@ -917,19 +917,9 @@ end function
 function saveHomeRows() as boolean
     hidden = []
     if m.hrHidden <> invalid then hidden = m.hrHidden
-    account = AccountSettings.current()
-    before = SettingsSyncLocal.layoutConfig(account)
     capsHidden = []
     if m.hrCapsHidden <> invalid then capsHidden = m.hrCapsHidden
-    if not AccountSettings.saveRows(account, RailItems.mergeHidden(RailItems.mergeHidden(m.hrConfig, capsHidden), hidden))
-        SettingsSyncLocal.sayFull()
-        return false
-    end if
-    ' WORK-106: a moved row or a Home toggle stamps homeRows, a move or a
-    ' menu toggle stamps sideMenu; closing the editor with nothing changed,
-    ' or with only what a migration added (both sides have it), stamps none.
-    SettingsSyncLocal.recordKeys(SettingsSync.layoutChanges(before, SettingsSyncLocal.layoutConfig(account)))
-    return true
+    return SettingsSyncLocal.saveLayout(RailItems.mergeHidden(RailItems.mergeHidden(m.hrConfig, capsHidden), hidden))
 end function
 
 sub closeHomeRowsEditor()
@@ -1121,13 +1111,17 @@ end sub
 
 sub removeServer(removedId as string)
     wasActive = (removedId = Servers.getActiveId())
-    ' Sign this Roku out on that server too (Jellyfin only; Plex tokens are the
-    ' account's): left alone, the removed server kept honouring the token.
     gone = Servers.get(removedId)
+    if not Servers.remove(removedId)
+        SettingsSyncLocal.sayFull()
+        return
+    end if
+    ' Sign this Roku out on that server too (Jellyfin only; Plex tokens are the
+    ' account's): left alone, the removed server kept honouring the token. Only
+    ' now that it is gone here: a login still saved needs its token.
     if Servers.shouldLogoutOnRemove(gone)
         m.apiTask.request = { action: "logout", serverUrl: gone.url, token: gone.token }
     end if
-    Servers.remove(removedId)
     m.svList = Servers.getAll()
     after = Servers.afterRemove(wasActive, Registry.hasAuth())
     if after = "signOut"

@@ -202,11 +202,29 @@ class UrlTransfer extends Component {
 // ---------- the registry ----------
 // Unlimited unless a test says how much it holds (rig.room), counted as
 // Roku can store it at worst: every byte of the names, keys and values, and
-// 4 more for each key.
-let registry = {}, room = Infinity, reads = 0, flushes = 0, refused = '';
+// 4 more for each key. As measured on a Roku (OS 16.0.4): a Write past the
+// limit says true and stays in memory, where every section and thread sees it;
+// Flush says false, and so does every later one of any section until it fits
+// again. With 0 to 3 bytes left Flush says true and stores nothing; whether a
+// read then shows it differs, so rig.forgets(true) makes it the other way.
+let registry = {}, stored = {}, room = Infinity, reads = 0, flushes = 0, refused = '', refusedFlush = '', meanwhile = null, forgets = false;
+const copy = (o) => JSON.parse(JSON.stringify(o));
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
-const used = () => Object.entries(registry).reduce((sum, [name, sec]) => sum + bytes(name)
+const used = () => Object.entries(registry).filter(([, sec]) => Object.keys(sec).length).reduce((sum, [name, sec]) => sum + bytes(name)
     + Object.entries(sec).reduce((n, [k, v]) => n + bytes(k) + bytes(v) + 4, 0), 0);
+const flush = (name) => {
+    flushes++;
+    const left = room - used();
+    if (name === refused || name === refusedFlush || left < 0) return false;
+    if (left > 3) stored = copy(registry);
+    else if (forgets) registry = copy(stored);
+    if (meanwhile) {
+        const write = meanwhile;
+        meanwhile = null;
+        write();
+    }
+    return true;
+};
 class RegistrySection extends Component {
     constructor(name) {
         const sec = () => (registry[name] ||= {});
@@ -214,16 +232,13 @@ class RegistrySection extends Component {
             ['read', 's', (_, k) => { reads++; return str(sec()[k.value] ?? ''); }],
             ['write', 'ss', (_, k, v) => {
                 if (name === refused) return BrsBoolean.False;
-                const before = sec()[k.value];
                 sec()[k.value] = v.value;
-                if (used() <= room) return BrsBoolean.True;
-                if (before === undefined) delete sec()[k.value]; else sec()[k.value] = before;
-                return BrsBoolean.False;
+                return BrsBoolean.True;
             }],
             ['exists', 's', (_, k) => BrsBoolean.from(k.value in sec())],
             ['delete', 's', (_, k) => { if (name !== refused) delete sec()[k.value]; return BrsBoolean.from(name !== refused); }],
             ['getKeyList', '', () => new RoArray(Object.keys(sec()).map(str))],
-            ['flush', '', () => { flushes++; return BrsBoolean.from(name !== refused); }],
+            ['flush', '', () => BrsBoolean.from(flush(name))],
         ]);
     }
 }
@@ -398,7 +413,7 @@ function runTask(interpreter, node) {
 const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
-        routes = []; sent = []; unexpected = []; registry = {}; room = Infinity; refused = ''; tasks.length = 0;
+        routes = []; sent = []; unexpected = []; registry = {}; stored = {}; room = Infinity; refused = ''; refusedFlush = ''; meanwhile = null; forgets = false; tasks.length = 0;
         device = { ...plainDevice }; process.env.TZ = 'UTC'; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
@@ -452,17 +467,29 @@ const rigMethods = [
     // unexpected(): requests no route answered, one per line.
     ['unexpected', '', () => str(unexpected.join('\n'))],
     ['global', '', () => T.mGlobal],
-    ['stored', 'ss', (_, section, key) => str(registry[section.value]?.[key.value] ?? '')],
-    // room(bytes): the registry holds no more than this; Write says false past
-    // it. used(): what it holds now. reads(): how often it was read.
+    // stored(section, key): what a restart would find.
+    ['stored', 'ss', (_, section, key) => str(stored[section.value]?.[key.value] ?? '')],
+    // restart(): the app is closed: what never got stored is gone, and so is
+    // m.global.
+    ['restart', '', () => { registry = copy(stored); tasks.length = 0; T.mGlobal.getFields().clear(); }],
+    // room(bytes): the registry holds no more than this. used(): what it holds
+    // now. reads(): how often it was read.
     // flushes(): how often it was flushed. refuse(section): nothing sticks in
     // that section, whatever room there is; "" ends it.
     ['flushes', '', () => new Int32(flushes)],
+    ['forgets', 'b', (_, yes) => { forgets = yes.toBoolean(); }],
+    // refuseFlush(section): Write works there and Flush says false.
+    // meanwhile(section, key, value): another thread stores this right after
+    // the next Flush.
+    ['refuseFlush', 's', (_, section) => { refusedFlush = section.value; }],
+    ['meanwhile', 'sss', (_, section, key, value) => {
+        meanwhile = () => { for (const r of [registry, stored]) (r[section.value] ||= {})[key.value] = value.value; };
+    }],
     ['refuse', 's', (_, section) => { refused = section.value; }],
     ['room', 'i', (_, n) => { room = n.getValue(); }],
     ['reads', '', () => new Int32(reads)],
     ['used', '', () => new Int32(used())],
-    ['store', 'sss', (_, section, key, value) => { (registry[section.value] ||= {})[key.value] = value.value; }],
+    ['store', 'sss', (_, section, key, value) => { for (const r of [registry, stored]) (r[section.value] ||= {})[key.value] = value.value; }],
 ];
 
 // The screen reader: keeps what it was asked to say (rig.spoken()).
@@ -480,7 +507,7 @@ T.extendBrsObjects([
     ['roTestRig', () => new Component('roTestRig', rigMethods)],
 ]);
 T.BrsObjects.set('roRegistry', () => new Component('roRegistry', [
-    ['getSpaceAvailable', '', () => new Int32(Math.min(room, 32768) - used())],
+    ['getSpaceAvailable', '', () => new Int32(Math.max(0, Math.min(room, 32768) - used()))],
 ]));
 T.BrsObjects.set('roRegistrySection', (_, name) => new RegistrySection(name.value), 1);
 

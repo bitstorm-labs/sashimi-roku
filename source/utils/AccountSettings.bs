@@ -77,6 +77,7 @@ namespace AccountSettings
             if a <> "" and not contains(accounts, a) then accounts.push(a)
         end for
         saved = accounts.Join(",")
+        if m.global <> invalid and m.global.hasField("settingsLogins") then m.global.settingsLogins = saved
         if Registry.read("settings", Registry.LOGINS_KEY) <> saved then Registry.write("settings", Registry.LOGINS_KEY, saved)
         upgrade(accounts)
     end sub
@@ -95,13 +96,14 @@ namespace AccountSettings
 
     ' False when it could not be kept.
     function write(account as string, key as string, value as string) as boolean
-        own = key + "|" + account
-        if value = "" or value = SettingsSync.defaultValue(key)
-            Registry.deleteKey(Registry.SETTINGS, own)
-            return true
-        end if
-        if Registry.read(Registry.SETTINGS, own) = value then return true
-        return Registry.write(Registry.SETTINGS, own, value)
+        return Registry.writeAll([change(account, key, value)])
+    end function
+
+    ' The same as one of Registry.writeAll's changes. A default isn't stored.
+    function change(account as string, key as string, value as string) as object
+        c = { section: Registry.SETTINGS, key: key + "|" + account, value: value }
+        if value = "" or value = SettingsSync.defaultValue(key) then c.value = invalid
+        return c
     end function
 
     ' The Home & Side Menu config, or invalid without one.
@@ -112,7 +114,11 @@ namespace AccountSettings
     end function
 
     function saveRows(account as string, config as object) as boolean
-        return write(account, ROWS_KEY, FormatJSON(RailItems.packed(config)))
+        return Registry.writeAll([rowsChange(account, config)])
+    end function
+
+    function rowsChange(account as string, config as object) as object
+        return change(account, ROWS_KEY, FormatJSON(RailItems.packed(config)))
     end function
 
     ' { stamps, seen } (SettingsSync.reconcile), each a map of shared key to
@@ -122,7 +128,11 @@ namespace AccountSettings
     end function
 
     function saveMarks(account as string, stamps as object, seen as object) as boolean
-        return write(account, STAMPS_KEY, SettingsSync.encodeMarks(stamps, seen))
+        return Registry.writeAll([marksChange(account, stamps, seen)])
+    end function
+
+    function marksChange(account as string, stamps as object, seen as object) as object
+        return change(account, STAMPS_KEY, SettingsSync.encodeMarks(stamps, seen))
     end function
 
     ' ---------- From before settings were kept per account ----------
@@ -136,21 +146,25 @@ namespace AccountSettings
     sub upgrade(accounts as object)
         if Registry.read("settings", UPGRADED_KEY) <> ""
             ' Back after a while on the version before, which wrote its own.
-            if hasOld() then endOld()
+            if hasOld() then Registry.writeAll(endOld())
             return
         end if
         old = []
         for each s in SettingsSync.specs()
             v = Registry.read("settings", s.local)
-            if v <> "" and s.kind <> "menu" then old.push({ key: s.local, value: v })
+            if v <> "" and s.kind <> "menu" then old.push({ key: s.local, shared: s.key, value: v })
         end for
         seen = seenBefore(accounts.Count() > 1)
-        done = handOut(accounts, old, seen, false)
-        ' Not kept: the old values are still there, and the next session goes
-        ' on with the accounts that haven't got them.
-        if not endOld() then return
-        ' No room for both copies: again, now that the old one is gone.
-        if not done then handOut(accounts, old, seen, true)
+        waiting = []
+        for each account in accounts
+            changes = handOut(account, old, seen)
+            if waiting.Count() > 0 or not Registry.writeAll(changes) then waiting.Append(changes)
+        end for
+        ' Whoever is left when there is no room for both copies gets theirs as
+        ' the old one goes. Not kept: the old one is still there, and the next
+        ' session goes on with the accounts that haven't got their values.
+        waiting.Append(endOld())
+        Registry.writeAll(waiting)
     end sub
 
     function oldKeys() as object
@@ -169,15 +183,15 @@ namespace AccountSettings
         return false
     end function
 
-    ' One Flush: the old values are gone exactly when it is known that they
-    ' were handed out. False when it did not stick.
-    function endOld() as boolean
-        sec = CreateObject("roRegistrySection", "settings")
+    ' The old values are gone exactly when it is known that they were handed
+    ' out.
+    function endOld() as object
+        changes = []
         for each key in oldKeys()
-            sec.Delete(key)
+            changes.push({ section: "settings", key: key, value: invalid })
         end for
-        if not sec.Write(UPGRADED_KEY, "true") then return false
-        return sec.Flush()
+        changes.push({ section: "settings", key: UPGRADED_KEY, value: "true" })
+        return changes
     end function
 
     ' The old stamps, as far as they say something about what every account is
@@ -197,27 +211,23 @@ namespace AccountSettings
         return seen
     end function
 
-    ' An account's marks go last and say that it has its values: it is left
-    ' alone from then on, with what was changed since. isLast: there is no
-    ' other try, so what fits is all there will be.
-    function handOut(accounts as object, old as object, seen as object, isLast as boolean) as boolean
-        done = true
-        for each account in accounts
-            if read(account, STAMPS_KEY) = ""
-                ok = true
-                for each v in old
-                    if v.key = ROWS_KEY
-                        config = ParseJSON(v.value)
-                        if type(config) = "roArray" and not saveRows(account, config) then ok = false
-                    else if not write(account, v.key, v.value)
-                        ok = false
-                    end if
-                end for
-                if ok or isLast then ok = saveMarks(account, {}, seen) and ok
-                if not ok then done = false
+    ' What gives an account the old values. Its marks say that it has them, and
+    ' it is left alone from then on; what it changed itself before that (a
+    ' stamp) stays.
+    function handOut(account as string, old as object, seen as object) as object
+        changes = []
+        own = marks(account)
+        if own.seen.Count() > 0 then return changes
+        for each v in old
+            if v.key = ROWS_KEY
+                config = ParseJSON(v.value)
+                if type(config) = "roArray" and not own.stamps.DoesExist("homeRows") and not own.stamps.DoesExist("sideMenu") then changes.push(rowsChange(account, config))
+            else if not own.stamps.DoesExist(v.shared)
+                changes.push(change(account, v.key, v.value))
             end if
         end for
-        return done
+        changes.push(marksChange(account, own.stamps, seen))
+        return changes
     end function
 
 end namespace
