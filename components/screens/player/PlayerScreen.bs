@@ -2087,9 +2087,7 @@ sub selectViewMode(value as integer)
     if value = VIEW_MODE_USE_FOR_ALL
         ' Saving the active mode as the default makes the session pick
         ' redundant; clearing it keeps a later Settings change effective.
-        AppSettings.write("defaultViewMode", ViewMode.key(currentViewMode()))
-        SettingsSyncLocal.recordChange("defaultViewMode")
-        m.global.sessionViewMode = ""
+        if SettingsSyncLocal.choose("defaultViewMode", ViewMode.key(currentViewMode())) then m.global.sessionViewMode = ""
     else
         m.global.sessionViewMode = ViewMode.key(value)
     end if

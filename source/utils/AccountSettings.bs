@@ -1,26 +1,27 @@
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/ServerKind.bs"
+import "pkg:/source/utils/RailItems.bs"
+import "pkg:/source/utils/SettingsSync.bs"
 
 ' The settings each person has of their own on this Roku: the synced ones
 ' (SettingsSync.specs), the Home & Side Menu config and the settings sync
 ' stamps. One value for the device showed, and wrote, one person's choices as
 ' the next one's.
 '
-' Registry section "accountSettings", key "<setting>|<user>@<server>". A
-' setting an account never chose reads as "", the default, even when somebody
-' else chose it here.
-'
-' Before this there was one value per setting, in the section "settings",
-' and nobody knows whose. The accounts saved then (INHERIT_KEY) keep reading
-' those until they choose their own; the stamps from then are dropped, so
-' nothing is written to an account until somebody changes it there.
+' Registry section "accountSettings" (Registry.SETTINGS), key
+' "<setting>|<account>", where an account is a short number made of the server
+' and the user (accountOf). The registry is small, so only what differs from
+' the default is kept, and the config goes in packed (RailItems.packed).
+' A login that is removed keeps its settings for when it comes back, until the
+' registry needs the room (Registry.makeRoom).
 namespace AccountSettings
 
-    const SECTION = "accountSettings"
-    const INHERIT_KEY = "settingsInheritedBy"
     const ROWS_KEY = "homeRowOrder"
     const STAMPS_KEY = "settingsSyncStamps"
-    ' SettingsSync.specs' registry keys (AccountSettingsTests holds the two
+    ' Set once the values from before settings were kept per account have been
+    ' handed to the accounts there were.
+    const UPGRADED_KEY = "settingsPerAccount"
+    ' SettingsSync.specs' registry keys (SettingsAccountsTests holds the two
     ' together): a string, since every clock time drawn asks.
     const KEYS = "|autoPlayNextEpisode|autoSkipIntro|autoSkipCredits|resumeThresholdSeconds|forceDirectPlay|subtitlesDefaultOn|preferredAudioLanguage|preferredSubtitleLanguage|tvShuffleMode|defaultViewMode|showQualityBadges|showReviewRatings|useEpisodeRatings|use24HourTime|homeRowOrder|"
 
@@ -28,48 +29,56 @@ namespace AccountSettings
         return Instr(1, KEYS, "|" + key + "|") > 0
     end function
 
-    ' A Plex server is known by its saved entry (its address changes), a
-    ' Jellyfin one by its address, so signing out and in again is no change.
-    function accountOf(kind as string, serverId as string, serverUrl as string, userId as string) as string
+    ' A Jellyfin server is known by its address and a Plex one by its machine
+    ' id, neither by the saved entry, so signing out and in again is no
+    ' change. "" for nobody.
+    function accountOf(kind as string, machineId as string, serverUrl as string, userId as string) as string
         if userId = "" then return ""
-        return userId + "@" + ServerKind.hiddenServerKey(kind, serverId, serverUrl)
+        if kind = "plex" then return shortId(userId + "@plex:" + machineId)
+        return shortId(userId + "@" + serverUrl)
     end function
 
-    ' Whoever is signed in now, "" for nobody.
-    function current() as string
-        return accountOf(Registry.getServerKind(), Registry.read("servers", "activeId"), Registry.getServerUrl(), Registry.getUserId())
+    function accountOfLogin(entry as dynamic) as string
+        if type(entry) <> "roAssociativeArray" then return ""
+        return accountOf(ServerKind.kindOf(entry), ServerKind.text(entry.machineId), ServerKind.text(entry.url), ServerKind.text(entry.userId))
     end function
 
-    function saved(logins as object) as object
-        out = []
-        for each s in logins
-            account = accountOf(ServerKind.kindOf(s), ServerKind.text(s.id), ServerKind.text(s.url), ServerKind.text(s.userId))
-            if account <> "" then out.push(account)
+    ' At most 14 digits: every key ends in it, and a user id with an address
+    ' is five times that.
+    function shortId(name as string) as string
+        n& = 0
+        for i = 1 to Len(name)
+            n& = (n& * 131 + Asc(Mid(name, i, 1))) mod 99999999999973&
         end for
-        return out
+        return n&.ToStr()
     end function
 
-    function read(account as string, key as string) as string
-        own = key + "|" + account
-        sec = CreateObject("roRegistrySection", SECTION)
-        ' An empty value is a choice too (a language back on Default).
-        if sec <> invalid and sec.Exists(own) then return sec.Read(own)
-        if key <> STAMPS_KEY and inherits(account) then return Registry.read("settings", key)
+    ' Whose settings the app is showing: the account MainScene entered. Worked
+    ' out from the active login before that.
+    function current() as string
+        if m.global <> invalid and m.global.hasField("settingsAccount") and m.global.settingsAccount <> "" then return m.global.settingsAccount
+        kind = Registry.getServerKind()
+        if kind <> "plex" then return accountOf(kind, "", Registry.getServerUrl(), Registry.getUserId())
+        logins = Registry.readJson("servers", "list")
+        if type(logins) <> "roArray" then return ""
+        activeId = Registry.read("servers", "activeId")
+        for each s in logins
+            if type(s) = "roAssociativeArray" and s.id = activeId then return accountOfLogin(s)
+        end for
         return ""
     end function
 
-    function write(account as string, key as string, value as string) as boolean
-        return Registry.write(SECTION, key + "|" + account, value)
-    end function
-
-    ' Nobody signed in yet reads as before, and so does everybody until
-    ' upgrade() has run.
-    function inherits(account as string) as boolean
-        if account = "" then return true
-        list = Registry.readJson("settings", INHERIT_KEY)
-        if type(list) <> "roArray" then return true
-        return contains(list, account)
-    end function
+    ' MainScene, as a session starts and before anything is synced: these are
+    ' `account`'s settings from here. logins: every saved one.
+    sub enter(account as string, logins as object)
+        accounts = [account]
+        for each s in logins
+            a = accountOfLogin(s)
+            if a <> "" and not contains(accounts, a) then accounts.push(a)
+        end for
+        Registry.write("settings", Registry.LOGINS_KEY, accounts.Join(","))
+        upgrade(accounts)
+    end sub
 
     function contains(list as object, account as string) as boolean
         for each a in list
@@ -78,38 +87,105 @@ namespace AccountSettings
         return false
     end function
 
-    ' Once, at the first session after the update, before anything is synced.
-    ' The old values stay where they are.
-    sub upgrade(accounts as object)
-        if Registry.read("settings", INHERIT_KEY) <> "" then return
-        Registry.deleteKey("settings", STAMPS_KEY)
-        Registry.deleteKey("settings", "settingsSyncSeeded")
-        Registry.writeJson("settings", INHERIT_KEY, accounts)
-    end sub
+    ' "" for a setting this account has at its default.
+    function read(account as string, key as string) as string
+        return Registry.read(Registry.SETTINGS, key + "|" + account)
+    end function
 
-    ' What is kept for logins no longer saved goes: the channel has 32 KB.
-    sub prune(accounts as object)
-        sec = CreateObject("roRegistrySection", SECTION)
-        if sec = invalid then return
-        changed = false
-        for each key in sec.GetKeyList()
-            if not contains(accounts, key.Mid(Instr(1, key, "|")))
-                sec.Delete(key)
-                changed = true
-            end if
-        end for
-        if changed then sec.Flush()
-    end sub
+    ' False when it could not be kept.
+    function write(account as string, key as string, value as string) as boolean
+        own = key + "|" + account
+        if value = "" or value = SettingsSync.defaultValue(key)
+            Registry.deleteKey(Registry.SETTINGS, own)
+            return true
+        end if
+        if Registry.read(Registry.SETTINGS, own) = value then return true
+        return Registry.write(Registry.SETTINGS, own, value)
+    end function
 
-    ' The Home & Side Menu config as stored, or invalid without one.
+    ' The Home & Side Menu config, or invalid without one.
     function rows(account as string) as dynamic
         raw = read(account, ROWS_KEY)
         if raw = "" then return invalid
-        return ParseJSON(raw)
+        return RailItems.unpacked(ParseJSON(raw))
     end function
 
     function saveRows(account as string, config as object) as boolean
-        return write(account, ROWS_KEY, FormatJSON(config))
+        return write(account, ROWS_KEY, FormatJSON(RailItems.packed(config)))
+    end function
+
+    ' { stamps, seen } (SettingsSync.reconcile), each a map of shared key to
+    ' time.
+    function marks(account as string) as object
+        return SettingsSync.decodeMarks(read(account, STAMPS_KEY))
+    end function
+
+    function saveMarks(account as string, stamps as object, seen as object) as boolean
+        return write(account, STAMPS_KEY, SettingsSync.encodeMarks(stamps, seen))
+    end function
+
+    ' ---------- From before settings were kept per account ----------
+
+    ' Once. There was one value per setting, in the section "settings", and
+    ' nobody knows whose. Every account the Roku has (accounts, the current
+    ' one first) goes on seeing them, but their stamps stop being stamps, so
+    ' none is written to anybody's account. They stay as what was seen where
+    ' it is known whose they are, so an entry this Roku had already passed
+    ' over does not change it now.
+    sub upgrade(accounts as object)
+        if Registry.read("settings", UPGRADED_KEY) <> "" then return
+        old = []
+        for each s in SettingsSync.specs()
+            v = Registry.read("settings", s.local)
+            if v <> "" and s.kind <> "menu" then old.push({ key: s.local, value: v })
+        end for
+        seen = seenBefore(accounts.Count() > 1)
+        done = handOut(accounts, old, seen)
+        sec = CreateObject("roRegistrySection", "settings")
+        if sec = invalid then return
+        ' One Flush: the old values are gone exactly when they are handed out.
+        for each v in old
+            sec.Delete(v.key)
+        end for
+        sec.Delete(STAMPS_KEY)
+        sec.Delete("settingsSyncSeeded")
+        sec.Write(UPGRADED_KEY, "true")
+        sec.Flush()
+        ' No room for both copies: again, now that the old one is gone.
+        if not done then handOut(accounts, old, seen)
+    end sub
+
+    ' The old stamps, as far as they say something about what every account is
+    ' shown. With several logins a dated one may be another person's change,
+    ' and what an account has stored wins over it.
+    function seenBefore(isShared as boolean) as object
+        seen = {}
+        if not isShared
+            stamps = SettingsSync.decodeStamps(Registry.read("settings", STAMPS_KEY))
+            if stamps <> invalid then seen = stamps
+        end if
+        ' A value set here never gave way to an entry that only says how a
+        ' setting was before sync, whoever's it is.
+        for each s in SettingsSync.specs()
+            if Registry.read("settings", s.local) <> "" and not seen.DoesExist(s.key) then seen[s.key] = SettingsSync.longOf("1")
+        end for
+        return seen
+    end function
+
+    function handOut(accounts as object, old as object, seen as object) as boolean
+        ok = true
+        for each account in accounts
+            if not saveMarks(account, {}, seen) then ok = false
+            for each v in old
+                if v.key = ROWS_KEY
+                    config = ParseJSON(v.value)
+                    if type(config) = "roArray" and not saveRows(account, config) then ok = false
+                else if not write(account, v.key, v.value)
+                    ok = false
+                end if
+            end for
+        end for
+        return ok
     end function
 
 end namespace

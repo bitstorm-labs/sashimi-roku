@@ -27,6 +27,8 @@ sub init()
     m.global.addFields({
         serverUrl: ""
         serverKind: "jellyfin"
+        ' Whose settings are shown (AccountSettings.current).
+        settingsAccount: ""
         authToken: ""
         userId: ""
         deviceId: ""
@@ -713,14 +715,12 @@ end sub
 ' Whoever is signed in now has settings of their own (AccountSettings): the
 ' ones the app mirrors into m.global become theirs, before Home is built.
 sub enterAccount()
+    entered = m.global.settingsAccount
+    m.global.settingsAccount = ""
     account = AccountSettings.current()
-    accounts = AccountSettings.saved(Servers.getAll())
-    ' A full registry can leave the login that was just made out of the list.
-    accounts.push(account)
-    AccountSettings.upgrade(accounts)
-    AccountSettings.prune(accounts)
-    if m.settingsAccount = account then return
-    m.settingsAccount = account
+    m.global.settingsAccount = account
+    AccountSettings.enter(account, Servers.getAll())
+    if entered = account then return
     readMirroredSettings()
     m.global.sessionViewMode = ""
 end sub
@@ -910,6 +910,7 @@ end sub
 ' kind "jellyfin". A kind or token left over from a Plex server sent the next
 ' Jellyfin sign-in to Plex, or the Plex token along with it.
 sub onSignOut()
+    m.global.settingsAccount = ""
     if not hasSavedSession() then restoreSession()
     showAuthScreen()
 end sub

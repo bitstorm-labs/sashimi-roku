@@ -18,13 +18,11 @@ namespace AppSettings
         return v
     end function
 
-    sub write(key as string, value as string)
-        if AccountSettings.isPerAccount(key)
-            AccountSettings.write(AccountSettings.current(), key, value)
-        else
-            Registry.write("settings", key, value)
-        end if
-    end sub
+    ' False when it could not be kept.
+    function write(key as string, value as string) as boolean
+        if AccountSettings.isPerAccount(key) then return AccountSettings.write(AccountSettings.current(), key, value)
+        return Registry.write("settings", key, value)
+    end function
 
     ' 0 = Auto; otherwise the Maximum Bitrate cap in bits/sec. The registry
     ' key keeps its Mbps name and unit for installs that already wrote it.

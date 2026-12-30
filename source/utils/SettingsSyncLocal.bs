@@ -1,4 +1,5 @@
 import "pkg:/source/utils/AccountSettings.bs"
+import "pkg:/source/utils/AppSettings.bs"
 import "pkg:/source/utils/RailItems.bs"
 import "pkg:/source/utils/Registry.bs"
 import "pkg:/source/utils/SettingsSync.bs"
@@ -49,13 +50,23 @@ namespace SettingsSyncLocal
     ' changed one has none, and nothing is written to it: what this Roku shows
     ' it may be the default, or from before settings were kept per account.
     function stamps(account as string) as object
-        stored = SettingsSync.decodeStamps(AccountSettings.read(account, AccountSettings.STAMPS_KEY))
-        if stored = invalid then return {}
-        return stored
+        return AccountSettings.marks(account).stamps
     end function
 
-    sub saveStamps(account as string, map as object)
-        AccountSettings.write(account, AccountSettings.STAMPS_KEY, SettingsSync.encodeStamps(map))
+    function saveStamps(account as string, map as object) as boolean
+        return AccountSettings.saveMarks(account, map, AccountSettings.marks(account).seen)
+    end function
+
+    ' A setting this device's person chose: kept, stamped and pushed. False,
+    ' and said, when this Roku has no room for it.
+    function choose(localKey as string, value as string) as boolean
+        ok = AppSettings.write(localKey, value)
+        if ok then recordChange(localKey) else sayFull()
+        return ok
+    end function
+
+    sub sayFull()
+        m.global.toastMessage = { message: tr("Couldn't save that. This Roku's storage for apps is full.") }
     end sub
 
     ' Call after writing a setting this device's person chose. Unsynced keys
@@ -80,7 +91,7 @@ namespace SettingsSyncLocal
             map = change.stamps
             request = change.request
         end for
-        saveStamps(account, map)
+        if not saveStamps(account, map) then sayFull()
         if request then requestSync()
     end sub
 

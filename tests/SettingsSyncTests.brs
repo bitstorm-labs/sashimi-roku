@@ -13,6 +13,7 @@ sub main()
     testEntries(t)
     testValues(t)
     testStamps(t)
+    testSeen(t)
     testReconcile(t)
     testLayout(t)
     testBody(t)
@@ -278,10 +279,32 @@ end sub
 sub testStamps(t as object)
     eq(t, "absent", SettingsSync_decodeStamps(""), invalid)
     eq(t, "corrupt", SettingsSync_decodeStamps("{nope"), invalid)
-    s = SettingsSync_decodeStamps(SettingsSync_encodeStamps({ autoSkipIntro: SettingsSync_longOf("1762963200000"), homeRows: L(1) }))
+    s = SettingsSync_decodeStamps("{""autoSkipIntro"":""1762963200000"",""homeRows"":""1""}")
     eq(t, "round trip big", stampStr(s, "autoSkipIntro"), "1762963200000")
     eq(t, "round trip 1", stampStr(s, "homeRows"), "1")
     eq(t, "empty map is not absent", type(SettingsSync_decodeStamps("{}")), "roAssociativeArray")
+
+    raw = SettingsSync_encodeMarks({ autoSkipIntro: SettingsSync_longOf("1762963200000"), sideMenu: L(7) }, { autoSkipIntro: L(5), homeRows: L(1) })
+    ' As stored on Rokus: the letters are places in specs() and never change.
+    eq(t, "marks as stored", raw, "b1762963200000,O1,p7")
+    marks = SettingsSync_decodeMarks(raw)
+    eq(t, "marks: stamps", stampStr(marks.stamps, "autoSkipIntro") + " " + stampStr(marks.stamps, "sideMenu") + " " + stampStr(marks.stamps, "homeRows"), "1762963200000 7 none")
+    eq(t, "marks: seen", stampStr(marks.seen, "homeRows") + " " + stampStr(marks.seen, "autoSkipIntro"), "1 none")
+    eq(t, "no marks", SettingsSync_decodeMarks("").stamps.Count() + SettingsSync_decodeMarks("?,b,zz9").seen.Count(), 0)
+end sub
+
+' V12 to V14: what an earlier version saw only decides what is news.
+sub testSeen(t as object)
+    remote = { autoSkipIntro: "{""v"":true,""t"":200}" }
+    r = SettingsSync_reconcile({ autoSkipIntro: "false" }, invalid, {}, remote, { autoSkipIntro: L(200) })
+    eq(t, "V12 passed over before", r.apply.Count(), 0)
+    r = SettingsSync_reconcile({ autoSkipIntro: "false" }, invalid, {}, remote, { autoSkipIntro: L(199) })
+    eq(t, "V13 news", r.apply.Count(), 1)
+    r = SettingsSync_reconcile({ autoSkipIntro: "false" }, invalid, {}, remote, { autoSkipIntro: L(300) })
+    eq(t, "V14 newer here but not known to be this account's", r.apply.Count(), 0)
+    eq(t, "V14 not written", writeKeys(r), "")
+    r = SettingsSync_reconcile({ autoSkipIntro: "false" }, invalid, {}, {}, { autoSkipIntro: L(300) })
+    eq(t, "V14 nor where nothing is stored", writeKeys(r), "")
 end sub
 
 ' ---------- Reconcile ----------

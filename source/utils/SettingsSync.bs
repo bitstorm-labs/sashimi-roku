@@ -24,7 +24,8 @@ namespace SettingsSync
     const LAYOUT_LOCAL_KEY = "homeRowOrder"
 
     ' Every synced setting: its shared key, the Roku registry key, the kind of
-    ' value, and the default an unset registry key reads as (AppSettings).
+    ' value, and the default an unset registry key reads as (AppSettings). A
+    ' new one goes at the end: stored stamps know them by place (encodeMarks).
     function specs() as object
         return [
             { key: "autoPlayNextEpisode", local: "autoPlayNextEpisode", kind: "bool", def: "true" }
@@ -183,13 +184,37 @@ namespace SettingsSync
         return out
     end function
 
-    ' Values as digit strings, for the same reason as encodeEntry.
-    function encodeStamps(stamps as object) as string
-        out = {}
-        for each k in stamps
-            out[k] = stamps[k].ToStr()
+    ' Both of an account's maps in one short string, "a1762963200000,B1": the
+    ' key's place in specs() as a letter (so a new spec goes at the end), a
+    ' capital for what was only seen. A key with a stamp needs no seen.
+    function encodeMarks(stamps as object, seen as object) as string
+        out = []
+        i = 0
+        for each s in specs()
+            if stamps.DoesExist(s.key)
+                out.Push(Chr(97 + i) + stamps[s.key].ToStr())
+            else if seen.DoesExist(s.key)
+                out.Push(Chr(65 + i) + seen[s.key].ToStr())
+            end if
+            i++
         end for
-        return FormatJson(out)
+        return out.Join(",")
+    end function
+
+    function decodeMarks(raw as string) as object
+        out = { stamps: {}, seen: {} }
+        all = specs()
+        for each part in raw.Split(",")
+            t = longOf(Mid(part, 2))
+            if t = invalid then continue for
+            code = Asc(part)
+            if code >= 97 and code < 97 + all.Count()
+                out.stamps[all[code - 97].key] = t
+            else if code >= 65 and code < 65 + all.Count()
+                out.seen[all[code - 65].key] = t
+            end if
+        end for
+        return out
     end function
 
     ' Which layout keys an edit of homeRowOrder changed, before -> after:
@@ -238,12 +263,15 @@ namespace SettingsSync
     ' One read, then per key: a newer remote value that is valid here is
     ' applied (taking the remote t); a newer local stamp, or a local stamp the
     ' server has no entry for, goes into one write; equal times do nothing.
+    ' seen stands in for a missing stamp in the first rule only: how far an
+    ' earlier version had got with a key whose change is not known to be this
+    ' account's. It decides what is news and is never a reason to write.
     ' An unreadable or unknown remote value is left alone, never overwritten
     ' on that account. Returns { apply: [{ key, local, value, t }], writes:
     ' { sharedKey: entry string }, stamps }; a layout's value is the whole new
     ' homeRowOrder config. With no local row config yet (Home has not loaded)
     ' the layout waits for Home's own reconcile.
-    function reconcile(local as object, layoutConfig as dynamic, stamps as object, customPrefs as dynamic) as object
+    function reconcile(local as object, layoutConfig as dynamic, stamps as object, customPrefs as dynamic, seen = {} as object) as object
         remote = {}
         if type(customPrefs) = "roAssociativeArray" then remote = customPrefs
         newStamps = {}
@@ -259,7 +287,7 @@ namespace SettingsSync
             entry = invalid
             if present then entry = decodeEntry(remote[s.key])
             if present and entry = invalid then continue for
-            if entry <> invalid and (localT = invalid or entry.t > localT)
+            if entry <> invalid and isNews(entry.t, localT, seen, s.key)
                 value = localFromShared(s, entry.v)
                 if value <> invalid
                     apply.Push({ key: s.key, local: s.local, value: value, t: entry.t })
@@ -272,8 +300,13 @@ namespace SettingsSync
                 if json <> invalid then writes[s.key] = encodeEntry(json, localT)
             end if
         end for
-        if hasConfig then reconcileLayouts(layoutConfig, stamps, remote, apply, writes, newStamps)
+        if hasConfig then reconcileLayouts(layoutConfig, stamps, remote, apply, writes, newStamps, seen)
         return { apply: apply, writes: writes, stamps: newStamps }
+    end function
+
+    function isNews(t as dynamic, stamp as dynamic, seen as object, key as string) as boolean
+        if stamp <> invalid then return t > stamp
+        return not seen.DoesExist(key) or t > seen[key]
     end function
 
     ' homeRows and sideMenu both live in homeRowOrder, so they are decided
@@ -282,10 +315,10 @@ namespace SettingsSync
     ' rows' relative order (the older one still places what the newer one
     ' lacks, and menu-only entries keep sideMenu's places, since a homeRows
     ' layout only moves rows). That holds against a key applied earlier too:
-    ' its local stamp stands for it. Writes are made from the result.
-    sub reconcileLayouts(config as object, stamps as object, remote as object, apply as object, writes as object, newStamps as object)
-        hr = layoutDecision("homeRows", stamps, remote)
-        sm = layoutDecision("sideMenu", stamps, remote)
+    ' its local stamp (or how far it was seen) stands for it. Writes are made from the result.
+    sub reconcileLayouts(config as object, stamps as object, remote as object, apply as object, writes as object, newStamps as object, seen as object)
+        hr = layoutDecision("homeRows", stamps, remote, seen)
+        sm = layoutDecision("sideMenu", stamps, remote, seen)
         if hr.skip and sm.skip then return
         out = config
         if hr.apply and sm.apply
@@ -296,10 +329,10 @@ namespace SettingsSync
             end if
         else if sm.apply
             out = applySideMenu(config, sm.value)
-            if hr.localT <> invalid and hr.localT > sm.t then out = applyLayout(out, localLayout(config))
+            if hr.knownT <> invalid and hr.knownT > sm.t then out = applyLayout(out, localLayout(config))
         else if hr.apply
             out = applyLayout(config, hr.value)
-            if sm.localT <> invalid and sm.localT > hr.t then out = applySideMenu(out, localSideMenu(config))
+            if sm.knownT <> invalid and sm.knownT > hr.t then out = applySideMenu(out, localSideMenu(config))
         end if
         for each d in [hr, sm]
             if d.apply
@@ -322,9 +355,11 @@ namespace SettingsSync
     ' (ours newer, or none remote), else nothing. An entry that can't be read
     ' at all is skipped, as for every key; a readable entry whose value isn't
     ' a layout is never applied, but is overwritten by a newer local value.
-    function layoutDecision(key as string, stamps as object, remote as object) as object
-        d = { key: key, apply: false, write: false, skip: true, value: invalid, t: invalid, localT: invalid }
+    function layoutDecision(key as string, stamps as object, remote as object, seen as object) as object
+        d = { key: key, apply: false, write: false, skip: true, value: invalid, t: invalid, localT: invalid, knownT: invalid }
         if stamps.DoesExist(key) then d.localT = stamps[key]
+        d.knownT = d.localT
+        if d.knownT = invalid and seen.DoesExist(key) then d.knownT = seen[key]
         present = remote.DoesExist(key) and remote[key] <> invalid
         entry = invalid
         if present then entry = decodeEntry(remote[key])
@@ -333,7 +368,7 @@ namespace SettingsSync
             if key = "homeRows" then d.value = decodeLayout(entry.v) else d.value = decodeSideMenu(entry.v)
             d.t = entry.t
         end if
-        if entry <> invalid and (d.localT = invalid or entry.t > d.localT)
+        if entry <> invalid and (d.knownT = invalid or entry.t > d.knownT)
             d.apply = d.value <> invalid
         else if d.localT <> invalid and (entry = invalid or d.localT > entry.t)
             d.write = true
@@ -423,14 +458,14 @@ namespace SettingsSync
     ' order and on flag; a row it doesn't name stays right after the row it
     ' follows here now; ids this device doesn't have are skipped. Entries
     ' with no Home row (and their side-menu `rail` flags) keep their places.
-    function applyLayout(config as object, layout as object) as object
+    function applyLayout(config as object, wanted as object) as object
         ids = []
         for each c in config
             ids.Push(sharedId(c))
         end for
-        out = reorder(config, ids, layout)
+        out = reorder(config, ids, wanted)
         flags = {}
-        for each e in layout
+        for each e in wanted
             if not flags.DoesExist(e.id) then flags[e.id] = e.on
         end for
         for i = 0 to out.Count() - 1

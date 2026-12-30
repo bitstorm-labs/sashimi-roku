@@ -6,6 +6,9 @@
 ' them off-device.
 namespace RailItems
 
+    ' How Home names a library's row, in English whatever the language.
+    const LIBRARY_PREFIX = "Recently Added "
+
     ' Rows that are also rail destinations: a library, SashimiTV and Requests
     ' (Seerr), plus four destinations with no Home row: Search, the Lists page
     ' (shared lists), the Watchlist page and the admin Dashboard. The hero,
@@ -78,9 +81,8 @@ namespace RailItems
         if k = "" or entry.name = invalid or GetInterface(entry.name, "ifString") = invalid then return ""
         ' Home saves a library row as "Recently Added <library>" in English
         ' (the name is stored and synced); show it in the viewer's language.
-        prefix = "Recently Added "
-        if k = "library" and Left(entry.name, Len(prefix)) = prefix
-            return tr("Recently Added %1").Replace("%1", Mid(entry.name, Len(prefix) + 1))
+        if k = "library" and Left(entry.name, Len(LIBRARY_PREFIX)) = LIBRARY_PREFIX
+            return tr("Recently Added %1").Replace("%1", Mid(entry.name, Len(LIBRARY_PREFIX) + 1))
         end if
         return entry.name
     end function
@@ -417,6 +419,83 @@ namespace RailItems
         end for
         if at >= config.count() then result.push(entry)
         return result
+    end function
+
+    ' The config as it is stored, a third of its size: a string per entry,
+    ' "l:<library id>:<name>", "i:<list id>:<name>" or a built-in's kind, after
+    ' "!" when it is off on Home and "~" when it is off in the menu. An entry
+    ' this doesn't know goes in as it is.
+    function packed(config as object) as object
+        out = []
+        known = builtInEntries()
+        for each c in config
+            k = kindOf(c)
+            e = ""
+            if k = "library" and isText(c.libraryId)
+                name = ""
+                if isText(c.name) then name = c.name
+                if Left(name, Len(LIBRARY_PREFIX)) = LIBRARY_PREFIX then name = Mid(name, Len(LIBRARY_PREFIX) + 1)
+                e = "l:" + c.libraryId + ":" + name
+            else if k = "list" and isText(c.listId)
+                e = "i:" + c.listId + ":"
+                if isText(c.name) then e = e + c.name
+            else if known.DoesExist(k)
+                e = k
+            end if
+            if e <> ""
+                if not flagOn(c.rail) then e = "~" + e
+                if not flagOn(c.visible) then e = "!" + e
+                out.push(e)
+            else if type(c) = "roAssociativeArray"
+                out.push(c)
+            end if
+        end for
+        return out
+    end function
+
+    function unpacked(stored as dynamic) as dynamic
+        if type(stored) <> "roArray" then return invalid
+        out = []
+        known = builtInEntries()
+        for each e in stored
+            if type(e) = "roAssociativeArray" then out.push(e)
+            if not isText(e) then continue for
+            offHome = Left(e, 1) = "!"
+            if offHome then e = Mid(e, 2)
+            offMenu = Left(e, 1) = "~"
+            if offMenu then e = Mid(e, 2)
+            kind = Left(e, 2)
+            c = known[e]
+            if kind = "l:" or kind = "i:"
+                rest = Mid(e, 3)
+                at = Instr(1, rest, ":")
+                if at < 2 then continue for
+                id = Left(rest, at - 1)
+                name = Mid(rest, at + 1)
+                if kind = "l:"
+                    c = { id: "library_" + id, kind: "library", libraryId: id, name: LIBRARY_PREFIX + name, visible: true }
+                else
+                    c = { id: "list_" + id, kind: "list", listId: id, name: name, visible: true }
+                end if
+            end if
+            if c = invalid then continue for
+            if offHome then c.visible = false
+            if offMenu then c.rail = false
+            out.push(c)
+        end for
+        return out
+    end function
+
+    function builtInEntries() as object
+        out = {}
+        for each c in defaults()
+            out[c.kind] = c
+        end for
+        return out
+    end function
+
+    function isText(v as dynamic) as boolean
+        return v <> invalid and GetInterface(v, "ifString") <> invalid and v <> ""
     end function
 
     function searchEntry() as object

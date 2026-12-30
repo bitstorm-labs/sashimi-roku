@@ -200,13 +200,25 @@ class UrlTransfer extends Component {
 }
 
 // ---------- the registry ----------
-let registry = {};
+// Unlimited unless a test says how much it holds (rig.room), counted as
+// Roku can store it at worst: every byte of the names, keys and values, and
+// 4 more for each key.
+let registry = {}, room = Infinity, reads = 0;
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
+const used = () => Object.entries(registry).reduce((sum, [name, sec]) => sum + bytes(name)
+    + Object.entries(sec).reduce((n, [k, v]) => n + bytes(k) + bytes(v) + 4, 0), 0);
 class RegistrySection extends Component {
     constructor(name) {
         const sec = () => (registry[name] ||= {});
         super('roRegistrySection', [
-            ['read', 's', (_, k) => str(sec()[k.value] ?? '')],
-            ['write', 'ss', (_, k, v) => { sec()[k.value] = v.value; return BrsBoolean.True; }],
+            ['read', 's', (_, k) => { reads++; return str(sec()[k.value] ?? ''); }],
+            ['write', 'ss', (_, k, v) => {
+                const before = sec()[k.value];
+                sec()[k.value] = v.value;
+                if (used() <= room) return BrsBoolean.True;
+                if (before === undefined) delete sec()[k.value]; else sec()[k.value] = before;
+                return BrsBoolean.False;
+            }],
             ['exists', 's', (_, k) => BrsBoolean.from(k.value in sec())],
             ['delete', 's', (_, k) => { delete sec()[k.value]; return BrsBoolean.True; }],
             ['getKeyList', '', () => new RoArray(Object.keys(sec()).map(str))],
@@ -385,7 +397,7 @@ function runTask(interpreter, node) {
 const rigMethods = [
     // reset(): no routes, requests, stored values, tasks or m.global; a plain device.
     ['reset', '', () => {
-        routes = []; sent = []; unexpected = []; registry = {}; tasks.length = 0;
+        routes = []; sent = []; unexpected = []; registry = {}; room = Infinity; tasks.length = 0;
         device = { ...plainDevice }; process.env.TZ = 'UTC'; said = []; uuids = 0; now = 0;
         T.mGlobal.getFields().clear();
     }],
@@ -440,6 +452,11 @@ const rigMethods = [
     ['unexpected', '', () => str(unexpected.join('\n'))],
     ['global', '', () => T.mGlobal],
     ['stored', 'ss', (_, section, key) => str(registry[section.value]?.[key.value] ?? '')],
+    // room(bytes): the registry holds no more than this; Write says false past
+    // it. used(): what it holds now. reads(): how often it was read.
+    ['room', 'i', (_, n) => { room = n.getValue(); }],
+    ['reads', '', () => new Int32(reads)],
+    ['used', '', () => new Int32(used())],
     ['store', 'sss', (_, section, key, value) => { (registry[section.value] ||= {})[key.value] = value.value; }],
 ];
 

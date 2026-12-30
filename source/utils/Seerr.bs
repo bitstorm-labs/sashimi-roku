@@ -268,7 +268,7 @@ namespace Seerr
     end function
 
     ' The confirmed addresses after the viewer says yes to `address`: kept
-    ' once, newest last, the last few only (a registry value, 32 KB in all).
+    ' once, newest last, the last few only (a registry value, and there is little room).
     function trustedAfter(trusted as dynamic, address as string) as object
         out = []
         if isArr(trusted)

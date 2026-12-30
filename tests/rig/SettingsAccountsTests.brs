@@ -10,11 +10,20 @@ sub main()
     testOfflineChange(t)
     testSwitchInFlight(t)
     testUpgrade(t)
+    testUpgradeAlone(t)
+    testUpgradeFromBeforeSync(t)
     testUpgradeThenNewLogin(t)
     testEmptyChoice(t)
     testRows(t)
-    testRemovedLogin(t)
     testSignOutAndIn(t)
+    testSignOutAndInUnsent(t)
+    testPlexSignOutAndIn(t)
+    testSixLoginsFit(t)
+    testSignInNeverLost(t)
+    testSettingThatDoesNotFit(t)
+    testUpgradeInAFullRegistry(t)
+    testDefaultsTakeNoRoom(t)
+    testReadCost(t)
     testPlex(t)
     testSyncOff(t)
     testKeyList(t)
@@ -25,6 +34,10 @@ end sub
 
 function login(id as string) as object
     return { id: id, name: "https://" + id + ".test", url: "https://" + id + ".test", token: "tok-" + id, userId: "user-" + id, userName: id }
+end function
+
+function accountOf(h as object, who as string) as string
+    return h.rig.call(h.settings, "AccountSettings_accountOfLogin", [login(who)])
 end function
 
 function plexLogin() as object
@@ -174,14 +187,47 @@ sub testUpgrade(t as object)
     h = household(oldInstall())
     sync(h)
     eq(t, "upgrade: ann keeps them", shown(h, "autoSkipIntro") + shown(h, "resumeThresholdSeconds"), "true600")
-    holds(h.rig, "bob", { resumeThresholdSeconds: entry("60", "1") })
+    holds(h.rig, "bob", { resumeThresholdSeconds: entry("60", "300"), autoSkipIntro: entry("false", "1") })
     switchTo(h, "bob")
     sync(h)
     eq(t, "upgrade: bob keeps them, his stored one wins", shown(h, "autoSkipIntro") + shown(h, "resumeThresholdSeconds"), "true60")
     eq(t, "upgrade: nothing written", written(h, "ann") + written(h, "bob"), "")
     choose(h, "autoSkipCredits", "true")
     sync(h)
-    eq(t, "upgrade: a change writes itself", Instr(1, written(h, "bob"), "autoSkipCredits=true") > 0 and Instr(1, written(h, "bob"), "autoSkipIntro") = 0, true)
+    eq(t, "upgrade: a change writes itself", written(h, "bob"), "autoSkipCredits=true,autoSkipIntro=false,resumeThresholdSeconds=60")
+end sub
+
+' Each device had seeded its own value at 1, and passed over the entry's ever
+' since: the update must not turn anything on this Roku round.
+sub testUpgradeAlone(t as object)
+    old = oldInstall()
+    old["homeRowOrder"] = FormatJson([{ id: "cw", kind: "cw", name: "Continue Watching", visible: false }, { id: "hero", kind: "hero", name: "Featured", visible: true }, { id: "lists", kind: "lists", name: "Lists", rail: false }])
+    old["settingsSyncStamps"] = FormatJson({ autoSkipIntro: "1", preferredAudioLanguage: "1", resumeThresholdSeconds: "6000", homeRows: "1", sideMenu: "5000" })
+    h = household(old, [login("ann")])
+    rows = "[{""id"":""hero"",""on"":false},{""id"":""continueWatching"",""on"":true}]"
+    menu = "[{""id"":""lists"",""menu"":true}]"
+    holds(h.rig, "ann", { autoSkipIntro: entry("false", "1"), preferredAudioLanguage: entry("""de""", "1"), resumeThresholdSeconds: entry("60", "5000"), homeRows: entry(rows, "1"), sideMenu: entry(menu, "5000") })
+    before = FormatJson(h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")]))
+    sync(h)
+    eq(t, "alone: the settings stay", shown(h, "autoSkipIntro") + shown(h, "preferredAudioLanguage") + shown(h, "resumeThresholdSeconds"), "truefi600")
+    eq(t, "alone: the rows stay", FormatJson(h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")])), before)
+    has(t, "alone: as they were", before, """visible"":false")
+    eq(t, "alone: what was seen is no reason to write", written(h, "ann"), "")
+    eq(t, "alone: the old copy is gone", h.rig.stored("settings", "homeRowOrder") + h.rig.stored("settings", "autoSkipIntro") + h.rig.stored("settings", "settingsSyncStamps"), "")
+
+    holds(h.rig, "ann", { autoSkipIntro: entry("false", "9000"), homeRows: entry(rows, "9000") })
+    sync(h)
+    eq(t, "alone: a change made elsewhere since arrives", shown(h, "autoSkipIntro"), "default")
+    hasNot(t, "alone: and its rows", Left(FormatJson(h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")])[1]), 200), """visible"":false")
+    eq(t, "alone: still nothing written", written(h, "ann"), "")
+end sub
+
+sub testUpgradeFromBeforeSync(t as object)
+    h = household({ autoSkipIntro: "true" }, [login("ann")])
+    holds(h.rig, "ann", { autoSkipIntro: entry("false", "1"), autoSkipCredits: entry("true", "1") })
+    sync(h)
+    eq(t, "before sync: what was set stays, what wasn't is taken", shown(h, "autoSkipIntro") + shown(h, "autoSkipCredits"), "truetrue")
+    eq(t, "before sync: nothing written", written(h, "ann"), "")
 end sub
 
 sub testUpgradeThenNewLogin(t as object)
@@ -207,39 +253,219 @@ end sub
 sub testRows(t as object)
     h = household()
     ann = [{ id: "cw", kind: "cw", visible: false }, { id: "hero", kind: "hero", visible: true }]
-    h.rig.call(h.settings, "AccountSettings_saveRows", ["user-ann@https://ann.test", ann])
+    h.rig.call(h.settings, "AccountSettings_saveRows", [accountOf(h, "ann"), ann])
     h.rig.call(h.settings, "SettingsSyncLocal_recordKeys", [["homeRows"]])
     switchTo(h, "bob")
     sync(h)
     eq(t, "rows: nothing of ann's to bob", written(h, "bob"), "")
-    eq(t, "rows: bob has none of ann's", Instr(1, FormatJson(h.rig.call(h.settings, "AccountSettings_rows", ["user-bob@https://bob.test"])), """visible"":false"), 0)
+    eq(t, "rows: bob has none of ann's", Instr(1, FormatJson(h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "bob")])), """visible"":false"), 0)
     switchTo(h, "ann")
     sync(h)
     has(t, "rows: ann's sent when she is back", written(h, "ann"), "homeRows=[{""id"":""continueWatching"",""on"":false}")
 end sub
 
-' ---------- Logins that go ----------
+' ---------- Logins that go, and come back ----------
 
-sub testRemovedLogin(t as object)
-    h = household()
-    switchTo(h, "bob")
-    choose(h, "autoSkipIntro", "true")
-    h.rig.store("servers", "list", FormatJson([login("ann")]))
-    switchTo(h, "ann")
-    eq(t, "a removed login's settings go", h.rig.stored("accountSettings", "autoSkipIntro|user-bob@https://bob.test"), "")
+function newEntry(entry as object) as object
+    entry.id = entry.id + "2"
+    return entry
+end function
+
+' Everybody signs out (Settings > Sign Out clears every login), then these
+' sign in.
+sub signOutThenIn(h as object, logins as object)
+    h.rig.call(h.settings, "Registry_clearAllAuth", [])
+    h.rig.call(h.scene, "onSignOut", [])
+    h.rig.store("servers", "list", FormatJson(logins))
+    switchTo(h, logins[0].id)
 end sub
 
+' With sync off nothing but this Roku has what ann chose.
 sub testSignOutAndIn(t as object)
+    h = household({ settingsSyncEnabled: "false" })
+    choose(h, "autoSkipIntro", "true")
+    ann = [{ id: "cw", kind: "cw", visible: false }, { id: "hero", kind: "hero", visible: true }]
+    h.rig.call(h.settings, "AccountSettings_saveRows", [accountOf(h, "ann"), ann])
+    signOutThenIn(h, [newEntry(login("bob"))])
+    eq(t, "signed out: bob has none of ann's", shown(h, "autoSkipIntro"), "default")
+    signOutThenIn(h, [newEntry(login("ann"))])
+    eq(t, "signed out and in: still ann's", shown(h, "autoSkipIntro"), "true")
+    eq(t, "signed out and in: her rows", FormatJson(h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")])[0].visible), "false")
+end sub
+
+sub testSignOutAndInUnsent(t as object)
     h = household()
     choose(h, "autoSkipIntro", "true")
-    ' Signed out, then the same person again: a new entry in the list.
-    again = login("ann")
-    again.id = "new"
-    h.rig.store("servers", "list", FormatJson([again]))
-    switchTo(h, "new")
-    eq(t, "still ann's", shown(h, "autoSkipIntro"), "true")
+    signOutThenIn(h, [newEntry(login("ann"))])
     sync(h)
-    eq(t, "and sent", written(h, "ann"), "autoSkipIntro=true")
+    eq(t, "not sent before, sent now", written(h, "ann"), "autoSkipIntro=true")
+end sub
+
+sub testPlexSignOutAndIn(t as object)
+    h = household({}, [plexLogin(), login("ann")])
+    h.rig.on("GET", "plex.test", [{ code: 200, body: {} }])
+    switchTo(h, "px")
+    choose(h, "autoSkipIntro", "true")
+    signOutThenIn(h, [newEntry(plexLogin())])
+    eq(t, "plex: signed out and in, the same", shown(h, "autoSkipIntro"), "true")
+    other = newEntry(plexLogin())
+    other.userId = "user-py"
+    signOutThenIn(h, [other])
+    eq(t, "plex: another account of that server is not", shown(h, "autoSkipIntro"), "default")
+end sub
+
+' ---------- A full registry ----------
+
+function hex(seed as integer) as string
+    out = ""
+    for i = 1 to 32
+        seed = (seed * 73 + 41) mod 9973
+        out = out + Mid("0123456789abcdef", (seed mod 16) + 1, 1)
+    end for
+    return out
+end function
+
+' Ids, tokens and addresses as long as real ones.
+function bigLogin(n as integer) as object
+    if n > 4
+        uri = "https://192-168-1-20." + hex(n) + ".plex.direct:32400"
+        connections = []
+        for i = 1 to 3
+            connections.push({ uri: uri + "/" + i.toStr(), local: i = 1, relay: i = 3 })
+        end for
+        token = Left(hex(n + 20), 20)
+        return { id: "plex-entry-0000-4000-8000-00000000000" + n.toStr(), kind: "plex", name: "Living Room Server", url: "", uri: uri, token: token, accessToken: token, userId: "1234567" + n.toStr(), userName: "somebody", machineId: hex(n + 40) + "01234567", owned: true, ownerName: "", connections: connections }
+    end if
+    url = "https://jellyfin.somebody" + n.toStr() + ".example.com:8920"
+    return { id: "jelly-entry-000-4000-8000-00000000000" + n.toStr(), name: url, url: url, token: hex(n), userId: hex(n + 20), userName: "somebody", isAdministrator: true }
+end function
+
+' Ten libraries, five lists and every built-in entry, as Home saves them.
+function bigRows(h as object) as object
+    libraries = []
+    for i = 1 to 10
+        libraries.push({ id: "library_" + hex(i), kind: "library", libraryId: hex(i), name: "Recently Added Library number " + i.toStr(), visible: i mod 2 = 0, rail: true })
+    end for
+    rows = h.rig.call(h.settings, "RailItems_defaults", [libraries])
+    for i = 1 to 5
+        rows.push({ id: "list_" + hex(i + 50), kind: "list", listId: hex(i + 50), name: "From somebody: A list with a name " + i.toStr(), visible: true })
+    end for
+    return rows
+end function
+
+' Everything a person can set, none of it at its default.
+sub setEverything(h as object, account as string)
+    values = { autoPlayNextEpisode: "false", autoSkipIntro: "true", autoSkipCredits: "true", resumeThresholdSeconds: "600", forceDirectPlay: "true", subtitlesDefaultOn: "true", preferredAudioLanguage: "ja", preferredSubtitleLanguage: "en", tvShuffleMode: "randomShowNextEpisode", defaultViewMode: "stretch", showQualityBadges: "false", showReviewRatings: "false", useEpisodeRatings: "true", use24HourTime: "true" }
+    stamps = {}
+    for each s in h.rig.call(h.settings, "SettingsSync_specs", [])
+        if values.DoesExist(s.local) then h.rig.call(h.settings, "AccountSettings_write", [account, s.local, values[s.local]])
+        stamps[s.key] = h.rig.call(h.settings, "SettingsSync_longOf", ["1762963200000"])
+    end for
+    h.rig.call(h.settings, "AccountSettings_saveRows", [account, bigRows(h)])
+    h.rig.call(h.settings, "SettingsSyncLocal_saveStamps", [account, stamps])
+end sub
+
+function sixLogins() as object
+    logins = []
+    for i = 1 to 6
+        logins.push(bigLogin(i))
+    end for
+    return logins
+end function
+
+sub testSixLoginsFit(t as object)
+    logins = sixLogins()
+    h = household({}, logins)
+    signIns = h.rig.used()
+    for each l in logins
+        setEverything(h, h.rig.call(h.settings, "AccountSettings_accountOfLogin", [l]))
+    end for
+    print "six logins: "; signIns; " bytes without settings, "; h.rig.used(); " with all of them set"
+    eq(t, "six logins with everything set fit 16 KB with room to spare", h.rig.used() < 14848, true)
+    account = h.rig.call(h.settings, "AccountSettings_accountOfLogin", [logins[5]])
+    eq(t, "and read back", h.rig.call(h.settings, "AccountSettings_read", [account, "tvShuffleMode"]), "randomShowNextEpisode")
+    rows = h.rig.call(h.settings, "AccountSettings_rows", [account])
+    eq(t, "the rows too", h.rig.call(h.settings, "SettingsSync_layoutChanges", [bigRows(h), rows]), [])
+end sub
+
+' The settings make room for a sign-in, a removed login's first.
+sub testSignInNeverLost(t as object)
+    logins = sixLogins()
+    h = household({}, logins)
+    accounts = []
+    for each l in logins
+        accounts.push(h.rig.call(h.settings, "AccountSettings_accountOfLogin", [l]))
+        setEverything(h, accounts.Peek())
+    end for
+    logins.Pop()
+    h.rig.store("servers", "list", FormatJson(logins))
+    switchTo(h, logins[0].id)
+    h.rig.room(h.rig.used())
+
+    long = hex(90) + hex(91)
+    h.rig.call(h.settings, "Registry_saveAuth", ["https://new.example.com", long, hex(92), "somebody new"])
+    eq(t, "full: the token is kept", h.rig.stored("auth", "authToken"), long)
+    eq(t, "full: a removed login's settings went", h.rig.call(h.settings, "AccountSettings_read", [accounts[5], "autoSkipIntro"]), "")
+    eq(t, "full: a saved one's did not", h.rig.call(h.settings, "AccountSettings_read", [accounts[4], "autoSkipIntro"]), "true")
+
+    h.rig.room(h.rig.used())
+    eq(t, "full: and the login is saved", h.rig.call(h.settings, "Servers_addFromCurrentAuth", []), true)
+    eq(t, "full: with the others", ParseJson(h.rig.stored("servers", "list")).Count(), 6)
+    eq(t, "full: whoever is signed in keeps theirs", h.rig.call(h.settings, "AccountSettings_read", [accounts[0], "autoSkipIntro"]), "true")
+end sub
+
+' A setting that can't be kept is said, not stamped, and costs no sign-in.
+sub testSettingThatDoesNotFit(t as object)
+    h = household()
+    h.rig.room(h.rig.used())
+    servers = h.rig.stored("servers", "list")
+    eq(t, "full: said so", h.rig.call(h.settings, "SettingsSyncLocal_choose", ["autoSkipIntro", "true"]), false)
+    has(t, "full: in words", FormatJson(h.rig.global().toastMessage), "storage for apps is full")
+    eq(t, "full: not stamped", h.rig.stored("accountSettings", "settingsSyncStamps|" + accountOf(h, "ann")), "")
+    eq(t, "full: the logins are as they were", h.rig.stored("servers", "list"), servers)
+    holds(h.rig, "ann", { autoSkipIntro: entry("true", "9000000000000") })
+    sync(h)
+    h.rig.room(100000)
+    sync(h)
+    eq(t, "full: taken from the server once there is room", shown(h, "autoSkipIntro"), "true")
+end sub
+
+sub testUpgradeInAFullRegistry(t as object)
+    old = oldInstall()
+    old["homeRowOrder"] = FormatJson(bigRows(household()))
+    h = household({}, [login("ann"), login("bob")])
+    for each k in old
+        h.rig.store("settings", k, old[k])
+    end for
+    h.rig.call(h.settings, "Registry_deleteKey", ["settings", "settingsPerAccount"])
+    h.rig.room(h.rig.used() + 100)
+    switchTo(h, "bob")
+    eq(t, "full upgrade: bob's", shown(h, "resumeThresholdSeconds"), "600")
+    eq(t, "full upgrade: ann's", h.rig.call(h.settings, "AccountSettings_read", [accountOf(h, "ann"), "resumeThresholdSeconds"]), "600")
+    eq(t, "full upgrade: the rows", h.rig.call(h.settings, "AccountSettings_rows", [accountOf(h, "ann")]).Count(), 23)
+    eq(t, "full upgrade: the old copy is gone", h.rig.stored("settings", "homeRowOrder") + h.rig.stored("settings", "resumeThresholdSeconds"), "")
+end sub
+
+' What a setting is already is not stored again.
+sub testDefaultsTakeNoRoom(t as object)
+    h = household()
+    holds(h.rig, "ann", { autoSkipIntro: entry("false", "9000000000000"), resumeThresholdSeconds: entry("30", "9000000000000") })
+    sync(h)
+    eq(t, "a default is not stored", h.rig.stored("accountSettings", "autoSkipIntro|" + accountOf(h, "ann")) + h.rig.stored("accountSettings", "resumeThresholdSeconds|" + accountOf(h, "ann")), "")
+    choose(h, "resumeThresholdSeconds", "600")
+    choose(h, "resumeThresholdSeconds", "30")
+    eq(t, "nor going back to it", h.rig.stored("accountSettings", "resumeThresholdSeconds|" + accountOf(h, "ann")), "")
+    holds(h.rig, "ann", {})
+    sync(h)
+    eq(t, "it is sent all the same", written(h, "ann"), "autoSkipIntro=false,resumeThresholdSeconds=30")
+end sub
+
+' Every clock time drawn asks for one, set or not.
+sub testReadCost(t as object)
+    h = household()
+    before = h.rig.reads()
+    shown(h, "use24HourTime")
+    eq(t, "a setting costs one registry read", h.rig.reads() - before, 1)
 end sub
 
 sub testPlex(t as object)
