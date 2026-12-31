@@ -69,6 +69,9 @@ repositories.
   Settings row while it is open. Needs the Sashimi Lists plugin 0.4.0 or later.
 - **Continue Watching** merges in-progress items with Next Up, so a finished
   episode surfaces its successor, newest activity first, one entry per series.
+- **Watchlist** (with the Sashimi Lists plugin) holds titles your server has and
+  ones it doesn't yet. **Available Only** shows just those you can play now;
+  the Roku remembers the choice.
 - **Library grid** with sort (Name, Date Added, Release Date, Rating, Runtime),
   ascending/descending, and filters (All, Unwatched, Watched, Favorites). Press
   `*` for the menu. RIGHT from the grid opens an A-Z jump bar.

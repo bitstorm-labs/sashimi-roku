@@ -164,8 +164,16 @@
         <translation>シーズンのリクエストの残り: %1/%2</translation>
     </message>
     <message>
+        <source>%1 of %2 titles</source>
+        <translation>%2作品中%1作品</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%2件中%1件を視聴済み</translation>
+    </message>
+    <message>
+        <source>%1 of 1 title</source>
+        <translation>1作品中%1作品</translation>
     </message>
     <message>
         <source>%1 out</source>
@@ -748,6 +756,10 @@
         <translation>利用可能</translation>
     </message>
     <message>
+        <source>Available Only</source>
+        <translation>利用可能のみ</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>戻る</translation>
     </message>
@@ -1142,6 +1154,10 @@
     <message>
         <source>Couldn't save that. Check your connection.</source>
         <translation>保存できませんでした。接続を確認してください。</translation>
+    </message>
+    <message>
+        <source>Couldn't save that. This Roku's storage for apps is full.</source>
+        <translation>保存できませんでした。このRokuのアプリ用ストレージがいっぱいです。</translation>
     </message>
     <message>
         <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
@@ -2104,6 +2120,10 @@
         <translation>このリストにはまだ何もありません。映画や番組の「リストに追加」で作品を追加してください。</translation>
     </message>
     <message>
+        <source>Nothing on your Watchlist is on this server yet.</source>
+        <translation>ウォッチリストの作品はまだこのサーバにありません。</translation>
+    </message>
+    <message>
         <source>Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.</source>
         <translation>ウォッチリストにはまだ何もありません。映画や番組の「リストに追加」で作品を追加してください。</translation>
     </message>
@@ -2978,6 +2998,10 @@
     <message>
         <source>Show</source>
         <translation>番組</translation>
+    </message>
+    <message>
+        <source>Show All</source>
+        <translation>すべて表示</translation>
     </message>
     <message>
         <source>Show Quality Badges</source>
@@ -4018,10 +4042,6 @@
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
         <translation>▲▼ チャンネル     ◀▶ 番組表     OK  情報     OK長押し  オプション</translation>
-    </message>
-    <message>
-        <source>Couldn't save that. This Roku's storage for apps is full.</source>
-        <translation>保存できませんでした。このRokuのアプリ用ストレージがいっぱいです。</translation>
     </message>
 </context>
 </TS>

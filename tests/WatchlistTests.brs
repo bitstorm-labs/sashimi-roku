@@ -39,6 +39,11 @@ sub main()
     testEntryOpensDetails(t)
     testTitleSources(t)
     testLockedAfterConfig(t)
+    testFilter(t)
+    testFilterShows(t)
+    testFilterSpot(t)
+    testFilterText(t)
+    testFilterChoice(t)
 
     print "passed: "; t.passed; " failed: "; t.failed
     if t.failed = 0 then print "ALL PASSED"
@@ -585,4 +590,83 @@ sub testLockedAfterConfig(t as object)
     eq(t, "failure keeps", Watchlist_lockedAfterConfig(true, 500, invalid, cur), cur)
     eq(t, "timeout keeps", Watchlist_lockedAfterConfig(true, 0, invalid, cur), cur)
     eq(t, "answer sets", Watchlist_lockedAfterConfig(true, 200, { requestsUrl: "https://other.example.test" }, cur), "https://other.example.test")
+end sub
+
+' ---------- All / Available ----------
+
+' a, c and e are on the server, b and d are not.
+function mixed() as object
+    return [entry("a", "Movie", "i1", "1"), entry("b", "Movie", "", "2"), entry("c", "Series", "i3", "3"), entry("d", "Movie", "", ""), entry("e", "Movie", "i5", "5")]
+end function
+
+function idsOf(entries as object) as string
+    out = []
+    for each e in entries
+        out.push(e.id)
+    end for
+    return joined(out)
+end function
+
+sub testFilter(t as object)
+    eq(t, "all: everything, in order", idsOf(Watchlist_shownEntries(mixed(), false)), "a,b,c,d,e")
+    eq(t, "available: the server's titles, in order", idsOf(Watchlist_shownEntries(mixed(), true)), "a,c,e")
+    eq(t, "none available", Watchlist_shownEntries([entry("b", "Movie", "", "2")], true).count(), 0)
+    eq(t, "empty", Watchlist_shownEntries([], true).count(), 0)
+    ' What the filter leaves is what carries no pill; requested is not there yet.
+    for each e in mixed()
+        eq(t, "same test as the pill: " + e.id, Watchlist_isAvailable(e), Watchlist_tile(e, true).pill = "")
+    end for
+    full = mixed()
+    Watchlist_shownEntries(full, true)
+    eq(t, "the whole list is left alone", full.count(), 5)
+end sub
+
+sub testFilterShows(t as object)
+    here = [entry("a", "Movie", "i1", "1")]
+    missing = [entry("b", "Movie", "", "2")]
+    eq(t, "both kinds", Watchlist_showsFilter(mixed(), false), true)
+    eq(t, "all on the server", Watchlist_showsFilter(here, false), false)
+    eq(t, "none on the server", Watchlist_showsFilter(missing, false), false)
+    eq(t, "on, all on the server: can be turned off", Watchlist_showsFilter(here, true), true)
+    eq(t, "on, none on the server: can be turned off", Watchlist_showsFilter(missing, true), true)
+    eq(t, "empty", Watchlist_showsFilter([], false), false)
+    eq(t, "empty and on", Watchlist_showsFilter([], true), false)
+end sub
+
+sub testFilterSpot(t as object)
+    full = mixed()
+    here = Watchlist_shownEntries(full, true)
+    eq(t, "kept, at its new place", Watchlist_spotIndex(here, full, "c", 2), 1)
+    eq(t, "kept, back to all", Watchlist_spotIndex(full, full, "e", 2), 4)
+    eq(t, "filtered out: the first one shown", Watchlist_spotIndex(here, full, "d", 3), 0)
+    eq(t, "nothing shown", Watchlist_spotIndex([], full, "c", 2), 0)
+    eq(t, "first load", Watchlist_spotIndex(full, full, "", 0), 0)
+    ' Removed from the Watchlist: the title that took its place, as before.
+    eq(t, "removed: the next title", Watchlist_spotIndex(here, full, "gone", 1), 1)
+    eq(t, "removed, was last: the new last one", Watchlist_spotIndex(here, full, "gone", 3), 2)
+end sub
+
+sub testFilterText(t as object)
+    unlinked = { plex: invalid }
+    linked = { plex: { username: "alex", needsReconnect: false } }
+    eq(t, "filtered", Watchlist_metaLine(12, unlinked, true, 5), "5 of 12 titles")
+    eq(t, "none shown", Watchlist_metaLine(12, unlinked, true, 0), "0 of 12 titles")
+    eq(t, "one title in all", Watchlist_metaLine(1, unlinked, true, 1), "1 of 1 title")
+    eq(t, "not filtered", Watchlist_metaLine(12, unlinked, false, 12), "12 titles")
+    eq(t, "empty and on", Watchlist_metaLine(0, unlinked, true, 0), "")
+    eq(t, "with the Plex line", Watchlist_metaLine(12, linked, true, 5), "5 of 12 titles   " + Chr(183) + "   " + Chr(10003) + " Synced with Plex")
+    eq(t, "nothing available", Watchlist_noneText(12, true), "Nothing on your Watchlist is on this server yet.")
+    eq(t, "an empty Watchlist says what it did", Watchlist_noneText(0, true), Watchlist_emptyText(true))
+    eq(t, "without + Add too", Watchlist_noneText(0, false), Watchlist_emptyText(false))
+    eq(t, "label while showing all", Watchlist_filterLabel(false), "Available Only")
+    eq(t, "label while filtered", Watchlist_filterLabel(true), "Show All")
+end sub
+
+sub testFilterChoice(t as object)
+    eq(t, "nothing stored: all", Watchlist_isAvailableOnly(""), false)
+    eq(t, "never read", Watchlist_isAvailableOnly(invalid), false)
+    eq(t, "something else", Watchlist_isAvailableOnly("requested"), false)
+    for each choice in [true, false]
+        eq(t, "comes back as it was stored", Watchlist_isAvailableOnly(Watchlist_filterValue(choice)), choice)
+    end for
 end sub

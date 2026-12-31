@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!-- The Watchlist page (Sashimi Lists plugin 0.2+), "Spotlight" like every
      list's page: the focused title's backdrop, line and overview on top,
-     its button (Play / Request / Sign in to Requests), Shuffle and More
-     under it, the titles in one row along the bottom -- the ones the server
+     its button (Play / Request / Sign in to Requests), Shuffle, Available
+     Only / Show All, + Add and More under it, the titles in one row along the bottom -- the ones the server
      doesn't have dimmed with a "Not on server" / "Requested" pill -- and the
      "Use Plex too?" card top right until it is answered. More (or *) has
      Remove and Connect / Reconnect / Disconnect Plex. -->

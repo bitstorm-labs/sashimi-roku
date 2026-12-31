@@ -24,6 +24,7 @@ sub main()
             "Message to viewer", "Message to Marge"
             "Checking your server…", "Couldn't check your server", "Couldn't reach your server"
             "0 of 0 found on your server", "0 of 0 detected on your server"
+            "5 of 12 titles", "1 of 12 titles", "0 of 12 titles", "1 of 1 title"
         ]
         de_DE: [
             "1 neu", "3 neu", "noch 1 Min.", "noch 5 Min.", "noch 1 Sek.", "noch 9 Sek."
@@ -39,6 +40,7 @@ sub main()
             "Nachricht an den Zuschauer", "Nachricht an Marge"
             "Dein Server wird geprüft…", "Dein Server konnte nicht geprüft werden", "Dein Server ist nicht erreichbar"
             "0 von 0 auf deinem Server gefunden", "0 von 0 auf deinem Server erkannt"
+            "5 von 12 Titeln", "1 von 12 Titeln", "0 von 12 Titeln", "1 von 1 Titel"
         ]
         es_ES: [
             "1 nuevo", "3 nuevos", "Queda 1m", "Quedan 5m", "Queda 1s", "Quedan 9s"
@@ -54,6 +56,7 @@ sub main()
             "Mensaje para el espectador", "Mensaje para Marge"
             "Comprobando tu servidor…", "No se pudo comprobar tu servidor", "No se pudo conectar con tu servidor"
             "0 de 0 encontrados en tu servidor", "0 de 0 detectados en tu servidor"
+            "5 de 12 títulos", "1 de 12 títulos", "0 de 12 títulos", "1 de 1 título"
         ]
         fr_CA: [
             "1 nouveau", "3 nouveaux", "1m restante", "5m restantes", "1s restante", "9s restantes"
@@ -69,6 +72,7 @@ sub main()
             "Message au spectateur", "Message à Marge"
             "Vérification de votre serveur…", "Impossible de vérifier votre serveur", "Impossible de joindre votre serveur"
             "0 sur 0 trouvés sur votre serveur", "0 sur 0 détectés sur votre serveur"
+            "5 sur 12 titres", "1 sur 12 titres", "0 sur 12 titres", "1 sur 1 titre"
         ]
         pt_BR: [
             "1 novo", "3 novos", "1m restante", "5m restantes", "1s restante", "9s restantes"
@@ -84,6 +88,7 @@ sub main()
             "Mensagem para o espectador", "Mensagem para Marge"
             "Verificando seu servidor…", "Não foi possível verificar seu servidor", "Não foi possível acessar seu servidor"
             "0 de 0 encontrados no seu servidor", "0 de 0 detectados no seu servidor"
+            "5 de 12 títulos", "1 de 12 títulos", "0 de 12 títulos", "1 de 1 título"
         ]
     }[loc]
     if want = invalid
@@ -106,6 +111,7 @@ sub main()
         AdminDash_messageTitle({ UserName: "" }), AdminDash_messageTitle({ UserName: "Marge" })
         ServerPlugins_subtitle({ loading: true }), ServerPlugins_subtitle({ failed: true }), ServerPlugins_errorTitle()
         ServerPlugins_summaryText(true, "", []), ServerPlugins_summaryText(false, "", [])
+        Watchlist_shownLine(5, 12), Watchlist_shownLine(1, 12), Watchlist_shownLine(0, 12), Watchlist_shownLine(1, 1)
     ]
     eq(t, "as many as expected", got.count(), want.count())
     for i = 0 to want.count() - 1

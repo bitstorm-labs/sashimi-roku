@@ -237,6 +237,82 @@ namespace Watchlist
         return { kind: seerrKind(entry), tmdbId: Int(Val(entry.tmdbId)), title: entry.title, posterPath: "" }
     end function
 
+    ' ---------- All / Available ----------
+
+    ' The device's choice (AppSettings key and its values), not synced.
+    const FILTER_KEY = "watchlistFilter"
+
+    function filterValue(availableOnly as boolean) as string
+        if availableOnly then return "available"
+        return "all"
+    end function
+
+    function isAvailableOnly(stored as dynamic) as boolean
+        return Seerr.isStr(stored) and stored = "available"
+    end function
+
+    ' On the server: the same test that leaves out the "Not on server" pill. A
+    ' requested title isn't there yet.
+    function isAvailable(entry as object) as boolean
+        return entry.itemId <> ""
+    end function
+
+    ' What the page shows of the Watchlist, in its own order.
+    function shownEntries(entries as object, availableOnly as boolean) as object
+        if not availableOnly then return entries
+        out = []
+        for each e in entries
+            if isAvailable(e) then out.push(e)
+        end for
+        return out
+    end function
+
+    ' The button is there when it would change something, and always while the
+    ' filter is on, or nobody could turn it off. An empty Watchlist has none.
+    function showsFilter(entries as object, availableOnly as boolean) as boolean
+        if entries.count() = 0 then return false
+        if availableOnly then return true
+        available = shownEntries(entries, true).count()
+        return available > 0 and available < entries.count()
+    end function
+
+    ' Says what pressing it does.
+    function filterLabel(availableOnly as boolean) as string
+        if availableOnly then return tr("Show All")
+        return tr("Available Only")
+    end function
+
+    ' "5 of 12 titles". The count in words is the whole Watchlist's.
+    function shownLine(shownCount as integer, count as integer) as string
+        if count = 1 then return tr("%1 of 1 title").Replace("%1", shownCount.ToStr())
+        return I18n.fmt(tr("%1 of %2 titles"), [shownCount, count])
+    end function
+
+    ' Where the Spotlight goes when the titles are drawn again: the same title
+    ' (by entry id) while it is shown, else the first one. A title that left
+    ' the Watchlist hands over to the one that took its place (`was`).
+    function spotIndex(shown as object, entries as object, id as string, was as integer) as integer
+        if shown.count() = 0 then return 0
+        at = indexOfId(shown, id)
+        if at >= 0 then return at
+        if id = "" or was < 0 or indexOfId(entries, id) >= 0 then return 0
+        if was >= shown.count() then return shown.count() - 1
+        return was
+    end function
+
+    function indexOfId(entries as object, id as string) as integer
+        for i = 0 to entries.count() - 1
+            if entries[i].id = id then return i
+        end for
+        return -1
+    end function
+
+    ' In the posters' place when there are none.
+    function noneText(count as integer, canAdd as boolean) as string
+        if count > 0 then return tr("Nothing on your Watchlist is on this server yet.")
+        return emptyText(canAdd)
+    end function
+
     ' ---------- Plex card, line and menu ----------
 
     function showCard(view as object) as boolean
@@ -251,11 +327,17 @@ namespace Watchlist
         return Chr(10003) + " " + tr("Synced with Plex")
     end function
 
-    ' The page's line under its title: how many, then the Plex state.
-    function metaLine(count as integer, view as object) as string
+    ' The page's line under its title: how many (of how many, while filtered),
+    ' then the Plex state.
+    function metaLine(count as integer, view as object, availableOnly = false as boolean, shownCount = 0 as integer) as string
         parts = []
-        if count = 1 then parts.push(tr("1 title"))
-        if count > 1 then parts.push(tr("%1 titles").Replace("%1", count.ToStr()))
+        if availableOnly and count > 0
+            parts.push(shownLine(shownCount, count))
+        else if count = 1
+            parts.push(tr("1 title"))
+        else if count > 1
+            parts.push(tr("%1 titles").Replace("%1", count.ToStr()))
+        end if
         line = plexLine(view)
         if line <> "" then parts.push(line)
         return parts.Join("   " + Chr(183) + "   ")

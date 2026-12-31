@@ -136,7 +136,11 @@ Seerr server (`Seerr.plexCheckRoute`), and Watchlist v2 (plugin 0.3+, a 404
 hides each part): + Add's search and its two groups, the title page for a
 title not on the server (`/Details`, its line and buttons, and its header
 split like a movie's detail page: meta line, score, rating and genre chips), and the Requests
-address the server sets (`/SashimiLists/Config`, `Seerr.effectiveServer`))
+address the server sets (`/SashimiLists/Config`, `Seerr.effectiveServer`), and
+the page's All / Available button: what is shown, when the button is there,
+where the Spotlight goes; the choice is one for the device (`AppSettings`
+`watchlistFilter`, for the session in `m.global.watchlistAvailableOnly`), and
+the screen indexes `m.shown`, never the whole `m.entries`)
 and `source/utils/ListLayout.bs` (how every list looks: the Lists page's
 "Poster stack" cover -- its 0-3 layers and their fan on focus -- and the
 "Spotlight" list page: the focused title's meta line, backdrop, headline
@@ -299,8 +303,9 @@ request a stream takes, second asks included, and the answer the player gets),
 `PlayerTests` (restarts, picks and retries through PlayerScreen, by remote key),
 `EpisodeSwitchTests` (Previous / Next Episode and the Episodes menu, on both
 servers), `ChannelClockTests` (channels on a device whose clock is off), `DeepLinkTests` (MainScene's launch args to a playing Video or the error, and
-the Plex address race), `SettingsAccountsTests` (several people on one Roku) and
-`FullRegistryTests` (storage nearly full; `rig.room`, `rig.restart`). A test scripts answers with `rig.on(method, urlPart,
+the Plex address race), `SettingsAccountsTests` (several people on one Roku),
+`FullRegistryTests` (storage nearly full; `rig.room`, `rig.restart`) and
+`WatchlistPageTests` (the Watchlist page's All / Available button by remote key). A test scripts answers with `rig.on(method, urlPart,
 [...])`, lets the tasks work with `rig.run()` and reads what went out with
 `rig.sent(urlPart)`. Only `JellyfinApi` tasks run; timers fire when a test sets
 `fire`. A task handles its latest request per `run()`, and its answer reaches
