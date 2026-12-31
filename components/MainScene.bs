@@ -12,6 +12,7 @@ import "pkg:/source/utils/Caps.bs"
 import "pkg:/source/utils/PlexAccount.bs"
 import "pkg:/source/utils/Seerr.bs"
 import "pkg:/source/utils/ScreenTasks.bs"
+import "pkg:/source/utils/Watchlist.bs"
 
 ' tvOS-parity navigation: persistent top TabBar (Home/Library/Search/Settings)
 ' with root screens kept alive, plus a push stack for detail/grid screens.
@@ -62,6 +63,8 @@ sub init()
     ' Shared lists: bumped by any change to a list or a subscription, so Home
     ' and the Lists page reload when they come back to the front.
     m.global.addFields({ listsVersion: 0 })
+    ' The Watchlist page's All / Available, one choice for the device.
+    m.global.addFields({ watchlistAvailableOnly: Watchlist.isAvailableOnly(AppSettings.read(Watchlist.FILTER_KEY, "")) })
     ' Sashimi Wrapped: { key, fetchedAt, view }, written only by Home (one
     ' fetch per server+user per 30 minutes). Read through Wrapped.entryFor.
     m.global.addField("wrapped", "assocarray", false)

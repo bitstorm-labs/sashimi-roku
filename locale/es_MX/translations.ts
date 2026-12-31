@@ -164,8 +164,16 @@
         <translation>Solicitudes de temporadas restantes: %1 de %2</translation>
     </message>
     <message>
+        <source>%1 of %2 titles</source>
+        <translation>%1 de %2 títulos</translation>
+    </message>
+    <message>
         <source>%1 of %2 watched</source>
         <translation>%1 de %2 vistos</translation>
+    </message>
+    <message>
+        <source>%1 of 1 title</source>
+        <translation>%1 de 1 título</translation>
     </message>
     <message>
         <source>%1 out</source>
@@ -748,6 +756,10 @@
         <translation>Disponible</translation>
     </message>
     <message>
+        <source>Available Only</source>
+        <translation>Solo disponibles</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Atrás</translation>
     </message>
@@ -1142,6 +1154,10 @@
     <message>
         <source>Couldn't save that. Check your connection.</source>
         <translation>No se pudo guardar. Revisa tu conexión.</translation>
+    </message>
+    <message>
+        <source>Couldn't save that. This Roku's storage for apps is full.</source>
+        <translation>No se pudo guardar. El almacenamiento para apps de este Roku está lleno.</translation>
     </message>
     <message>
         <source>Couldn't save the server on this Roku. Remove a server you no longer use, then try again.</source>
@@ -2104,6 +2120,10 @@
         <translation>Aún no hay nada en esta lista. Añade títulos con “Añadir a la lista” en cualquier película o serie.</translation>
     </message>
     <message>
+        <source>Nothing on your Watchlist is on this server yet.</source>
+        <translation>Aún no hay nada de tu lista de seguimiento en este servidor.</translation>
+    </message>
+    <message>
         <source>Nothing on your Watchlist yet. Add titles with Add to List on any movie or show.</source>
         <translation>Aún no hay nada en tu lista de seguimiento. Añade títulos con “Añadir a la lista” en cualquier película o serie.</translation>
     </message>
@@ -2978,6 +2998,10 @@
     <message>
         <source>Show</source>
         <translation>Serie</translation>
+    </message>
+    <message>
+        <source>Show All</source>
+        <translation>Mostrar todo</translation>
     </message>
     <message>
         <source>Show Quality Badges</source>
@@ -4018,10 +4042,6 @@
     <message>
         <source>▲▼ channels     ◀▶ guide     OK  info     hold OK  options</source>
         <translation>▲▼ canales     ◀▶ guía     OK  info     mantén OK  opciones</translation>
-    </message>
-    <message>
-        <source>Couldn't save that. This Roku's storage for apps is full.</source>
-        <translation>No se pudo guardar. El almacenamiento para apps de este Roku está lleno.</translation>
     </message>
 </context>
 </TS>

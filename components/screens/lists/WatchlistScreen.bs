@@ -6,6 +6,7 @@ import "pkg:/source/utils/ListLayout.bs"
 import "pkg:/source/utils/Entities.bs"
 import "pkg:/source/utils/Theme.bs"
 import "pkg:/source/utils/Measure.bs"
+import "pkg:/source/utils/AppSettings.bs"
 
 ' The Watchlist page ("Spotlight": ListSpotlight on top, the posters in one
 ' row along the bottom, the buttons between). One "watchlist" request draws
@@ -45,7 +46,9 @@ sub init()
     m.queue = []
     m.inFlight = false
     m.view = invalid        ' Watchlist.fromResponse of the last good load
-    m.entries = []
+    m.entries = []          ' the whole Watchlist, in the server's order
+    m.shown = []            ' what the filter leaves of it: the strip's titles
+    m.availableOnly = (m.global.watchlistAvailableOnly = true)
     m.items = {}            ' itemId -> the library item, for on-server tiles
     m.requested = {}        ' Seerr itemKey -> true
     m.statusBusy = false
@@ -53,7 +56,8 @@ sub init()
     m.cardHidden = false    ' "Not now" pressed on this visit
     m.cardIdx = 0           ' 0 Connect Plex, 1 Not now
     m.zone = ""             ' "" until the first load picks one
-    m.spotIdx = 0           ' the title the Spotlight shows
+    m.spotIdx = 0           ' the title the Spotlight shows, in m.shown
+    m.spotId = ""           ' and its entry id, which outlives a redraw
     m.menu = invalid
     m.pending = invalid     ' the entry a Remove dialog is about
     m.canAdd = false        ' + Add: the plugin has search (0.3+)
@@ -92,7 +96,13 @@ sub onFocusDelegate()
     if m.view <> invalid and m.loadedVersion <> m.global.listsVersion then load()
     ' Back from signing into Requests: Sign in becomes Request, and the
     ' Requested pills can be asked for now.
-    showSpotlight()
+    if m.availableOnly <> m.global.watchlistAvailableOnly
+        ' The other Watchlist page (the menu's, or the one from Lists) changed it.
+        m.availableOnly = m.global.watchlistAvailableOnly
+        render()
+    else
+        showSpotlight()
+    end if
     checkRequested()
     focusZone(m.zone)
 end sub
@@ -103,10 +113,14 @@ sub focusZone(zone as string)
         m.keySink.setFocus(true)
         return
     end if
-    if zone = "" then zone = ListLayout.firstZone(cardShown(), m.entries.count())
+    if zone = "" then zone = ListLayout.firstZone(cardShown(), m.shown.count())
     if zone = "strip" then zone = "grid"
     if zone = "card" and not cardShown() then zone = "buttons"
-    if zone = "grid" and m.entries.count() = 0 then zone = "buttons"
+    if zone = "grid" and m.shown.count() = 0
+        ' The filter hid the last poster: its own button is what helps here.
+        zone = "buttons"
+        if m.availableOnly then highlightButton("filter")
+    end if
     m.zone = zone
     if zone = "grid"
         m.grid.setFocus(true)
@@ -244,17 +258,19 @@ sub render()
     if m.view = invalid then return
     shown = cardShown()
     m.card.visible = shown
-    m.statusLabel.text = Watchlist.emptyText(m.canAdd)
-    m.statusLabel.visible = (m.entries.count() = 0)
     drawGrid()
+    m.statusLabel.text = Watchlist.noneText(m.entries.count(), m.canAdd)
+    m.statusLabel.visible = (m.shown.count() = 0)
     if m.top.isInFocusChain() then focusZone(m.zone)
     drawCardButtons()
 end sub
 
 sub drawGrid()
-    focusedAt = m.grid.itemFocused
+    m.shown = Watchlist.shownEntries(m.entries, m.availableOnly)
+    ' Settled before the grid gets its new titles: that moves itemFocused.
+    spot = Watchlist.spotIndex(m.shown, m.entries, m.spotId, m.spotIdx)
     content = CreateObject("roSGNode", "ContentNode")
-    for each e in m.entries
+    for each e in m.shown
         t = Watchlist.tile(e, m.requested.DoesExist(Watchlist.seerrKey(e)))
         c = content.createChild("ContentNode")
         c.title = t.title
@@ -267,25 +283,27 @@ sub drawGrid()
         c.addFields({ dimmed: t.dimmed, pillText: t.pill, pillColor: pillColor })
     end for
     m.grid.content = content
-    m.spotIdx = 0
-    if focusedAt <> invalid and focusedAt >= 0 and content.getChildCount() > 0
-        if focusedAt >= content.getChildCount() then focusedAt = content.getChildCount() - 1
-        m.grid.jumpToItem = focusedAt
-        m.spotIdx = focusedAt
-    end if
+    if m.shown.count() > 0 then m.grid.jumpToItem = spot
+    setSpot(spot)
     showSpotlight()
 end sub
 
 sub onGridFocused()
     idx = m.grid.itemFocused
-    if idx = invalid or idx < 0 or idx >= m.entries.count() or idx = m.spotIdx then return
-    m.spotIdx = idx
+    if idx = invalid or idx < 0 or idx >= m.shown.count() or idx = m.spotIdx then return
+    setSpot(idx)
     showSpotlight()
 end sub
 
+sub setSpot(idx as integer)
+    m.spotIdx = idx
+    e = spotEntry()
+    if e = invalid then m.spotId = "" else m.spotId = e.id
+end sub
+
 function spotEntry() as dynamic
-    if m.spotIdx < 0 or m.spotIdx >= m.entries.count() then return invalid
-    return m.entries[m.spotIdx]
+    if m.spotIdx < 0 or m.spotIdx >= m.shown.count() then return invalid
+    return m.shown[m.spotIdx]
 end function
 
 ' The library item of an on-server entry, or what the entry knows when the
@@ -306,7 +324,7 @@ end function
 ' The Spotlight and the buttons follow the focused title.
 sub showSpotlight()
     if m.view = invalid then return
-    info = { headline: ListLayout.headline(Watchlist.NAME(), Watchlist.metaLine(m.entries.count(), m.view)), title: "", meta: "", note: "", overview: "", backdropUri: "", posterUri: "" }
+    info = { headline: ListLayout.headline(Watchlist.NAME(), Watchlist.metaLine(m.entries.count(), m.view, m.availableOnly, m.shown.count())), title: "", meta: "", note: "", overview: "", backdropUri: "", posterUri: "" }
     e = spotEntry()
     if e <> invalid
         info.title = e.title
@@ -337,7 +355,9 @@ sub showSpotlight()
         end if
     end if
     m.spot.info = info
-    setButtons(ListLayout.watchlistButtons(spotAction(e), hasPlayable(), m.canAdd))
+    filter = ""
+    if Watchlist.showsFilter(m.entries, m.availableOnly) then filter = Watchlist.filterLabel(m.availableOnly)
+    setButtons(ListLayout.watchlistButtons(spotAction(e), hasPlayable(), m.canAdd, filter))
 end sub
 
 function hasPlayable() as boolean
@@ -347,22 +367,37 @@ function hasPlayable() as boolean
     return false
 end function
 
-' New defs keep the highlighted button where its kind still is.
+' New defs keep the button the viewer was on where its kind still is.
 sub setButtons(defs as object)
-    keep = m.buttons.activatedKind
+    keep = m.buttons.chosenKind
     old = m.buttons.buttonDefs
     if old <> invalid and FormatJson(old) = FormatJson(defs) then return
     m.buttons.buttonDefs = defs
+    highlightButton(keep)
+end sub
+
+sub highlightButton(kind as string)
+    defs = m.buttons.buttonDefs
+    if defs = invalid then return
     for i = 0 to defs.count() - 1
-        if defs[i].kind = keep
+        if defs[i].kind = kind
             m.buttons.setIndex = -1
             m.buttons.setIndex = i
         end if
     end for
 end sub
 
+' Available Only / Show All: the same answer drawn again, nothing is asked.
+' Kept for the session even when the Roku's storage has no room for it.
+sub toggleFilter()
+    m.availableOnly = not m.availableOnly
+    m.global.watchlistAvailableOnly = m.availableOnly
+    AppSettings.write(Watchlist.FILTER_KEY, Watchlist.filterValue(m.availableOnly))
+    render()
+end sub
+
 sub onButtonsDown()
-    focusZone(ListLayout.downFrom("buttons", m.entries.count()))
+    focusZone(ListLayout.downFrom("buttons", m.shown.count()))
 end sub
 
 sub onButtonsUp()
@@ -379,6 +414,8 @@ sub onButton(event as object)
         showOptions()
     else if kind = "shuffle"
         shuffle()
+    else if kind = "filter"
+        toggleFilter()
     else if kind = "add"
         m.top.addTitles = true
     else if e = invalid
@@ -475,8 +512,8 @@ end sub
 
 sub onGridSelected()
     idx = m.grid.itemSelected
-    if idx < 0 or idx >= m.entries.count() then return
-    e = m.entries[idx]
+    if idx < 0 or idx >= m.shown.count() then return
+    e = m.shown[idx]
     pick = Watchlist.onSelect(e, Seerr.isActive(m.global.seerrState))
     if pick.kind = "item"
         m.top.selectedItem = entryItem(e)
@@ -597,7 +634,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             activateCard()
             return true
         else if key = "down"
-            focusZone(ListLayout.downFrom("card", m.entries.count()))
+            focusZone(ListLayout.downFrom("card", m.shown.count()))
             return true
         end if
     end if
